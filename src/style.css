@@ -334,43 +334,100 @@ button.chosen {
   text-shadow: inherit;
 }
 
+.hud button * {
+  pointer-events: none;
+}
+
+/* The open Weapon picker sits over the joystick ring too. */
+.hud:has(.hud-picker:not([hidden])) {
+  z-index: 3;
+}
+
+/* Round picture buttons, placed as in phone shooters: Fire at the right, Scope above it, then jump,
+   crouch and prone along the bottom right corner. */
 .hud-button {
   position: fixed;
-  width: 56px;
-  height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border: 1.5px solid rgb(225 225 225 / 45%);
   border-radius: 50%;
-  font-size: 13px;
-  line-height: 1.15;
+  background: rgb(0 0 0 / 32%);
+  color: #ececec;
+}
+
+.hud-icon {
+  display: block;
+  width: 62%;
+  height: 62%;
+}
+
+.hud-icon svg,
+.hud-gun svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 2px #000);
+}
+
+.hud-count {
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 80%);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 20px;
 }
 
 .hud-button.chosen {
-  background: rgb(161 80 58 / 80%);
+  border-color: #ffc23a;
+  background: rgb(70 48 0 / 55%);
+  color: #ffc23a;
+}
+
+.hud .empty {
+  filter: opacity(0.45);
 }
 
 .hud .hud-fire {
-  right: calc(var(--r) + 16px);
-  bottom: calc(var(--b) + 62px);
-  width: 88px;
-  height: 88px;
-  border: 2px solid #fff;
-  background: rgb(161 60 40 / 65%);
-  font-size: 17px;
-  font-weight: 700;
+  right: calc(var(--r) + 46px);
+  bottom: calc(var(--b) + 92px);
+  width: 84px;
+  height: 84px;
+  border-width: 2.5px;
+}
+
+.hud .hud-fire .hud-icon,
+.hud .hud-fire-left .hud-icon {
+  width: 70%;
+  height: 70%;
 }
 
 .hud-button.hud-zoom {
-  right: calc(var(--r) + 32px);
-  bottom: calc(var(--b) + 162px);
+  right: var(--r);
+  bottom: calc(var(--b) + 176px);
+  width: 68px;
+  height: 68px;
+}
+
+.hud-zoom .hud-icon {
+  width: 72%;
+  height: 72%;
 }
 
 .hud .hud-fire-left {
   left: calc(var(--l) + 128px);
-  top: calc(var(--t) + 20px);
-  width: 64px;
-  height: 64px;
-  border: 2px solid #fff;
-  background: rgb(161 60 40 / 55%);
-  font-weight: 700;
+  top: calc(var(--t) + 16px);
+  width: 72px;
+  height: 72px;
 }
 
 .hud .off {
@@ -378,96 +435,220 @@ button.chosen {
 }
 
 .hud.editing .off {
-  display: block;
+  display: flex;
   opacity: 0.3 !important;
 }
 
+.hud.editing .hud-bars.off {
+  display: block;
+}
+
+.hud-jump {
+  right: var(--r);
+  bottom: calc(var(--b) + 52px);
+  width: 54px;
+  height: 54px;
+}
+
 .hud-crouch {
-  right: calc(var(--r) + 36px);
-  bottom: var(--b);
-  height: 48px;
+  right: calc(var(--r) + 54px);
+  bottom: calc(var(--b) + 12px);
+  width: 56px;
+  height: 56px;
+}
+
+.hud-prone {
+  right: calc(var(--r) + 122px);
+  bottom: calc(var(--b) + 2px);
 }
 
 .hud-reload {
-  right: calc(var(--r) + 120px);
-  bottom: calc(var(--b) + 28px);
-}
-
-.hud-throw {
-  right: calc(var(--r) + 120px);
-  bottom: calc(var(--b) + 100px);
-}
-
-.hud-next {
-  right: calc(var(--r) + 186px);
-  bottom: calc(var(--b) + 108px);
-  width: 40px;
-  height: 40px;
+  right: calc(var(--r) + 130px);
+  bottom: calc(var(--b) + 74px);
 }
 
 .hud-wall {
-  right: calc(var(--r) + 120px);
-  bottom: calc(var(--b) + 172px);
-}
-
-.hud-medkit {
-  right: calc(var(--r) + 186px);
-  bottom: calc(var(--b) + 172px);
+  right: calc(var(--r) + 156px);
+  bottom: calc(var(--b) + 146px);
 }
 
 .hud-strike {
-  right: calc(var(--r) + 252px);
-  bottom: calc(var(--b) + 172px);
-  border-color: #ffb43a;
+  right: calc(var(--r) + 216px);
+  bottom: calc(var(--b) + 112px);
+  width: 50px;
+  height: 50px;
+  border-color: #ffc23a;
+  color: #ffc23a;
+}
+
+/* Throwables to the right of the Weapon slots, with the tab that changes them above; medkit to the left. */
+.hud-throw {
+  left: calc(50% + 146px);
+  bottom: calc(var(--b) + 29px);
+  width: 50px;
+  height: 50px;
+}
+
+.hud-button.hud-next {
+  left: calc(50% + 148px);
+  bottom: calc(var(--b) + 84px);
+  width: 46px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+.hud-next .hud-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.hud-medkit {
+  left: calc(50% - 196px);
+  bottom: calc(var(--b) + 29px);
+  width: 50px;
+  height: 50px;
 }
 
 .hud-weapon {
   position: fixed;
-  left: 46%;
-  bottom: calc(var(--b) + 26px);
-  width: 150px;
-  height: 48px;
+  left: calc(50% - 138px);
+  bottom: calc(var(--b) + 28px);
+  display: flex;
+  gap: 6px;
+  width: 276px;
+  height: 52px;
+}
+
+.hud .hud-slot,
+.hud .hud-all {
+  position: relative;
+  height: 52px;
   overflow: hidden;
-  border-radius: 8px;
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 6px;
+  background: rgb(12 16 20 / 42%);
+  color: #fff;
 }
 
-.hud-weapon b {
-  display: block;
-  font-size: 15px;
+.hud .hud-slot {
+  width: 112px;
 }
 
-.hud-weapon span {
-  display: block;
+.hud .hud-slot.chosen {
+  border: 2px solid #ffc23a;
+  background: rgb(40 30 6 / 60%);
+}
+
+.hud-slot em {
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.hud-slot .hud-gun {
+  position: absolute;
+  top: 3px;
+  left: 14px;
+  width: 84px;
+  height: 31px;
+}
+
+.hud-slot b,
+.hud-slot .hud-ammo {
+  position: absolute;
+  bottom: 4px;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.hud-slot b {
+  left: 5px;
+}
+
+.hud-slot .hud-ammo {
+  right: 5px;
   font-size: 13px;
+  font-weight: 700;
 }
 
-.hud-weapon i {
+.hud-slot i {
   position: absolute;
   left: 0;
   bottom: 0;
   width: 100%;
-  height: 4px;
-  background: #ffd27a;
+  height: 3px;
+  background: #ffc23a;
   transform: scaleX(0);
   transform-origin: left;
 }
 
+.hud .hud-all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+}
+
+.hud-picker {
+  position: fixed;
+  z-index: 3;
+  top: calc(var(--t) + 60px);
+  left: 50%;
+  display: grid;
+  grid-template-columns: repeat(5, 128px);
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgb(10 12 14 / 90%);
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.hud .hud-picker button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  height: 56px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 12px;
+  text-align: left;
+}
+
+.hud .hud-picker button.chosen {
+  border-color: #ffc23a;
+  background: rgb(70 48 0 / 60%);
+}
+
+.hud-picker .hud-gun {
+  grid-column: 1 / -1;
+  height: 30px;
+}
+
+.hud-picker span:last-child {
+  text-align: right;
+}
+
 .hud-bars {
   position: fixed;
-  left: 46%;
-  bottom: var(--b);
-  width: 150px;
+  left: calc(50% - 138px);
+  bottom: calc(var(--b) + 4px);
+  width: 230px;
 }
 
 .hud-armor,
 .hud-health {
   position: relative;
-  height: 5px;
+  height: 3px;
   background: rgb(0 0 0 / 50%);
 }
 
 .hud-health {
-  height: 16px;
+  height: 14px;
   margin-top: 2px;
 }
 
@@ -478,11 +659,11 @@ button.chosen {
 }
 
 .hud-armor i {
-  background: #5aa8e8;
+  background: #e9a93a;
 }
 
 .hud-health i {
-  background: #6cc04a;
+  background: rgb(225 225 225 / 85%);
 }
 
 .hud-health i.low {
@@ -492,9 +673,16 @@ button.chosen {
 .hud-health span {
   position: relative;
   display: block;
-  font-size: 12px;
-  line-height: 16px;
+  color: #1b1b1b;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
   text-align: center;
+  text-shadow: none;
+}
+
+.hud-health i.low + span {
+  color: #fff;
 }
 
 .hud-map {
@@ -658,12 +846,28 @@ button.chosen {
 }
 
 .hud .hud-sight {
-  right: calc(var(--r) + 40px);
-  bottom: calc(var(--b) + 224px);
-  width: 40px;
-  height: 40px;
-  border-color: #ffd27a;
-  font-size: 12px;
+  position: fixed;
+  right: calc(var(--r) + 80px);
+  bottom: calc(var(--b) + 192px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border: 1.5px dashed #ffc23a;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 42%);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.hud-sight::after {
+  content: 'Scope';
+  font-size: 9px;
+  font-weight: 400;
 }
 
 .hud-sights {

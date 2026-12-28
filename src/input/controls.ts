@@ -35,6 +35,8 @@ const ACTIONS: Record<string, number> = {
   KeyT: ACTION.nextThrow,
   KeyQ: ACTION.scope,
   KeyC: ACTION.crouch,
+  KeyZ: ACTION.prone,
+  Space: ACTION.jump,
   KeyF: ACTION.medkit,
   KeyV: ACTION.wall,
   KeyB: ACTION.strike,

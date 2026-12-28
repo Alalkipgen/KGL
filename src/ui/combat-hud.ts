@@ -1,13 +1,15 @@
 /**
  * Combat HUD: crosshair and hit marker, health and armor, wave and score, the minimap, banners, the
- * action buttons on the right and the Weapon picker. Text changes only when its value does.
+ * round picture buttons, two Weapon slots and the Weapon picker. Text and pictures change only when
+ * their values do.
  */
 import { PLAYER_HEALTH, type Combat } from '../sim/combat';
 import { EVENT, type CombatEvent } from '../sim/events';
 import { ACTION } from '../sim/intent';
 import type { Actor } from '../sim/sim-loop';
-import { ARMOR, SIGHTS, THROWS, WEAPONS } from '../sim/weapons';
+import { ARMOR, SIGHTS, THROWS, WEAPON, WEAPONS } from '../sim/weapons';
 import { el } from './dom';
+import { GUN_ICON, ICON, picture } from './icons';
 import { createLayout } from './layout';
 import { createReticle } from './reticle';
 import { createMinimap } from './minimap';
@@ -32,12 +34,32 @@ export function press(className: string, label: string, act: () => void): HTMLBu
 
 const rounds = (n: number) => (Number.isFinite(n) ? String(n) : '∞');
 
-/** Writes text only when the value changes, so the HUD costs no layout in a quiet frame. */
-function text(node: HTMLElement) {
+const ammoText = (kind: string, ammo: number, reserve: number) =>
+  kind === 'melee' ? '—' : `${ammo} / ${rounds(reserve)}`;
+
+/** Applies a value only when it changes, so the HUD costs no layout in a quiet frame. */
+function changed(apply: (value: string) => void) {
   let shown = '';
   return (value: string) => {
-    if (value !== shown) node.textContent = shown = value;
+    if (value !== shown) apply((shown = value));
   };
+}
+const text = (node: HTMLElement) => changed((value) => (node.textContent = value));
+const art = (node: HTMLElement) => changed((svg) => (node.innerHTML = svg));
+
+/** A round button with a picture instead of words; `label` is what screen readers say. */
+function round(name: string, svg: string, label: string, act: () => void) {
+  const button = press(`hud-button hud-${name}`, '', act);
+  button.setAttribute('aria-label', label);
+  button.append(picture(svg));
+  return button;
+}
+
+/** The small number in a button's corner. */
+function badge(button: HTMLElement) {
+  const node = el('em', { class: 'hud-count' });
+  button.append(node);
+  return node;
 }
 
 export function createCombatHud(root: HTMLElement, controls: HudControls) {
@@ -62,34 +84,63 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     el('div', { class: 'hud-health' }, healthFill, healthText),
   );
 
-  const weaponName = el('b');
-  const weaponAmmo = el('span');
-  const reloadBar = el('i');
-  const weapon = press('hud-weapon', '', () => toggle(!!picker.hidden));
-  weapon.append(weaponName, weaponAmmo, reloadBar);
-  weapon.setAttribute('aria-label', strings.weapons);
+  // The two Weapon slots at the bottom, as in phone shooters. Picking another Weapon fills the one in use.
+  const slots: number[] = [WEAPON.m4, WEAPON.pistol];
+  let active = 0;
+  const slotViews = slots.map((_, i) => {
+    const gun = el('span', { class: 'hud-gun' });
+    const name = el('b');
+    const ammo = el('span', { class: 'hud-ammo' });
+    const bar = el('i');
+    const button = press('hud-slot', '', () => {
+      if (i === active) toggle(!!picker.hidden);
+      else controls.choose(slots[i]);
+    });
+    button.append(el('em', { text: String(i + 1) }), gun, name, ammo, bar);
+    return { button, gun: art(gun), name: text(name), ammo: text(ammo), bar };
+  });
+  const all = press('hud-all', '', () => toggle(!!picker.hidden));
+  all.setAttribute('aria-label', strings.weapons);
+  all.append(picture(ICON.backpack));
+  const weapon = el('div', { class: 'hud-weapon' }, ...slotViews.map((v) => v.button), all);
 
-  const fire = el('button', { class: 'hud-button hud-fire', text: strings.fire });
-  const fireLeft = el('button', { class: 'hud-button hud-fire-left', text: strings.fire });
-  fireLeft.setAttribute('aria-label', strings.leftFire);
-  controls.addFire(fire);
-  controls.addFire(fireLeft);
-  const action = (name: string, label: string, bits: number) =>
-    press(`hud-button hud-${name}`, label, () => controls.command(bits));
-  const scoped = action('zoom', strings.aim, ACTION.scope);
-  const crouch = action('crouch', strings.crouch, ACTION.crouch);
-  const reload = action('reload', strings.reload, ACTION.reload);
-  const throwOne = action('throw', '', ACTION.throw);
-  const nextThrow = action('next', '»', ACTION.nextThrow);
-  nextThrow.setAttribute('aria-label', strings.nextThrow);
-  const medkit = action('medkit', '', ACTION.medkit);
-  const wall = action('wall', '', ACTION.wall);
-  const strike = action('strike', '', ACTION.strike);
-  const sight = press('hud-button hud-sight', '', () => {
+  const fireButton = (name: string, label: string) => {
+    const button = el('button', { class: `hud-button hud-${name}` }, picture(ICON.fire));
+    button.setAttribute('aria-label', label);
+    controls.addFire(button);
+    return button;
+  };
+  const fire = fireButton('fire', strings.fire);
+  const fireLeft = fireButton('fire-left', strings.leftFire);
+  const action = (name: string, svg: string, label: string, bits: number) =>
+    round(name, svg, label, () => controls.command(bits));
+  const scoped = action('zoom', ICON.scope, strings.scope, ACTION.scope);
+  const crouch = action('crouch', ICON.crouch, strings.crouch, ACTION.crouch);
+  const prone = action('prone', ICON.prone, strings.prone, ACTION.prone);
+  const jump = action('jump', ICON.jump, strings.jump, ACTION.jump);
+  const reload = action('reload', ICON.reload, strings.reload, ACTION.reload);
+  const throwOne = action('throw', ICON.Frag, strings.throwIt, ACTION.throw);
+  const throwArt = art(throwOne.querySelector('span')!);
+  const nextThrow = action('next', ICON.next, strings.nextThrow, ACTION.nextThrow);
+  const medkit = action('medkit', ICON.medkit, strings.medkit, ACTION.medkit);
+  const wall = action('wall', ICON.wall, strings.wall, ACTION.wall);
+  const strike = action('strike', ICON.strike, strings.strike, ACTION.strike);
+  const counted = { throw: throwOne, medkit, wall, strike };
+  const counts = Object.fromEntries(
+    Object.entries(counted).map(([name, button]) => [name, text(badge(button))]),
+  ) as Record<keyof typeof counted, (value: string) => void>;
+  /** The count in the corner; a button with nothing left is faded. */
+  const count = (name: keyof typeof counted, value: number) => {
+    counts[name](String(value));
+    counted[name].classList.toggle('empty', !value);
+  };
+  const sightLabel = el('span');
+  const sight = press('hud-sight', '', () => {
     toggle(false);
     sights.hidden = !sights.hidden;
   });
-  sight.setAttribute('aria-label', strings.scope);
+  sight.setAttribute('aria-label', strings.changeScope);
+  sight.append(sightLabel);
   const sightChoices = SIGHTS.map((s, i) =>
     press('hud-sight-choice', s.label, () => {
       controls.chooseSight(i);
@@ -100,13 +151,13 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
   sights.hidden = true;
 
   const choices = WEAPONS.map((w, i) => {
-    const name = el('b', { text: w.name });
+    const gun = picture(GUN_ICON[w.name], 'hud-gun');
     const ammo = el('span');
     const choice = press('hud-choice', '', () => {
       controls.choose(i);
       toggle(false);
     });
-    choice.append(name, ammo);
+    choice.append(gun, el('b', { text: w.name }), ammo);
     return { choice, ammo: text(ammo) };
   });
   const picker = el('div', { class: 'hud-picker' }, ...choices.map((c) => c.choice));
@@ -131,6 +182,8 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     fireLeft,
     scoped,
     crouch,
+    prone,
+    jump,
     reload,
     throwOne,
     nextThrow,
@@ -152,6 +205,8 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     aim: scoped,
     sight,
     crouch,
+    prone,
+    jump,
     reload,
     throw: throwOne,
     next: nextThrow,
@@ -162,14 +217,8 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
 
   const write = {
     status: text(status),
-    weapon: text(weaponName),
-    ammo: text(weaponAmmo),
     health: text(healthText),
-    throw: text(throwOne),
-    medkit: text(medkit),
-    wall: text(wall),
-    strike: text(strike),
-    sight: text(sight),
+    sight: text(sightLabel),
   };
   /** Seconds left of the hit marker, hurt flash, banner and feed line, and to the next map drawing. */
   let marked = 0;
@@ -183,6 +232,16 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
   function toggle(open: boolean) {
     picker.hidden = !open;
     if (open) sights.hidden = true;
+  }
+
+  function drawSlots(ammo: (weapon: number) => string) {
+    slotViews.forEach((view, i) => {
+      const id = slots[i];
+      view.gun(GUN_ICON[WEAPONS[id].name]);
+      view.name(WEAPONS[id].name);
+      view.ammo(ammo(id));
+      view.button.classList.toggle('chosen', i === active);
+    });
   }
 
   function announce(value: string, seconds = 2) {
@@ -214,13 +273,12 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       sights.hidden = true;
       // Show every button, with sample labels where no fight has filled them in.
       for (const button of [scoped, sight, strike]) button.hidden = false;
-      write.weapon('M4');
-      write.ammo(`30 / ${rounds(Infinity)}`);
+      drawSlots((id) => ammoText(WEAPONS[id].kind, WEAPONS[id].magazine, Infinity));
       write.sight(SIGHTS[3].label);
-      write.throw(`${THROWS[0].name} ${THROWS[0].carried}`);
-      write.medkit(`${strings.medkit} 2`);
-      write.wall(`${strings.wall} 3`);
-      write.strike(`${strings.strike} 1`);
+      count('throw', THROWS[0].carried);
+      count('medkit', 2);
+      count('wall', 3);
+      count('strike', 1);
       warning.hidden = true;
       banner.style.opacity = feed.style.opacity = vignette.style.opacity = from.style.opacity = '0';
       layout.open(() => {
@@ -230,6 +288,8 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     },
     reset() {
       marked = hurt = announced = fed = mapIn = source.life = 0;
+      slots.splice(0, 2, WEAPON.m4, WEAPON.pistol);
+      active = 0;
       toggle(false);
       sights.hidden = true;
     },
@@ -293,15 +353,22 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       healthFill.classList.toggle('low', state.health < 30);
       armorFill.style.transform = `scaleX(${(state.armor / ARMOR.most).toFixed(2)})`;
       write.health(String(Math.ceil(state.health)));
-      write.weapon(held.name);
-      write.ammo(
-        held.kind === 'melee' ? '—' : `${state.ammo[state.weapon]} / ${rounds(state.reserve[state.weapon])}`,
-      );
-      reloadBar.style.transform = `scaleX(${state.reloading ? (1 - state.reloading / held.reload).toFixed(2) : 0})`;
-      write.throw(`${THROWS[state.throwKind].name} ${state.throws[state.throwKind]}`);
-      write.medkit(state.healing ? `${strings.medkit} …` : `${strings.medkit} ${state.medkits}`);
-      write.wall(`${strings.wall} ${state.walls}`);
-      write.strike(`${strings.strike} ${state.strikes}`);
+      if (state.weapon !== slots[active]) {
+        const other = slots.indexOf(state.weapon);
+        if (other >= 0) active = other;
+        else slots[active] = state.weapon;
+      }
+      drawSlots((id) => ammoText(WEAPONS[id].kind, state.ammo[id], state.reserve[id]));
+      const reloaded = state.reloading ? 1 - state.reloading / held.reload : 0;
+      slotViews.forEach(({ bar }, i) => {
+        bar.style.transform = `scaleX(${i === active ? reloaded.toFixed(2) : 0})`;
+      });
+      throwArt(ICON[THROWS[state.throwKind].name]);
+      count('throw', state.throws[state.throwKind]);
+      count('medkit', state.medkits);
+      if (state.healing) counts.medkit('…');
+      count('wall', state.walls);
+      count('strike', state.strikes);
       strike.hidden = !state.strikes;
       scoped.hidden = held.mount < 0 && held.zoom <= 1;
       sight.hidden = held.mount < 0;
@@ -317,10 +384,11 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       }
       scoped.classList.toggle('chosen', state.scoped);
       crouch.classList.toggle('chosen', state.crouched);
+      prone.classList.toggle('chosen', state.prone);
       if (!picker.hidden) {
         choices.forEach(({ choice, ammo }, i) => {
           choice.classList.toggle('chosen', i === state.weapon);
-          ammo(WEAPONS[i].kind === 'melee' ? '—' : `${state.ammo[i]} / ${rounds(state.reserve[i])}`);
+          ammo(ammoText(WEAPONS[i].kind, state.ammo[i], state.reserve[i]));
         });
       }
       mapIn -= seconds;

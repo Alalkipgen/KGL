@@ -41,6 +41,9 @@ export const BOT_RADIUS = 0.4;
 export const BOT_HEIGHT = 1.85;
 export const PLAYER_HEALTH = 100;
 export const CROUCH_EYE = 1.15;
+export const PRONE_EYE = 0.45;
+/** A hop: launch speed in m/s and gravity, for about 0.6 m up and 0.6 s in the air. */
+const JUMP = { speed: 3.8, gravity: 12 };
 /** Bots appear this far from the player, straight line. */
 export const SPAWN_NEAR = 35;
 export const SPAWN_FAR = 120;
@@ -224,6 +227,7 @@ export function createCombat(
     /** The Scope on each Weapon, kept from fight to fight. */
     sight: WEAPONS.map((w) => w.sight),
     crouched: false,
+    prone: false,
     /** Kills without dying, UAV seconds left and airstrikes ready. */
     streak: 0,
     uav: 0,
@@ -251,6 +255,9 @@ export function createCombat(
   let raidIn = 0;
   let moving = false;
   let sprinting = false;
+  /** Metres the hop holds the player above the ground, and its climbing speed. */
+  let rise = 0;
+  let climb = 0;
   const queued = { fire: false, actions: 0, weapon: -1, sight: -1 };
   /** The aim direction of the step, and the hit of the last trace. */
   const aim = { x: 0, y: 0, z: 0 };
@@ -571,7 +578,8 @@ export function createCombat(
         yaw = Math.atan2(-dx, -dz);
         pitch = Math.atan2(height - oy, flat);
       }
-      const stance = (moving ? 1.6 : 1) * (state.crouched ? 0.65 : 1);
+      const still = state.prone ? 0.45 : state.crouched ? 0.65 : 1;
+      const stance = (moving ? 1.6 : 1) * (rise ? 2 : still);
       // Aiming steadies every gun, and a bolt-action completely.
       const scope = !state.scoped ? 1 : weapon.bolt ? 0 : 0.45;
       const spread = weapon.spread * stance * scope;
@@ -590,7 +598,8 @@ export function createCombat(
           hurtBot(bots[shot.bot], weapon.damage * (shot.head ? HEADSHOT : 1), shot.head, pellet > 2);
       }
     }
-    player.pitch = Math.min(MAX_PITCH, player.pitch + weapon.recoil * (state.crouched ? 0.6 : 1));
+    const kick = state.prone ? 0.45 : state.crouched ? 0.6 : 1;
+    player.pitch = Math.min(MAX_PITCH, player.pitch + weapon.recoil * kick);
     if (!state.ammo[i] && state.reserve[i] > 0) reload();
   }
 
@@ -667,7 +676,7 @@ export function createCombat(
         state.sight[state.weapon] = (state.sight[state.weapon] + 1) % (held.mount + 1);
       if (queued.sight >= 0 && queued.sight <= held.mount) state.sight[state.weapon] = queued.sight;
     }
-    if (actions & ACTION.crouch) state.crouched = !state.crouched;
+    stance(actions);
     if (actions & ACTION.medkit && state.medkits > 0 && !state.healing && state.health < PLAYER_HEALTH) {
       state.medkits--;
       state.healing = MEDKIT.seconds;
@@ -679,9 +688,32 @@ export function createCombat(
       state.healing = Math.max(0, state.healing - dt);
       if (!state.healing) state.health = Math.min(PLAYER_HEALTH, state.health + MEDKIT.heal);
     }
-    player.pace = state.crouched || state.healing ? 0.55 : state.scoped ? 0.65 : 1;
-    const eye = state.crouched ? CROUCH_EYE : EYE_HEIGHT;
-    player.eye += (eye - player.eye) * Math.min(1, dt * 12);
+    player.pace = state.prone ? 0.25 : state.crouched || state.healing ? 0.55 : state.scoped ? 0.65 : 1;
+    const eye = state.prone ? PRONE_EYE : state.crouched ? CROUCH_EYE : EYE_HEIGHT;
+    // The hop rides on top of the smoothed eye height.
+    const ground = player.eye - rise;
+    if (climb) {
+      climb -= JUMP.gravity * dt;
+      rise = Math.max(0, rise + climb * dt);
+      if (!rise) climb = 0;
+    }
+    player.eye = ground + (eye - ground) * Math.min(1, dt * 12) + rise;
+  }
+
+  /** Crouch, lie down or jump. A jump while low only stands up, as in phone shooters. */
+  function stance(actions: number) {
+    if (actions & ACTION.crouch) {
+      state.crouched = !state.crouched;
+      state.prone = false;
+    }
+    if (actions & ACTION.prone && !rise) {
+      state.prone = !state.prone;
+      state.crouched = false;
+    }
+    if (actions & ACTION.jump) {
+      if (state.crouched || state.prone) state.crouched = state.prone = false;
+      else if (!climb) climb = JUMP.speed;
+    }
   }
 
   function weapons(player: Actor, intent: Intent, dt: number) {
@@ -765,8 +797,9 @@ export function createCombat(
     bot.cooldown = level.interval * kind.interval * (0.75 + random() * 0.5);
     bot.flash = 0.06;
     const far = bot.kind === 3 ? Math.min(1, 0.6 + 12 / away) : Math.min(1, 0.45 + 5.5 / away);
-    const stance = (state.crouched ? 0.75 : 1) * (sprinting ? 0.75 : 1);
-    const hit = random() < level.accuracy * kind.accuracy * far * stance;
+    const low = state.prone ? 0.55 : state.crouched ? 0.75 : rise ? 0.8 : 1;
+    const exposed = low * (sprinting ? 0.75 : 1);
+    const hit = random() < level.accuracy * kind.accuracy * far * exposed;
     const gx = bot.x + (dx / away) * 0.6;
     const gz = bot.z + (dz / away) * 0.6;
     // Shield walls take the bullets meant for the player.
@@ -1053,7 +1086,8 @@ export function createCombat(
     queued.weapon = queued.sight = -1;
     cooldown = throwing = calm = retarget = burn = state.raid.warning = 0;
     raidIn = level.raid * 0.5;
-    state.onTarget = state.scoped = state.crouched = false;
+    state.onTarget = state.scoped = state.crouched = state.prone = false;
+    rise = climb = 0;
     state.healing = state.reloading = state.streak = state.uav = state.strikes = state.armor = 0;
   }
 
@@ -1093,7 +1127,7 @@ export function createCombat(
     step(player: Actor, intent: Intent, dt: number) {
       if (state.status === 'off' || state.status === 'over') return;
       moving = intent.right !== 0 || intent.forward !== 0;
-      sprinting = moving && intent.sprint && !state.crouched;
+      sprinting = moving && intent.sprint && !state.crouched && !state.prone;
       retarget -= dt;
       if (retarget <= 0) {
         retarget = 0.5;

@@ -286,12 +286,34 @@ test('a battle sends Bots in, and the player fires, changes Scope and goes back 
   await page.mouse.up();
   expect((await battle(page)).ammo).toBeLessThan(fighting.ammo);
 
-  await page.getByRole('button', { name: 'Scope' }).tap();
+  const change = page.getByRole('button', { name: 'Change scope' });
+  await change.tap();
   await step(page, 1);
   await page.locator('.hud-sights').getByRole('button', { name: '6×' }).tap();
   await step(page, 1);
-  await expect(page.getByRole('button', { name: 'Scope' })).toHaveText('6×');
-  await page.getByRole('button', { name: 'Aim' }).tap();
+  await expect(change).toHaveText('6×');
+
+  // Both Weapon slots show, and the grid opens every Weapon; the pick fills the slot in use.
+  await expect(page.locator('.hud-slot')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Weapons' }).tap();
+  await page.locator('.hud-picker').getByRole('button', { name: 'AK' }).tap();
+  await step(page, 60);
+  await expect(page.locator('.hud-slot.chosen')).toContainText('AK');
+  await page.locator('.hud-slot').nth(1).tap();
+  await step(page, 60);
+  await expect(page.locator('.hud-slot.chosen')).toContainText('Pistol');
+  await page.locator('.hud-slot').nth(0).tap();
+  await step(page, 60);
+  await expect(page.locator('.hud-slot.chosen')).toContainText('AK');
+
+  await page.getByRole('button', { name: 'Prone' }).tap();
+  await step(page, 1);
+  await expect(page.getByRole('button', { name: 'Prone' })).toHaveClass(/chosen/);
+  await page.getByRole('button', { name: 'Jump' }).tap();
+  await step(page, 1);
+  await expect(page.getByRole('button', { name: 'Prone' })).not.toHaveClass(/chosen/);
+
+  await page.getByRole('button', { name: 'Scope', exact: true }).tap();
   await step(page, 30);
   await expect(page.locator('[data-sight]')).toBeVisible();
 
