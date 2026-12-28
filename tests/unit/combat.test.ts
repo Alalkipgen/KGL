@@ -12,7 +12,7 @@ import {
 } from '../../src/sim/combat.ts';
 import { ACTION, createIntent, type Intent } from '../../src/sim/intent.ts';
 import { createNav } from '../../src/sim/nav.ts';
-import { createSim, EYE_HEIGHT, STEP } from '../../src/sim/sim-loop.ts';
+import { createSim, EYE_HEIGHT, LEAN, STEP } from '../../src/sim/sim-loop.ts';
 import { LEVELS, SIGHTS, WALL, WEAPON, WEAPONS } from '../../src/sim/weapons.ts';
 import type { Site } from '../../src/world/world-pack.ts';
 import { buildRoadGraph, markBlocked, roadWays } from '../../tools/map-builder/roads.ts';
@@ -229,5 +229,28 @@ describe('Bot paths', () => {
     const split = createNav(cut.roads, cut.query);
     split.target(-190, 0);
     expect(split.distance[split.nearest(190, 0)]).toBe(Infinity);
+  });
+
+  it('peeks out to either side and back, short of walls, and never lying down', () => {
+    const { combat, sim, run } = fight();
+    combat.start('easy');
+    run(1, { actions: ACTION.peekRight });
+    expect(combat.state.lean).toBe(1);
+    // Facing East, the right side is South.
+    expect(sim.eye().z).toBeCloseTo(LEAN);
+    expect(sim.eye().roll).toBeLessThan(0);
+    expect(sim.player.z).toBeCloseTo(0);
+    run(1, { actions: ACTION.peekLeft });
+    expect(sim.eye().z).toBeCloseTo(-LEAN);
+    run(1, { actions: ACTION.peekLeft });
+    expect([combat.state.lean, sim.eye().z]).toEqual([0, 0]);
+    run(1, { actions: ACTION.peekLeft });
+    run(1, { actions: ACTION.prone });
+    expect([combat.state.lean, sim.player.lean]).toEqual([0, 0]);
+
+    const walled = fight(town([], [footprint(box(-5, 0.5, 5, 3))]));
+    walled.combat.start('easy');
+    walled.run(1, { actions: ACTION.peekRight });
+    expect(walled.sim.player.lean).toBeCloseTo(0.25);
   });
 });

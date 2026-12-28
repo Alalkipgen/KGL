@@ -127,9 +127,9 @@ export function createView(canvas: HTMLCanvasElement) {
         object.matrixAutoUpdate = false;
       });
     },
-    setPose({ x, y, z, yaw, pitch }: Pose) {
+    setPose({ x, y, z, yaw, pitch, roll = 0 }: Pose) {
       camera.position.set(x, y, z);
-      camera.rotation.set(pitch, yaw, 0);
+      camera.rotation.set(pitch, yaw, roll);
     },
     /** Magnifies the world, as a scope does. */
     setZoom(to: number) {

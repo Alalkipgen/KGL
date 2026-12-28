@@ -25,7 +25,7 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
 - Projection: the test vectors in ARCHITECTURE.md › Coordinates and winding, both directions, ±0.01 m.
 - Winding: `signedAreaXZ` sign for known rings; roof normal +Y; wall normal (−dz, dx).
 - **Collision Fuzz** (Node, no GPU): 10k random `moveCircle` calls over the real World Pack with seed 1,
-  plus one random seed printed in the log. Fails on a position inside a ring, a non-finite value or a
+  plus one random seed printed in the log. Fails on a position inside a ring or a trunk, a non-finite value or a
   move longer than asked. A failure prints the seed and the move to replay it. Locally, run `npm run map`
   first.
 - Wave Survival on a made-up road with a seeded random: spawns away from Neutral Sites, ammo, reload and

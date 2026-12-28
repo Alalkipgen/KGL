@@ -4,12 +4,13 @@
  * everything lives in fixed pools.
  */
 import { distanceToSegment, segmentsCross } from '../geo/segments';
+import { HIT_TRUNK } from '../world/format';
 import type { WorldData } from '../world/world-pack';
 import type { WorldQuery } from '../world/world-query';
 import { createEvents, EVENT } from './events';
 import { ACTION, type Intent } from './intent';
 import { createNav } from './nav';
-import { EYE_HEIGHT, MAX_PITCH, type Actor } from './sim-loop';
+import { EYE_HEIGHT, LEAN, MAX_PITCH, type Actor } from './sim-loop';
 import {
   AIRSTRIKE,
   ARMOR,
@@ -42,6 +43,8 @@ export const BOT_HEIGHT = 1.85;
 export const PLAYER_HEALTH = 100;
 export const CROUCH_EYE = 1.15;
 export const PRONE_EYE = 0.45;
+/** Metres a peeking head stays out of walls and trunks. */
+const HEAD_GAP = 0.25;
 /** A hop: launch speed in m/s and gravity, for about 0.6 m up and 0.6 s in the air. */
 const JUMP = { speed: 3.8, gravity: 12 };
 /** Bots appear this far from the player, straight line. */
@@ -228,6 +231,8 @@ export function createCombat(
     sight: WEAPONS.map((w) => w.sight),
     crouched: false,
     prone: false,
+    /** Peeking: −1 to the left, 1 to the right, 0 upright. */
+    lean: 0 as -1 | 0 | 1,
     /** Kills without dying, UAV seconds left and airstrikes ready. */
     streak: 0,
     uav: 0,
@@ -295,6 +300,14 @@ export function createCombat(
     return false;
   }
 
+  /** Where the head is: beside the body while peeking. The returned object is reused. */
+  const head = { x: 0, z: 0 };
+  function headOf(player: Actor) {
+    head.x = player.x + Math.cos(player.yaw) * player.lean;
+    head.z = player.z - Math.sin(player.yaw) * player.lean;
+    return head;
+  }
+
   /** Distance along the aim ray to the first wall, shield or the ground, at most `range`. */
   function solid(ox: number, oy: number, oz: number, range: number): number {
     const wall = query.raycast(ox, oy, oz, aim.x, aim.y, aim.z, range);
@@ -350,11 +363,12 @@ export function createCombat(
   function assisted(player: Actor, range: number, cone: number): number {
     let best = -1;
     let bestOff = Infinity;
+    const { x, z } = headOf(player);
     for (let i = 0; i < MAX_BOTS; i++) {
       const bot = bots[i];
       if (!bot.alive) continue;
-      const dx = bot.x - player.x;
-      const dz = bot.z - player.z;
+      const dx = bot.x - x;
+      const dz = bot.z - z;
       const flat = Math.hypot(dx, dz);
       if (flat > range || flat < 0.3) continue;
       const wide = Math.atan2(-dx, -dz) - player.yaw;
@@ -365,9 +379,8 @@ export function createCombat(
         height < 0.2 ? Math.atan2(0.2 - height, flat) : height > 1.9 ? Math.atan2(height - 1.9, flat) : 0;
       const miss = Math.hypot(Math.max(0, off - Math.atan2(BOT_RADIUS, flat)), tall);
       if (miss > cone || off >= bestOff) continue;
-      if (query.raycast(player.x, player.eye, player.z, dx, CHEST - player.eye, dz, Math.hypot(flat, 0.5)))
-        continue;
-      if (screened(player.x, player.z, bot.x, bot.z)) continue;
+      if (query.raycast(x, player.eye, z, dx, CHEST - player.eye, dz, Math.hypot(flat, 0.5))) continue;
+      if (screened(x, z, bot.x, bot.z)) continue;
       best = i;
       bestOff = off;
     }
@@ -542,7 +555,8 @@ export function createCombat(
     }
     state.ammo[i]--;
     cooldown = weapon.interval;
-    const { x: ox, z: oz, eye: oy } = player;
+    const { x: ox, z: oz } = headOf(player);
+    const oy = player.eye;
     direction(player.yaw, player.pitch);
     if (weapon.kind === 'mortar') {
       sight(player);
@@ -608,7 +622,8 @@ export function createCombat(
     if (state.throws[kind] <= 0 || throwing > 0) return;
     direction(player.yaw, player.pitch);
     const name = THROWS[kind].name.toLowerCase() as ProjectileKind;
-    const thrown = launch(name, player.x, player.eye - 0.2, player.z, THROWS[kind].fuse);
+    const { x, z } = headOf(player);
+    const thrown = launch(name, x, player.eye - 0.2, z, THROWS[kind].fuse);
     if (!thrown) return;
     state.throws[kind]--;
     throwing = 0.8;
@@ -643,9 +658,10 @@ export function createCombat(
   function strike(player: Actor) {
     if (state.strikes <= 0) return;
     direction(player.yaw, Math.min(player.pitch, -0.02));
-    const d = Math.max(12, solid(player.x, player.eye, player.z, 90));
-    const x = player.x + aim.x * d;
-    const z = player.z + aim.z * d;
+    const from = headOf(player);
+    const d = Math.max(12, solid(from.x, player.eye, from.z, 90));
+    const x = from.x + aim.x * d;
+    const z = from.z + aim.z * d;
     state.strikes--;
     for (let k = 0; k < AIRSTRIKE.shells; k++) {
       const shell = launch(
@@ -698,9 +714,10 @@ export function createCombat(
       if (!rise) climb = 0;
     }
     player.eye = ground + (eye - ground) * Math.min(1, dt * 12) + rise;
+    peek(player, dt);
   }
 
-  /** Crouch, lie down or jump. A jump while low only stands up, as in phone shooters. */
+  /** Crouch, lie down, jump or peek. A jump while low only stands up, as in phone shooters. */
   function stance(actions: number) {
     if (actions & ACTION.crouch) {
       state.crouched = !state.crouched;
@@ -714,6 +731,22 @@ export function createCombat(
       if (state.crouched || state.prone) state.crouched = state.prone = false;
       else if (!climb) climb = JUMP.speed;
     }
+    if (actions & ACTION.peekLeft) state.lean = state.lean < 0 ? 0 : -1;
+    if (actions & ACTION.peekRight) state.lean = state.lean > 0 ? 0 : 1;
+    // Nobody peeks lying down, in the air or at a run.
+    if (state.prone || climb || rise || sprinting) state.lean = 0;
+  }
+
+  /** Moves the head out to the side chosen, stopping short of walls and trunks. */
+  function peek(player: Actor, dt: number) {
+    const to = state.lean * LEAN;
+    player.lean += (to - player.lean) * Math.min(1, dt * 10);
+    if (Math.abs(player.lean - to) < 0.005) player.lean = to;
+    if (!player.lean) return;
+    const side = Math.sign(player.lean);
+    const [dx, dz] = [Math.cos(player.yaw) * side, -Math.sin(player.yaw) * side];
+    const wall = query.raycast(player.x, player.eye, player.z, dx, 0, dz, LEAN + HEAD_GAP);
+    if (wall) player.lean = side * Math.min(Math.abs(player.lean), Math.max(0, wall.distance - HEAD_GAP));
   }
 
   function weapons(player: Actor, intent: Intent, dt: number) {
@@ -737,7 +770,8 @@ export function createCombat(
       if (target >= 0) state.onTarget = true;
       else {
         direction(player.yaw, player.pitch);
-        trace(player.x, player.eye, player.z, weapon.range);
+        const { x, z } = headOf(player);
+        trace(x, player.eye, z, weapon.range);
         state.onTarget = shot.bot >= 0;
       }
     } else if (weapon.kind === 'melee') {
@@ -767,7 +801,9 @@ export function createCombat(
       const away = Math.hypot(dx, dz);
       if (away < SPAWN_NEAR || away > SPAWN_FAR) continue;
       checks++;
-      if (query.raycast(player.x, EYE_HEIGHT, player.z, dx, 0, dz, away)) return node;
+      // A thin trunk in the way does not hide a Bot.
+      const wall = query.raycast(player.x, EYE_HEIGHT, player.z, dx, 0, dz, away);
+      if (wall && wall.kind !== HIT_TRUNK) return node;
       seen = node;
     }
     return seen;
@@ -798,14 +834,16 @@ export function createCombat(
     bot.flash = 0.06;
     const far = bot.kind === 3 ? Math.min(1, 0.6 + 12 / away) : Math.min(1, 0.45 + 5.5 / away);
     const low = state.prone ? 0.55 : state.crouched ? 0.75 : rise ? 0.8 : 1;
-    const exposed = low * (sprinting ? 0.75 : 1);
+    // Peeking shows less of the body.
+    const exposed = low * (sprinting ? 0.75 : 1) * (Math.abs(player.lean) > 0.2 ? 0.8 : 1);
     const hit = random() < level.accuracy * kind.accuracy * far * exposed;
     const gx = bot.x + (dx / away) * 0.6;
     const gz = bot.z + (dz / away) * 0.6;
+    const at = headOf(player);
     // Shield walls take the bullets meant for the player.
     for (let i = 0; i < MAX_WALLS; i++) {
       const w = walls[i];
-      if (w.active && segmentsCross(gx, gz, player.x, player.z, w.ax, w.az, w.bx, w.bz)) {
+      if (w.active && segmentsCross(gx, gz, at.x, at.z, w.ax, w.az, w.bx, w.bz)) {
         const mx = (w.ax + w.bx) / 2;
         const mz = (w.az + w.bz) / 2;
         events.add(EVENT.enemyShot, bot.kind, gx, 1.35, gz, mx, 1.2, mz);
@@ -813,8 +851,8 @@ export function createCombat(
       }
     }
     const wide = hit ? 0 : (random() - 0.5) * 2.4;
-    const tx = player.x - (dz / away) * wide;
-    const tz = player.z + (dx / away) * wide;
+    const tx = at.x - (dz / away) * wide;
+    const tz = at.z + (dx / away) * wide;
     events.add(EVENT.enemyShot, bot.kind, gx, 1.35, gz, tx, hit ? player.eye - 0.35 : player.eye + 0.2, tz);
     if (hit) hurtPlayer(level.damage * kind.damage, bot.x, bot.z);
   }
@@ -827,10 +865,12 @@ export function createCombat(
     bot.look -= dt;
     if (bot.look <= 0) {
       bot.look = 0.2 + random() * 0.1;
+      const at = headOf(player);
+      const flat = Math.hypot(at.x - bot.x, at.z - bot.z);
       bot.visible =
         away < kind.sight &&
-        !query.raycast(bot.x, 1.5, bot.z, dx, player.eye - 1.5, dz, away) &&
-        !screened(bot.x, bot.z, player.x, player.z);
+        !query.raycast(bot.x, 1.5, bot.z, at.x - bot.x, player.eye - 1.5, at.z - bot.z, flat) &&
+        !screened(bot.x, bot.z, at.x, at.z);
     }
     bot.seen = bot.visible ? bot.seen + dt : Math.max(0, bot.seen - dt);
     let mx = 0;
@@ -1087,7 +1127,7 @@ export function createCombat(
     cooldown = throwing = calm = retarget = burn = state.raid.warning = 0;
     raidIn = level.raid * 0.5;
     state.onTarget = state.scoped = state.crouched = state.prone = false;
-    rise = climb = 0;
+    rise = climb = state.lean = 0;
     state.healing = state.reloading = state.streak = state.uav = state.strikes = state.armor = 0;
   }
 

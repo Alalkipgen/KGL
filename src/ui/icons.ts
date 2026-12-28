@@ -9,6 +9,8 @@ const line = (body: string) =>
   `<svg ${SVG} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 const gun = (body: string) => `<svg ${SVG} viewBox="0 0 64 24" fill="currentColor">${body}</svg>`;
 const solid = 'fill="currentColor"';
+/** A soldier leaning out to the left of a wall; the right one is its mirror image. */
+const peek = `<circle cx="7.5" cy="5.5" r="2.7" ${solid} stroke="none"/><path d="M9 9.5 13.5 15" stroke-width="3.8"/><path d="M13.5 15l-1 7M13.5 15l1.8 7" stroke-width="2.6"/><path d="M10 11 4.5 12.5 3 9" stroke-width="2"/><path d="M18.5 2v20" stroke-width="3.2"/><path d="M5.5 18H1.5M3.5 16l-2 2 2 2" stroke-width="1.6"/>`;
 
 export const ICON = {
   // A sight crosshair with corner marks, the usual aim button.
@@ -31,6 +33,8 @@ export const ICON = {
   prone: line(
     `<circle cx="10" cy="11" r="2.5" ${solid} stroke="none"/><path d="M11.5 14.5 16 16.5" stroke-width="3.6"/><path d="M16 16.5l6.5 1.5M16 16.5l5 3" stroke-width="2.6"/><path d="M12 15.5l-3.5 3.5H6" stroke-width="2.2"/><path d="M1 16h9l2-2" stroke-width="1.8"/>`,
   ),
+  peekLeft: line(peek),
+  peekRight: line(`<g transform="matrix(-1 0 0 1 24 0)">${peek}</g>`),
   jump: line(
     `<circle cx="14.5" cy="3.8" r="2.5" ${solid} stroke="none"/><path d="M13.2 8 11 13" stroke-width="3.6"/><path d="M11 13l5 2-1.5 5.5M11 13l-4 3.5-5 .5" stroke-width="2.8"/><path d="M13 9l4 2 3.5-2M13 9 8.5 8" stroke-width="2"/>`,
   ),

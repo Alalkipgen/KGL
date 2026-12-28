@@ -1,9 +1,9 @@
 /**
- * WorldQuery: collision and rays against the Collision Rings, through the Spatial Grid. Pure
+ * WorldQuery: collision and rays against the Collision Rings and trunks, through the Spatial Grid. Pure
  * TypeScript for browser and Node; scratch buffers are reused, so calls allocate nothing.
  */
 import { closestParam, segmentsCross } from '../geo/segments.ts';
-import { EDGE_BOUNDS, EDGE_WATER } from './format.ts';
+import { EDGE_BOUNDS, EDGE_WATER, HIT_TRUNK } from './format.ts';
 import type { CollisionData, Spawn } from './world-pack.ts';
 
 const PASSES = 4;
@@ -32,14 +32,34 @@ export function createWorldQuery(world: CollisionData & { spawns?: Spawn[] }) {
   const near = new Uint32Array(vertices.length / 2);
   let nearCount = 0;
   let mark = 0;
+  const trunks = world.trunks ?? new Float32Array(0);
+  const seenTrunk = new Uint32Array(trunks.length / 4);
+  const nearTrunks = new Uint32Array(trunks.length / 4);
+  let nearTrunkCount = 0;
 
   const col = (x: number) => Math.min(cols - 1, Math.max(0, Math.floor((x - bounds.minX) / cell)));
   const row = (z: number) => Math.min(rows - 1, Math.max(0, Math.floor((z - bounds.minZ) / cell)));
 
-  /** Fills `near` with the edges of every cell the box touches. */
+  // The trunks of each cell, a trunk in every cell its circle's box touches.
+  const trunkStart = new Uint32Array(cols * rows + 1);
+  const cellsOf = (t: number, visit: (i: number) => void) => {
+    const x = trunks[t * 4];
+    const z = trunks[t * 4 + 1];
+    const r = trunks[t * 4 + 2];
+    for (let j = row(z - r), lastRow = row(z + r); j <= lastRow; j++) {
+      for (let c = col(x - r), lastCol = col(x + r); c <= lastCol; c++) visit(j * cols + c);
+    }
+  };
+  for (let t = 0; t < seenTrunk.length; t++) cellsOf(t, (i) => trunkStart[i + 1]++);
+  for (let i = 1; i <= cols * rows; i++) trunkStart[i] += trunkStart[i - 1];
+  const trunkList = new Uint32Array(trunkStart[cols * rows]);
+  const filled = trunkStart.slice();
+  for (let t = 0; t < seenTrunk.length; t++) cellsOf(t, (i) => (trunkList[filled[i]++] = t));
+
+  /** Fills `near` and `nearTrunks` with the edges and trunks of every cell the box touches. */
   function gather(minX: number, minZ: number, maxX: number, maxZ: number) {
     mark++;
-    nearCount = 0;
+    nearCount = nearTrunkCount = 0;
     for (let r = row(minZ), lastRow = row(maxZ); r <= lastRow; r++) {
       for (let c = col(minX), lastCol = col(maxX); c <= lastCol; c++) {
         const i = r * cols + c;
@@ -49,11 +69,17 @@ export function createWorldQuery(world: CollisionData & { spawns?: Spawn[] }) {
           seen[e] = mark;
           near[nearCount++] = e;
         }
+        for (let k = trunkStart[i]; k < trunkStart[i + 1]; k++) {
+          const t = trunkList[k];
+          if (seenTrunk[t] === mark) continue;
+          seenTrunk[t] = mark;
+          nearTrunks[nearTrunkCount++] = t;
+        }
       }
     }
   }
 
-  /** Distance to the closest gathered edge, capped at `limit`. */
+  /** Distance to the closest gathered edge or trunk, capped at `limit`; negative inside a trunk. */
   function clearance(x: number, z: number, limit: number): number {
     let best = limit;
     for (let k = 0; k < nearCount; k++) {
@@ -64,6 +90,11 @@ export function createWorldQuery(world: CollisionData & { spawns?: Spawn[] }) {
       const bz = vertices[next[e] * 2 + 1];
       const t = closestParam(x, z, ax, az, bx, bz);
       const d = Math.hypot(x - (ax + (bx - ax) * t), z - (az + (bz - az) * t));
+      if (d < best) best = d;
+    }
+    for (let k = 0; k < nearTrunkCount; k++) {
+      const t = nearTrunks[k] * 4;
+      const d = Math.hypot(x - trunks[t], z - trunks[t + 1]) - trunks[t + 2];
       if (d < best) best = d;
     }
     return best;
@@ -102,7 +133,7 @@ export function createWorldQuery(world: CollisionData & { spawns?: Spawn[] }) {
     return winding(x, z) !== 0;
   }
 
-  /** Pushes `p` out of every gathered edge closer than `radius`; returns false if none was. */
+  /** Pushes `p` out of every gathered edge and trunk closer than `radius`; returns false if none was. */
   const p = { x: 0, z: 0 };
   function pushOut(radius: number): boolean {
     let pushed = false;
@@ -127,6 +158,17 @@ export function createWorldQuery(world: CollisionData & { spawns?: Spawn[] }) {
       }
       p.x = qx + (nx / d) * (radius + SKIN);
       p.z = qz + (nz / d) * (radius + SKIN);
+      pushed = true;
+    }
+    for (let k = 0; k < nearTrunkCount; k++) {
+      const t = nearTrunks[k] * 4;
+      const reach = radius + trunks[t + 2];
+      const nx = p.x - trunks[t];
+      const nz = p.z - trunks[t + 1];
+      const d = Math.hypot(nx, nz);
+      if (d >= reach) continue;
+      p.x = trunks[t] + (d < 1e-9 ? reach + SKIN : (nx / d) * (reach + SKIN));
+      p.z = trunks[t + 1] + (d < 1e-9 ? 0 : (nz / d) * (reach + SKIN));
       pushed = true;
     }
     return pushed;
@@ -187,8 +229,8 @@ export function createWorldQuery(world: CollisionData & { spawns?: Spawn[] }) {
   const hit: Hit = { distance: 0, nx: 0, nz: 0, kind: 0, building: 0 };
 
   /**
-   * 2.5D ray: walks the grid in x/z and returns the nearest wall the ray meets below its top, or
-   * null. Bounds stop rays and water does not. The returned object is reused by the next call.
+   * 2.5D ray: walks the grid in x/z and returns the nearest wall or trunk the ray meets below its top,
+   * or null. Bounds stop rays and water does not. The returned object is reused by the next call.
    */
   function raycast(
     ox: number,
@@ -238,6 +280,28 @@ export function createWorldQuery(world: CollisionData & { spawns?: Spawn[] }) {
         hit.nz = ex / normalLength;
         hit.kind = edgeKind[e];
         hit.building = edgeBuilding[e];
+      }
+      for (let k = trunkStart[i]; k < trunkStart[i + 1]; k++) {
+        const n = trunkList[k];
+        if (seenTrunk[n] === mark) continue;
+        seenTrunk[n] = mark;
+        const radius = trunks[n * 4 + 2];
+        const fx = ox - trunks[n * 4];
+        const fz = oz - trunks[n * 4 + 1];
+        // Where the ray enters the circle; a ray from inside leaves freely.
+        const a = dx * dx + dz * dz;
+        const b = fx * dx + fz * dz;
+        const c2 = fx * fx + fz * fz - radius * radius;
+        const root = b * b - a * c2;
+        if (c2 <= 0 || root < 0) continue;
+        const t = (-b - Math.sqrt(root)) / a;
+        if (t < 0 || t >= best || t > maxDistance || oy + dy * t >= trunks[n * 4 + 3]) continue;
+        best = t;
+        hit.distance = t;
+        hit.nx = (fx + dx * t) / radius;
+        hit.nz = (fz + dz * t) / radius;
+        hit.kind = HIT_TRUNK;
+        hit.building = 0;
       }
       const exit = Math.min(nextX, nextZ);
       // A hit beyond this cell may still be beaten by an edge in a nearer cell.

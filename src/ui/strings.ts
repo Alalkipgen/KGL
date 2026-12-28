@@ -71,6 +71,8 @@ export const strings = {
   crouch: 'Crouch',
   prone: 'Prone',
   jump: 'Jump',
+  peekLeft: 'Peek left',
+  peekRight: 'Peek right',
   medkit: 'Medkit',
   wall: 'Wall',
   strike: 'Strike',

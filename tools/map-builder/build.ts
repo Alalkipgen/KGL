@@ -19,7 +19,6 @@ import { pickPage } from './pick.ts';
 import { buildWorld } from './pipeline.ts';
 import { readRaw, sha256 } from './raw.ts';
 import { mapReport } from './report.ts';
-import { placeProps } from './props.ts';
 
 const { values } = parseArgs({
   options: {
@@ -41,7 +40,7 @@ const unplaced = parseUnplaced(neutralText);
 const started = performance.now();
 const build = buildWorld(raw, overrides, neutralSites);
 const chunks = buildChunks(build.footprints, build.ways);
-const props = placeProps({ ...build, spawns: build.world.spawns });
+const { props } = build;
 const packs = {
   'world-pack.bin': build.bytes,
   'render-pack.glb': await encodeRenderPack(chunks, props),

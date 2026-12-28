@@ -8,6 +8,8 @@ export interface Pose {
   z: number;
   yaw: number;
   pitch: number;
+  /** Tipped to the side, as while peeking. */
+  roll?: number;
 }
 
 const EYE = 1.7;

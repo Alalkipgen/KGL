@@ -15,7 +15,7 @@ names in [GLOSSARY.md](GLOSSARY.md).
   stalls, hospital trim, the golden pagoda, surface detail, sky, trees, utility poles and shadows.
   `?pose=spawn`, `busy`, `market`, `alley`, `edge` or `above` holds a CI Pose.
 - Walk Controls are merged: walking from a Spawn Point beside Tamu Market, touch and desktop controls,
-  Bench Walk. Trees and poles do not block the player yet.
+  Bench Walk. Trunks and poles block the player and shots.
 - Cold Bench Walk on a Redmi Note 13 Pro (Adreno 710), build 2585538: 60 fps, frame p95 16.8 ms, no long
   frames, 0.7 s to load, at most 10 draw calls. One view on the loop drew 204,604 triangles, above 200k.
   Chunks are now 250 m: at most 113k triangles and 17 draw calls from any road node (computed).
@@ -37,6 +37,8 @@ Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro u
 - [ ] Throws, RPG and Mortar feel right
 - [ ] Every button's picture is clear at a glance, and Fire, Scope and the Weapon Slots are easy to reach
 - [ ] Jump and prone feel right, and the buttons under the right thumb are not hit by mistake
+- [ ] Peek left and right is easy to reach and the lean looks right; shooting from behind a corner or tree works
+- [ ] Trees and poles stop the player cleanly: no getting stuck beside them, and walking past stays easy
 - [ ] 3 and 4 finger grips work with several fingers at once; dragging and resizing buttons on the phone
 - [ ] Easy is relaxed, Normal fair, Hard hard
 - [ ] Sounds play, and stop when the app is in the background
@@ -117,7 +119,6 @@ Later, after Wave Survival ships.
   them in `pick.html`, or they are added to OpenStreetMap.
 - Which school compound is which, and the looks of banks and other landmarks.
 - Where the Tamu Market entrance gate, the water tower near the market and the town's welcome sign stand.
-- Whether trees and poles should block the player; today they do not.
 - The hospital compound: OpenStreetMap building outlines and Microsoft footprints show different layouts;
   which one is right.
 - Which low-end reference phone the Walk-Test uses.

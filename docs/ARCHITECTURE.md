@@ -99,6 +99,7 @@ Little-endian; every section starts on a 4-byte boundary.
 | `BLDG` | Per building: stable id u32, height f32, centroid x, z f32, neutral u8 |
 | `SITE` | POIs and Neutral Sites: x, z f32, kind u8, neutral u8, name index u32 |
 | `STRS` | UTF-8 string table |
+| `TRNK` | Tree trunks and utility poles: x, z i16 in 1/32 m, radius u8 in cm, height u8 in dm |
 
 `packs.json` lists format version, the Raw Map Data manifest SHA-256 and, per pack, bytes and SHA-256.
 
@@ -106,9 +107,9 @@ Little-endian; every section starts on a 4-byte boundary.
 
 | Call | Contract |
 |---|---|
-| `moveCircle(from, dx, dz, radius, out?)` | Slides a circle along the edges in the cells near each move (moves ≤ radius ÷ 2, up to 4 resolve passes). A move that would cross a wall or end deeper in one stops at the last valid position; the result is never inside a ring and never further than asked. |
-| `raycast(ox, oy, oz, dirX, dirY, dirZ, maxDistance)` | 2.5D: grid DDA over cells, ray-vs-edge in x/z, a hit counts when the ray's height at the hit is below that edge's height. Returns distance, normal, kind and building id (one reused object) or null. Bounds stop rays; water does not. |
-| `isBlocked(x, z, radius)` | Outside the Tamu Core, closer than `radius` to an edge, or inside a ring (winding number). |
+| `moveCircle(from, dx, dz, radius, out?)` | Slides a circle along the edges and trunks in the cells near each move (moves ≤ radius ÷ 2, up to 4 resolve passes). A move that would cross a wall or end deeper in one stops at the last valid position; the result is never inside a ring and never further than asked. |
+| `raycast(ox, oy, oz, dirX, dirY, dirZ, maxDistance)` | 2.5D: grid DDA over cells, ray-vs-edge and ray-vs-trunk in x/z, a hit counts when the ray's height at the hit is below that edge's or trunk's height. Returns distance, normal, kind and building id (one reused object) or null. Bounds stop rays; water does not. |
+| `isBlocked(x, z, radius)` | Outside the Tamu Core, closer than `radius` to an edge or trunk, or inside a ring (winding number). |
 | `spawns()` | The World Pack's Spawn Points; never at a Neutral Site. |
 
 Actors stand on flat ground with eyes at ~1.7 m and every building is ≥ 3 m tall, so line of sight

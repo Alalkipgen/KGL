@@ -14,6 +14,9 @@ export const EYE_HEIGHT = 1.7;
 export const WALK_SPEED = 3.5;
 export const SPRINT_SPEED = 6;
 export const MAX_PITCH = (80 * Math.PI) / 180;
+/** Metres the head moves out to the side while peeking, and how far the view tips with it. */
+export const LEAN = 0.6;
+export const LEAN_ROLL = (10 * Math.PI) / 180;
 
 export interface Actor {
   x: number;
@@ -26,6 +29,8 @@ export interface Actor {
   /** Share of walking speed, and the eye height: crouching and scoping change them. */
   pace: number;
   eye: number;
+  /** Metres the head is right of the body while peeking, negative to the left. */
+  lean: number;
 }
 
 export function createSim(
@@ -42,9 +47,10 @@ export function createSim(
     radius: PLAYER_RADIUS,
     pace: 1,
     eye: EYE_HEIGHT,
+    lean: 0,
   };
-  const previous = { x: start.x, z: start.z };
-  const drawn = { x: start.x, y: EYE_HEIGHT, z: start.z, yaw: start.yaw, pitch: 0 };
+  const previous = { x: start.x, z: start.z, lean: 0 };
+  const drawn = { x: start.x, y: EYE_HEIGHT, z: start.z, yaw: start.yaw, pitch: 0, roll: 0 };
   let spare = 0;
 
   function step(intent: Intent) {
@@ -55,6 +61,7 @@ export function createSim(
   function move({ right, forward, sprint }: Intent) {
     previous.x = player.x;
     previous.z = player.z;
+    previous.lean = player.lean;
     const length = Math.hypot(right, forward);
     if (!length) return;
     const metres = ((sprint ? SPRINT_SPEED : WALK_SPEED) * player.pace * STEP * Math.min(1, length)) / length;
@@ -73,8 +80,10 @@ export function createSim(
 
   /** Where to draw the eye: `share` of the way from the step before last to the last one. */
   function eye(share = 1) {
-    drawn.x = previous.x + (player.x - previous.x) * share;
-    drawn.z = previous.z + (player.z - previous.z) * share;
+    const lean = previous.lean + (player.lean - previous.lean) * share;
+    drawn.x = previous.x + (player.x - previous.x) * share + Math.cos(player.yaw) * lean;
+    drawn.z = previous.z + (player.z - previous.z) * share - Math.sin(player.yaw) * lean;
+    drawn.roll = (-lean / LEAN) * LEAN_ROLL;
     drawn.yaw = player.yaw;
     drawn.pitch = player.pitch;
     drawn.y = player.eye;
@@ -92,6 +101,7 @@ export function createSim(
       player.pitch = 0;
       player.pace = 1;
       player.eye = EYE_HEIGHT;
+      player.lean = previous.lean = 0;
     },
     /** One frame: applies the look and as many steps as `seconds` holds. The returned eye is reused. */
     advance(seconds: number, intent: Intent) {
