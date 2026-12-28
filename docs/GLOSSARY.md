@@ -18,7 +18,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Name | Contains | Starts when |
 |---|---|---|
 | Walk-Test Milestone | PWA Shell, World Pack, Render Pack, Walk Controls, in that order | now |
-| Combat Milestone | Wave Survival | every Walk-Test Exit Criteria row passes |
+| Combat Milestone | Wave Survival | alongside the Walk-Test, by the owner's call |
 | Expansion Milestone | Story Missions, then optional Room Code Multiplayer | Wave Survival ships |
 
 ## Features
@@ -37,7 +37,13 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Debug HUD | `?debug=1` overlay refreshed at 4 Hz: frame times, draw calls, triangles, render size, GPU, lat/lon, Look Probe, recent errors | `src/ui/` |
 | Look Probe | Debug HUD line naming the building in the crosshair (id, height) through `WorldQuery.raycast` | `src/ui/` |
 | Bench Walk | `?bench=1`: 90 s scripted walk on a fixed Road Graph loop, then Copy JSON | `src/ui/` |
-| Settings Screen | What the player can change, kept on the phone; opens from Tap to Start and Pause | `src/ui/` |
+| Settings Screen | What the player can change, kept on the phone; opens from Tap to Start, Pause and the gear button during play | `src/ui/` |
+| Free Walk | The start screen's mode without a fight: walk the town | `src/ui/` |
+| Combat HUD | Health and armour, ammo, wave and score, crosshair, hit and damage marks, kill feed, Weapon picker and the action buttons | `src/ui/` |
+| Button Layout | Editor that moves, resizes, fades or hides Combat HUD buttons, with two, three and four finger grips; kept on the phone | `src/ui/` |
+| Left Fire | Second Fire button for the left forefinger, off until a grip or the editor turns it on | `src/ui/` |
+| Scope Overlay | Lens and reticle drawn over the view for each Scope | `src/ui/` |
+| Game Sound | Combat sounds synthesised with WebAudio, quieter and panned by distance | `src/ui/` |
 
 ### Map data and Map Builder — `tools/map-builder/`, `data/`
 
@@ -67,6 +73,9 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Name | What it does | Where |
 |---|---|---|
 | Render Pack | GLB of chunk meshes (250 m) with baked vertex colours, and the prop points | `render-pack.glb` |
+| Leaf Atlas | Leaf shapes drawn in code at start, cut out by the shader on plant cards | `src/render/` |
+| Combat View | Bots, tracers, blasts, zones and walls, drawn in a few batched draw calls | `src/render/` |
+| Viewmodel | The Weapon and hands in front of the eye, drawn in a second pass | `src/render/` |
 | Surface Code | Vertex alpha naming a surface and the bay along a wall, read by the surface shader | `src/world/format.ts` |
 | Prop | A tree, plant or utility pole; drawn only, never collided with | `src/render/` |
 | Ground Raster | 2048² image of ground, roads and water on one ground mesh | `ground.webp` |
@@ -81,7 +90,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 |---|---|---|
 | Sim Loop | Fixed 60 Hz step over plain-data actors | `src/sim/` |
 | Actor | Plain-data position, heading, velocity and radius; the player and Bots alike | `src/sim/` |
-| Intent | One frame of wanted action: move, look, sprint (fire later) | `src/sim/` |
+| Intent | One frame of wanted action: move, look, sprint, fire and one-off actions | `src/sim/` |
 | Walk Controls | First-person move and look on touch and desktop, sliding along Collision Rings | `work/player-controls-collision` |
 | Floating Joystick | Left-zone stick that moves under the thumb, ≥ 32 dp from screen edges | `src/input/` |
 | Edge Sprint | Pushing the Floating Joystick to its rim sprints | `src/input/` |
@@ -100,14 +109,26 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Preview Deploy | `wrangler pages deploy` of the tested `dist/`; URL commented on the PR | `deploy` job |
 | Walk-Test Exit Criteria | The numbers in PLAN.md real phones must meet before the Combat Milestone | PLAN.md |
 
-### Combat Milestone
+### Combat Milestone — `src/sim/`
 
 | Name | What it does |
 |---|---|
-| Wave Survival | Solo match against waves of Bots spawning on Road Graph nodes 35–120 m from the player; no Ally AI |
-| Bots | Enemy actors that move on the Road Graph and use the player's `moveCircle` |
-| Weapons | Hitscan shots through `WorldQuery.raycast` |
-| Combat HUD | Health, ammo, wave and the fire button |
+| Wave Survival | Solo match against waves of Bots; no Ally AI |
+| Difficulty | Easy, Normal or Hard: Bot count, health, damage, aim, reaction, speed, health regrowth and airstrikes |
+| Bots | A fictional enemy that moves on the Road Graph and uses the player's `moveCircle`: rifle, rusher, heavy and marksman kinds |
+| Weapons | Knife, Pistol, Magnum, SMG, Shotgun, M4, MK416, AK, Type 81, G3, LMG, Sniper, RPG and Mortar |
+| Scopes | Red dot, holo, 2×, 3×, 4×, 6× and 8×, each Weapon taking them up to its own limit |
+| Throwables | Frag, Molotov and smoke |
+| Shield Wall | A bulletproof wall raised in front of the player for a while |
+| Medkit | Heals over a few seconds; a limited number per wave |
+| Pickups | Health, armour and ammunition some Bots drop |
+| Kill Streak | Kills without dying earn a UAV sweep, then an airstrike |
+| UAV | Shows every Bot on the Minimap for a while |
+| Airstrike | Shells on the spot under the crosshair |
+| Enemy Airstrike | The Bots' shells on where the player stands, after a siren and red rings; never near a Neutral Site |
+| Aim Assist | Shots bend onto a Bot close to the crosshair; less on harder Difficulty |
+| Auto Fire | Fires by itself while a Bot is on the crosshair; can be turned off |
+| Combat HUD | See App shell and UI |
 | Minimap | Ground Raster with the player and Bots, placed by the same projection |
 
 ### Expansion Milestone
@@ -139,5 +160,6 @@ Earlier plans used numbered labels. Use the name on the right.
 
 Allowed, and known to the Label Check: percentiles `p50`, `p95`, `p99`; `WGS84`, `WebGL2`, `2D`, `3D`,
 `2.5D`, `4G`; GPU, chip and phone names such as `Mali-G52`, `Helio G85`, `Unisoc T606`, `Galaxy S23`;
-`UTF-8`, `SHA-256`; issue links like `#12`; GitHub's squash suffix `(#12)` and `Merge pull request #12
+`UTF-8`, `SHA-256`; the weapon names `M4` and `G3` on a line that quotes them or speaks of weapons,
+rifles or scopes; issue links like `#12`; GitHub's squash suffix `(#12)` and `Merge pull request #12
 from …` subjects.

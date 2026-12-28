@@ -33,6 +33,7 @@ body {
 }
 
 .screen {
+  z-index: 3;
   position: fixed;
   inset: 0;
   display: flex;
@@ -100,11 +101,16 @@ pre {
   padding: 0;
 }
 
+.gear-button {
+  right: calc(max(32px, env(safe-area-inset-right)) + 56px);
+  font-size: 22px;
+}
+
 .offline-ready {
   position: fixed;
   z-index: 1;
   top: max(44px, calc(env(safe-area-inset-top) + 12px));
-  right: max(92px, calc(env(safe-area-inset-right) + 60px));
+  right: max(148px, calc(env(safe-area-inset-right) + 116px));
   font-size: 14px;
   text-shadow: 0 0 3px #000, 0 0 3px #000;
   pointer-events: none;
@@ -193,6 +199,33 @@ button.chosen {
   background: #a1503a;
 }
 
+.result {
+  white-space: pre-line;
+  font-size: 18px;
+}
+
+/* The rows scroll where they do not fit a phone's height; sliders still drag sideways. */
+.settings {
+  justify-content: safe center;
+  overflow-y: auto;
+  gap: 6px;
+}
+
+.settings,
+.settings * {
+  touch-action: pan-y;
+}
+
+.settings > * {
+  flex: none;
+}
+
+.settings button,
+.settings input {
+  min-height: 44px;
+  height: 44px;
+}
+
 /* Settings Screen rows: a name, then its control. */
 .setting {
   display: flex;
@@ -271,7 +304,7 @@ button.chosen {
 @media (orientation: portrait) and (pointer: coarse) {
   .rotate {
     position: fixed;
-    z-index: 3;
+    z-index: 4;
     inset: 0;
     display: flex;
     align-items: center;
@@ -279,4 +312,439 @@ button.chosen {
     background: #1c1f22;
     font-size: 20px;
   }
+}
+
+/* Combat HUD: only its buttons take touches; the rest lets them through to the view. */
+.hud {
+  --t: max(24px, env(safe-area-inset-top));
+  --r: max(24px, env(safe-area-inset-right));
+  --b: max(16px, env(safe-area-inset-bottom));
+  --l: max(24px, env(safe-area-inset-left));
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  text-shadow: 0 0 3px #000;
+}
+
+.hud button {
+  pointer-events: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  text-shadow: inherit;
+}
+
+.hud-button {
+  position: fixed;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+.hud-button.chosen {
+  background: rgb(161 80 58 / 80%);
+}
+
+.hud .hud-fire {
+  right: calc(var(--r) + 16px);
+  bottom: calc(var(--b) + 62px);
+  width: 88px;
+  height: 88px;
+  border: 2px solid #fff;
+  background: rgb(161 60 40 / 65%);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.hud-button.hud-zoom {
+  right: calc(var(--r) + 32px);
+  bottom: calc(var(--b) + 162px);
+}
+
+.hud .hud-fire-left {
+  left: calc(var(--l) + 128px);
+  top: calc(var(--t) + 20px);
+  width: 64px;
+  height: 64px;
+  border: 2px solid #fff;
+  background: rgb(161 60 40 / 55%);
+  font-weight: 700;
+}
+
+.hud .off {
+  display: none;
+}
+
+.hud.editing .off {
+  display: block;
+  opacity: 0.3 !important;
+}
+
+.hud-crouch {
+  right: calc(var(--r) + 36px);
+  bottom: var(--b);
+  height: 48px;
+}
+
+.hud-reload {
+  right: calc(var(--r) + 120px);
+  bottom: calc(var(--b) + 28px);
+}
+
+.hud-throw {
+  right: calc(var(--r) + 120px);
+  bottom: calc(var(--b) + 100px);
+}
+
+.hud-next {
+  right: calc(var(--r) + 186px);
+  bottom: calc(var(--b) + 108px);
+  width: 40px;
+  height: 40px;
+}
+
+.hud-wall {
+  right: calc(var(--r) + 120px);
+  bottom: calc(var(--b) + 172px);
+}
+
+.hud-medkit {
+  right: calc(var(--r) + 186px);
+  bottom: calc(var(--b) + 172px);
+}
+
+.hud-strike {
+  right: calc(var(--r) + 252px);
+  bottom: calc(var(--b) + 172px);
+  border-color: #ffb43a;
+}
+
+.hud-weapon {
+  position: fixed;
+  left: 46%;
+  bottom: calc(var(--b) + 26px);
+  width: 150px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.hud-weapon b {
+  display: block;
+  font-size: 15px;
+}
+
+.hud-weapon span {
+  display: block;
+  font-size: 13px;
+}
+
+.hud-weapon i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 4px;
+  background: #ffd27a;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.hud-bars {
+  position: fixed;
+  left: 46%;
+  bottom: var(--b);
+  width: 150px;
+}
+
+.hud-armor,
+.hud-health {
+  position: relative;
+  height: 5px;
+  background: rgb(0 0 0 / 50%);
+}
+
+.hud-health {
+  height: 16px;
+  margin-top: 2px;
+}
+
+.hud-bars i {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+}
+
+.hud-armor i {
+  background: #5aa8e8;
+}
+
+.hud-health i {
+  background: #6cc04a;
+}
+
+.hud-health i.low {
+  background: #e0472f;
+}
+
+.hud-health span {
+  position: relative;
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.hud-map {
+  position: fixed;
+  top: var(--t);
+  left: var(--l);
+  width: 112px;
+  height: 112px;
+  border: 2px solid rgb(255 255 255 / 50%);
+  border-radius: 50%;
+  opacity: 0.9;
+}
+
+.hud-status,
+.hud-banner,
+.hud-feed,
+.hud-warning {
+  position: fixed;
+  left: 0;
+  right: 0;
+  text-align: center;
+  white-space: pre;
+}
+
+.hud-status {
+  top: var(--t);
+  font-size: 15px;
+}
+
+.hud-banner {
+  top: 22%;
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.hud-feed {
+  top: 62%;
+  font-size: 15px;
+  color: #ffd27a;
+}
+
+.hud-warning {
+  top: 32%;
+  color: #ff5a3c;
+  font-size: 22px;
+  font-weight: 700;
+  animation: hud-blink 0.5s steps(2) infinite;
+}
+
+@keyframes hud-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.hud-aim {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+}
+
+.hud-aim i {
+  position: absolute;
+  width: 2px;
+  height: 7px;
+  margin: -3.5px 0 0 -1px;
+  background: #fff;
+  box-shadow: 0 0 2px #000;
+}
+
+.hud-aim i:nth-child(1) {
+  transform: translateY(-8px);
+}
+
+.hud-aim i:nth-child(2) {
+  transform: translateY(8px);
+}
+
+.hud-aim i:nth-child(3) {
+  transform: translateX(-8px) rotate(90deg);
+}
+
+.hud-aim i:nth-child(4) {
+  transform: translateX(8px) rotate(90deg);
+}
+
+.hud-aim.on i {
+  background: #ff4a32;
+}
+
+.hud-hit {
+  position: fixed;
+  top: calc(50% - 9px);
+  left: calc(50% - 9px);
+  width: 18px;
+  height: 18px;
+  opacity: 0;
+  background:
+    linear-gradient(45deg, transparent 45%, #fff 45% 55%, transparent 55%),
+    linear-gradient(-45deg, transparent 45%, #fff 45% 55%, transparent 55%);
+  -webkit-mask: radial-gradient(circle, transparent 3px, #000 4px);
+  mask: radial-gradient(circle, transparent 3px, #000 4px);
+}
+
+.hud-hit.head {
+  background:
+    linear-gradient(45deg, transparent 43%, #ff3a2a 43% 57%, transparent 57%),
+    linear-gradient(-45deg, transparent 43%, #ff3a2a 43% 57%, transparent 57%);
+}
+
+.hud-hurt {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgb(190 20 10 / 70%));
+}
+
+.hud-from {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  opacity: 0;
+}
+
+.hud-from i {
+  position: absolute;
+  top: -84px;
+  left: -26px;
+  width: 52px;
+  height: 14px;
+  border-top: 5px solid #ff3a2a;
+  border-radius: 50% 50% 0 0;
+}
+
+.hud-scope {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hud-scope[data-sight='2×'] {
+  background: radial-gradient(circle at center, transparent 36vh, rgb(0 0 0 / 55%) 36.5vh);
+}
+
+.hud-scope[data-sight='3×'],
+.hud-scope[data-sight='4×'] {
+  background: radial-gradient(circle at center, transparent 38vh, #000 38.5vh);
+}
+
+.hud-scope[data-sight='6×'],
+.hud-scope[data-sight='8×'] {
+  background: radial-gradient(circle at center, transparent 40vh, #000 40.5vh);
+}
+
+.hud-scope svg {
+  width: 80vh;
+  height: 80vh;
+  flex: none;
+}
+
+.hud .hud-sight {
+  right: calc(var(--r) + 40px);
+  bottom: calc(var(--b) + 224px);
+  width: 40px;
+  height: 40px;
+  border-color: #ffd27a;
+  font-size: 12px;
+}
+
+.hud-sights {
+  position: fixed;
+  z-index: 2;
+  top: 22%;
+  left: 50%;
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgb(10 12 14 / 80%);
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.hud .hud-sights button {
+  width: 48px;
+  height: 44px;
+  border-radius: 8px;
+}
+
+/* The layout editor. */
+.hud.editing {
+  z-index: 4;
+}
+
+.hud.editing .hud-map,
+.hud.editing .hud-bars {
+  pointer-events: auto;
+}
+
+.hud .picked {
+  outline: 2px dashed #ffd27a;
+  outline-offset: 2px;
+}
+
+.hud-edit-bar {
+  position: fixed;
+  top: 50%;
+  left: 45%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgb(10 12 14 / 88%);
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: move;
+}
+
+.hud-edit-bar div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-edit-bar p {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.hud-edit-bar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.hud-edit-bar input {
+  width: 90px;
+  height: 36px;
+  accent-color: #d8775a;
+}
+
+.hud .hud-edit-bar button {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
 }

@@ -28,6 +28,8 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
   plus one random seed printed in the log. Fails on a position inside a ring, a non-finite value or a
   move longer than asked. A failure prints the seed and the move to replay it. Locally, run `npm run map`
   first.
+- Wave Survival on a made-up road with a seeded random: spawns away from Neutral Sites, ammo, reload and
+  kills, Auto Fire, Scopes, Shield Wall, Enemy Airstrikes never near a Neutral Site, Bot paths.
 - Sim Loop speeds, step limit and wall sliding, the Floating Joystick curve, and the Bench Walk loop: on a
   made-up street grid, then 90 s through the real World Pack without ever entering a wall.
 - Map Builder rules on small hand-made maps: footprint cleaning, alignment, unions and gap bridges, water
@@ -64,6 +66,8 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
   `loseContext()`, `restoreContext()`, `world()` (World Pack counts and blocked Spawn Points),
   `player()` (position, look, and whether it is inside a wall) and `step(n)` (exactly `n` Sim Loop steps
   with what is held). `?bench=1&benchSeconds=2` shortens the Bench Walk, only with `?e2e=1`.
+- Wave Survival: a battle starts, Bots arrive within budget, Fire spends ammunition, a Scope is chosen and
+  Menu goes back. Button Layout: a button is dragged, a finger grip applied, and both survive a reload.
 - Also: Tap to Start, budgets, the Look Probe line, Pixel Cap on a high-density screen, Back Guard, Esc,
   Credits Screen, the World Pack loading with every Spawn Point free, the error screen when a pack is
   missing, and the Bench Walk down to its result card.

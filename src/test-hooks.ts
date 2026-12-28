@@ -1,5 +1,6 @@
 import { POSES, type PoseName } from './render/poses';
 import type { RenderStats, View } from './render/view';
+import type { Combat } from './sim/combat';
 import type { Actor } from './sim/sim-loop';
 import type { WorldData } from './world/world-pack';
 import { createWorldQuery } from './world/world-query';
@@ -19,6 +20,18 @@ export interface TestHooks {
   player: () => { x: number; z: number; yaw: number; pitch: number; blocked: boolean };
   /** Exactly `steps` sim steps with what is held right now, then one drawn frame. */
   step: (steps: number) => void;
+  /** The battle, as far as tests need it. */
+  battle: () => {
+    status: string;
+    wave: number;
+    health: number;
+    weapon: number;
+    ammo: number;
+    alive: number;
+    botsLeft: number;
+    /** The nearest living Bot's bearing from straight ahead, radians, and metres away. */
+    nearest: { turn: number; away: number } | null;
+  };
 }
 
 declare global {
@@ -30,7 +43,7 @@ declare global {
 export function installTestHooks(
   view: View,
   world: WorldData,
-  walk: { player: Actor; step: (steps: number) => void },
+  walk: { player: Actor; step: (steps: number) => void; combat: () => Combat },
 ) {
   if (!new URLSearchParams(location.search).has('e2e')) return;
   const query = createWorldQuery(world);
@@ -56,5 +69,28 @@ export function installTestHooks(
       return { x, z, yaw, pitch, blocked: query.isBlocked(x, z, 0.35) };
     },
     step: walk.step,
+    battle: () => {
+      const combat = walk.combat();
+      const { state, bots } = combat;
+      const { x, z, yaw } = walk.player;
+      let nearest: { turn: number; away: number } | null = null;
+      for (const bot of bots) {
+        if (!bot.alive) continue;
+        const away = Math.hypot(bot.x - x, bot.z - z);
+        if (nearest && away >= nearest.away) continue;
+        const wide = Math.atan2(x - bot.x, z - bot.z) - yaw;
+        nearest = { away, turn: Math.atan2(Math.sin(wide), Math.cos(wide)) };
+      }
+      return {
+        status: state.status,
+        wave: state.wave,
+        health: state.health,
+        weapon: state.weapon,
+        ammo: state.ammo[state.weapon],
+        alive: bots.filter((b) => b.alive).length,
+        botsLeft: combat.botsLeft(),
+        nearest,
+      };
+    },
   };
 }

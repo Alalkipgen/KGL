@@ -12,6 +12,14 @@ line here in the same pull request as the code; replaced lines stay in git histo
   (2026-12-28)
 - **First-person only** for now. A third-person camera needs a new decision. Why: one camera to tune and test.
   (2026-12-28)
+- **Battle modes.** Wave Survival on Easy, Normal or Hard, beside Free Walk. It ships while Walk-Test
+  checks are still open, by the owner's call; the Exit Criteria still apply, during a full wave too.
+  (2026-12-28)
+- **Fictional enemy.** Bots are a made-up faction: no real army or armed group, flag, emblem or uniform,
+  and the enemy jet carries no mark. Enemy Airstrikes never fall near a Neutral Site. Why: a public game
+  set in a real town. (2026-12-28)
+- **Popular battle games** give ideas for mechanics and HUD layout only (Scopes, finger grips, streaks);
+  never their code, art, sounds or names. Why: their work is theirs. (2026-12-28)
 - **Neutral Sites.** Religious buildings appear as they are but are never a spawn, bot target, objective
   or Story Missions target. Why: respect for real places of worship in a real town. (2026-12-28)
 - **Finding Neutral Sites.** Religious OSM tags and names (English or Myanmar) and the hand list. A point
@@ -92,6 +100,13 @@ line here in the same pull request as the code; replaced lines stay in git histo
   in a Bench Walk), over the 200k budget; 250 m chunks draw at most 113k for 6 more draw calls and 47 KB
   more pack. Props stay as detailed. A box test hides the chunks behind the camera that the
   bounding-sphere test keeps. Spawn Point coverage stays per 500 m square. (2026-12-28)
+- **Leaf cards.** Trees and plants are flat cards cut from the Leaf Atlas, drawn in code at start, with
+  alpha discard rather than blending. Why: round blobs looked like blocks; cards look like leaves with no
+  download and no sorting. (2026-12-28)
+- **Weapons and Bots from boxes,** built in code and instanced or batched: at most 6 more draw calls. Why:
+  no model downloads. (2026-12-28)
+- **Scopes** narrow the camera's FOV by their magnification; the Viewmodel is hidden from 2× up.
+  (2026-12-28)
 - **Camera.** Horizontal FOV 95°, near 0.2 m, far = fog end. Why: no fisheye on 20:9 screens, depth
   precision for distant roofs, and a near plane inside the 0.4 m player radius. (2026-12-28)
 - **Pixel Cap ~1 MP, Frame Cap 60 fps,** set on start, resize and rotation only; no dynamic resolution.
@@ -113,6 +128,10 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Bench Walk** (`?bench=1`) is a 90 s scripted walk; results leave the phone only when the owner taps
   Copy JSON and pastes them. No telemetry. (2026-12-28)
 
+- **Button Layout** kept on the phone as offsets from the standard places, with two, three and four finger
+  grips. Why: players hold the phone in their own way. (2026-12-28)
+- **Synthesised Game Sound** with WebAudio, no sound files. Why: nothing to download or license.
+  (2026-12-28)
 - **Gyro Look is optional** and off until picked. It reads `devicemotion` rotation rates, which Android
   Chrome delivers over HTTPS without asking. Why: fine aiming without lifting a thumb; a player who does
   not want the view to move with the phone sees no change. (2026-12-28)
@@ -133,8 +152,8 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Walk-Test Milestone first,** as four branches: `work/scaffold-pwa` → `work/tamu-world-pack` →
   `work/tamu-render-pack` → `work/player-controls-collision`, then the real-phone Walk-Test Exit Criteria.
   (2026-12-28)
-- **Combat Milestone = Wave Survival** only after the Walk-Test passes: solo vs Bots spawning on Road
-  Graph nodes 35–120 m from the player; no Ally AI. (2026-12-28)
+- **Combat Milestone = Wave Survival:** solo vs Bots spawning on Road Graph nodes 35–120 m from the player;
+  no Ally AI. (2026-12-28)
 - **Expansion Milestone later:** Story Missions (3–5 JSON missions with Radio Text, no 3D cutscenes) and
   optional Room Code Multiplayer on Cloudflare Durable Objects over WebSockets. Why not WebRTC
   peer-to-peer: Myanmar 4G is behind carrier-grade NAT, so direct connections fail without a relay

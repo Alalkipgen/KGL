@@ -1,9 +1,9 @@
 /**
  * Touch, mouse, keyboard and gyroscope into one Intent. A pointer's role is fixed where it lands: the
- * Floating Joystick on the left, Look Drag on the right. Input Reset drops everything when the page
- * loses it.
+ * Floating Joystick on the left, Look Drag on the right, and the Fire button, which also drags the look.
+ * Input Reset drops everything when the page loses it.
  */
-import type { Intent } from '../sim/intent';
+import { ACTION, type Intent } from '../sim/intent';
 import { addGyro } from './gyro';
 import { readStick, STICK_RADIUS, type Stick } from './joystick';
 
@@ -28,6 +28,20 @@ const KEYS = {
   sprint: ['ShiftLeft', 'ShiftRight'],
 };
 const USED = new Set(Object.values(KEYS).flat());
+/** One-off Combat keys; the digits pick Weapons and the wheel steps through them. */
+const ACTIONS: Record<string, number> = {
+  KeyR: ACTION.reload,
+  KeyG: ACTION.throw,
+  KeyT: ACTION.nextThrow,
+  KeyQ: ACTION.scope,
+  KeyC: ACTION.crouch,
+  KeyF: ACTION.medkit,
+  KeyV: ACTION.wall,
+  KeyB: ACTION.strike,
+  KeyX: ACTION.swap,
+  KeyE: ACTION.sight,
+};
+const DIGIT = /^Digit([0-9])$/;
 
 export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onUnlock: () => void) {
   const ring = document.createElement('div');
@@ -50,6 +64,17 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
   let touch = 1;
   let gyro = 0;
   let lastMotion = 0;
+  /** Magnification of the scope; looking slows with it, by `scoped` percent more or less. */
+  let zoom = 1;
+  let scoped = 1;
+  /** Fingers holding a Fire button, and the mouse button. */
+  const firing = new Set<number>();
+  let mouse = false;
+  let actions = 0;
+  let weapon = -1;
+  let sight = -1;
+  /** Steps through Weapons with the mouse wheel. */
+  let wheel = 0;
 
   function releaseStick() {
     stickPointer = null;
@@ -66,6 +91,25 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
     held.clear();
     pending.turn = pending.tilt = 0;
     lastMotion = 0;
+    firing.clear();
+    mouse = false;
+    actions = wheel = 0;
+    weapon = sight = -1;
+  }
+
+  /** Radians of view per radian of thumb, mouse or phone at this magnification. */
+  const slow = () => (zoom > 1 ? scoped / zoom : 1);
+
+  /** Makes a pointer the one that drags the look. */
+  function follow(event: PointerEvent) {
+    lookPointer = event.pointerId;
+    [last.x, last.y] = [event.clientX, event.clientY];
+  }
+
+  function drag(event: PointerEvent) {
+    pending.turn -= (event.clientX - last.x) * TOUCH_LOOK * touch * slow();
+    pending.tilt -= (event.clientY - last.y) * TOUCH_LOOK * touch * slow();
+    [last.x, last.y] = [event.clientX, event.clientY];
   }
 
   function onMotion({ rotationRate: rate, timeStamp }: DeviceMotionEvent) {
@@ -73,7 +117,7 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
     const seconds = lastMotion ? Math.min(MOTION_GAP, (timeStamp - lastMotion) / 1000) : 0;
     lastMotion = timeStamp;
     if (rate?.alpha == null || rate.beta == null) return;
-    addGyro(pending, rate.alpha, rate.beta, screen.orientation?.angle ?? 90, seconds, gyro);
+    addGyro(pending, rate.alpha, rate.beta, screen.orientation?.angle ?? 90, seconds, gyro * slow());
   }
 
   /** The sensor is listened to only while it is used, to spare the battery. */
@@ -100,9 +144,9 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
       ring.style.top = `${y}px`;
       ring.classList.add('held');
     } else {
-      if (lookPointer !== null) return;
-      lookPointer = pointerId;
-      [last.x, last.y] = [x, y];
+      // A new drag takes the look from a finger on Fire, so claw grips can hold Fire and aim.
+      if (lookPointer !== null && !firing.has(lookPointer)) return;
+      follow(event);
     }
     canvas.setPointerCapture(pointerId);
     event.preventDefault();
@@ -117,9 +161,7 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
       knob.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
       ring.classList.toggle('sprint', stick.sprint);
     } else if (event.pointerId === lookPointer) {
-      pending.turn -= (event.clientX - last.x) * TOUCH_LOOK * touch;
-      pending.tilt -= (event.clientY - last.y) * TOUCH_LOOK * touch;
-      [last.x, last.y] = [event.clientX, event.clientY];
+      drag(event);
     }
   });
 
@@ -139,9 +181,20 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
 
   document.addEventListener('mousemove', ({ movementX, movementY }) => {
     if (!enabled || !locked || Math.abs(movementX) > SPIKE || Math.abs(movementY) > SPIKE) return;
-    pending.turn -= movementX * MOUSE_LOOK;
-    pending.tilt -= movementY * MOUSE_LOOK;
+    pending.turn -= movementX * MOUSE_LOOK * slow();
+    pending.tilt -= movementY * MOUSE_LOOK * slow();
   });
+  document.addEventListener('mousedown', (event) => {
+    if (!enabled || !locked) return;
+    if (event.button === 0) mouse = true;
+    else if (event.button === 2) actions |= ACTION.scope;
+  });
+  document.addEventListener('mouseup', (event) => event.button === 0 && (mouse = false));
+  document.addEventListener(
+    'wheel',
+    ({ deltaY }) => enabled && locked && deltaY && (wheel = Math.sign(deltaY)),
+    { passive: true },
+  );
   document.addEventListener('pointerlockchange', () => {
     const was = locked;
     locked = document.pointerLockElement === canvas;
@@ -149,7 +202,11 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
     if (was && !locked && enabled) onUnlock();
   });
   document.addEventListener('keydown', (event) => {
-    if (!enabled || !USED.has(event.code)) return;
+    if (!enabled) return;
+    const digit = DIGIT.exec(event.code);
+    if (!event.repeat && digit) weapon = (Number(digit[1]) + 9) % 10;
+    if (!event.repeat) actions |= ACTIONS[event.code] ?? 0;
+    if (!USED.has(event.code)) return;
     held.add(event.code);
     event.preventDefault();
   });
@@ -170,6 +227,49 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
       reset();
       if (locked) document.exitPointerLock();
     },
+    /**
+     * Makes a button a Fire button: held, it fires, and while no other finger looks, its finger drags the
+     * look. Its events stay off the canvas.
+     */
+    addFire(target: HTMLElement) {
+      target.addEventListener('pointerdown', (event) => {
+        if (!enabled) return;
+        firing.add(event.pointerId);
+        if (lookPointer === null) follow(event);
+        target.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      });
+      target.addEventListener('pointermove', (event) => {
+        if (event.pointerId === lookPointer && firing.has(event.pointerId)) drag(event);
+      });
+      const lift = (event: PointerEvent) => {
+        if (!firing.delete(event.pointerId)) return;
+        if (lookPointer === event.pointerId) lookPointer = null;
+      };
+      target.addEventListener('pointerup', lift);
+      target.addEventListener('pointercancel', lift);
+      target.addEventListener('lostpointercapture', lift);
+    },
+    /** Presses one-off ACTION bits, from the Combat HUD. */
+    command(bits: number) {
+      actions |= bits;
+    },
+    /** Switches to the Weapon at `index`. */
+    choose(index: number) {
+      weapon = index;
+    },
+    /** Magnification of the scope, 1 without one. */
+    setZoom(to: number) {
+      zoom = to;
+    },
+    /** Puts a Scope on the Weapon in hand. */
+    chooseSight(index: number) {
+      sight = index;
+    },
+    /** Scope sensitivity: 1 turns the picture as far on screen as without a scope. */
+    setScope(scale: number) {
+      scoped = scale;
+    },
     /** Look Drag sensitivity: 1 is the standard turn per dp. */
     setTouch(scale: number) {
       touch = scale;
@@ -179,8 +279,11 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
       gyro = scale;
       listen();
     },
-    /** Writes this frame's Intent; the look since the last call is used up. */
-    read(intent: Intent) {
+    /**
+     * Writes this frame's Intent; the look and one-off commands since the last call are used up.
+     * `current` and `count` are the Weapon held and how many there are, for the mouse wheel.
+     */
+    read(intent: Intent, current = 0, count = 1) {
       const x = Number(any(KEYS.right)) - Number(any(KEYS.left));
       const y = Number(any(KEYS.forward)) - Number(any(KEYS.back));
       if (x || y) {
@@ -196,6 +299,12 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
       intent.turn = pending.turn;
       intent.tilt = pending.tilt;
       pending.turn = pending.tilt = 0;
+      intent.fire = firing.size > 0 || mouse;
+      intent.actions = actions;
+      intent.weapon = wheel ? (current + wheel + count) % count : weapon;
+      intent.sight = sight;
+      actions = wheel = 0;
+      weapon = sight = -1;
     },
   };
 }

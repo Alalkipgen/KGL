@@ -21,8 +21,30 @@ names in [GLOSSARY.md](GLOSSARY.md).
   Chunks are now 250 m: at most 113k triangles and 17 draw calls from any road node (computed).
 - Gyro Look is merged, with a Settings Screen for touch sensitivity, Gyroscope On/Off and gyro
   sensitivity.
-- Later: open the Settings Screen from a button during play too.
-- Next: the Walk-Test: the run after 10 min of walking, the manual checks and a low-end phone.
+- Wave Survival is built: Easy, Normal and Hard against fictional Bots, 14 Weapons, Scopes, throwables,
+  Shield Wall, medkits, Kill Streaks, Enemy Airstrikes, Combat HUD, Minimap, synthesised sound and Button
+  Layout with finger grips. Free Walk stays beside it. Plants are leaf cards. The gear button opens the
+  Settings Screen during play.
+- Next: the phone checks below, then tune Difficulty and controls from what they show.
+
+## Phone checks waiting
+
+Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro unless said otherwise.
+
+- [ ] Gyro Look follows the phone the right way in both landscape directions; the sensitivity feels right
+- [ ] Floating Joystick and Look Drag together, no lag felt; Fire and Look Drag together
+- [ ] Each Scope from red dot to 8× looks and aims well; Scope sensitivity feels right
+- [ ] Throws, RPG and Mortar feel right
+- [ ] 3 and 4 finger grips work with several fingers at once; dragging and resizing buttons on the phone
+- [ ] Easy is relaxed, Normal fair, Hard hard
+- [ ] Sounds play, and stop when the app is in the background
+- [ ] Trees look right
+- [ ] Battle during a full wave stays smooth; Bench Walk still 60 fps (`?bench=1`)
+- [ ] 10 min free walk, then the `?bench=1` "10 min" Copy JSON
+- [ ] Notification shade, home and app switch ×5: joystick never stuck
+- [ ] 10 min: no exit by back gesture, no stuck spot, no pass through a wall
+- [ ] Airplane mode: the app starts and the Credits Screen opens
+- [ ] A low-end phone (3–4 GB RAM), if one is at hand
 
 ## Walk-Test Milestone
 
@@ -50,12 +72,12 @@ the phone.
    - The player starts at a Spawn Point and slides along Collision Rings through `moveCircle`.
    - Bench Walk with Copy JSON; `e2e` walks with keyboard and with two-finger touch.
 
-Then stop and run the Walk-Test on real phones (TESTING.md › Phone bench).
+Then run the Walk-Test on real phones (TESTING.md › Phone bench).
 
 ## Walk-Test Exit Criteria
 
 Every row must pass on both phones. A failing row is fixed on a branch named for that feature, followed
-by a new Bench Walk. The Combat Milestone does not start until all rows pass.
+by a new Bench Walk.
 
 | Check | Pass |
 |---|---|
@@ -74,12 +96,8 @@ by a new Bench Walk. The Combat Milestone does not start until all rows pass.
 
 ## Combat Milestone
 
-Starts only after the Walk-Test passes.
-
 - **Wave Survival**: solo against waves of Bots. Bots spawn at Road Graph nodes 35–120 m (straight line)
-  from the player, never at a Neutral Site. No Ally AI.
-- Built from Weapons (hitscan through `WorldQuery.raycast`), Bots (Road Graph and `moveCircle`), Combat
-  HUD, Minimap (Ground Raster) and audio unlocked in Tap to Start.
+  from the player, never near a Neutral Site. No Ally AI.
 - Done when Wave Survival is playable offline and the Walk-Test Exit Criteria still pass during a full wave.
 
 ## Expansion Milestone
@@ -102,7 +120,7 @@ Later, after Wave Survival ships.
   which one is right.
 - Which low-end reference phone the Walk-Test uses.
 - The code licence (the packs are ODbL either way).
-- Bots per wave and the wave cap for Wave Survival.
+- Whether Wave Survival needs a last wave; today waves go on.
 - The production domain (the Pages project is `kuki-galhang` for now).
 
 ## Risks

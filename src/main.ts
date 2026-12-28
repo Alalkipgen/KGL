@@ -4,29 +4,36 @@ import { xzToLonLat } from './geo/projection';
 import { createControls } from './input/controls';
 import { askMotion } from './input/gyro';
 import { loadCity } from './render/city';
+import { createCombatView } from './render/combat-view';
 import { createLoop } from './render/loop';
 import { POSES, isPoseName } from './render/poses';
 import { createView, type View } from './render/view';
+import { createCombat, seeded, type Combat } from './sim/combat';
 import { clearIntent, createIntent } from './sim/intent';
 import { createAutoWalk, planRoute } from './sim/route';
-import { createSim, type Sim } from './sim/sim-loop';
+import { createSim, STEP, type Sim } from './sim/sim-loop';
+import { WEAPONS } from './sim/weapons';
 import { installTestHooks } from './test-hooks';
+import { createAudio } from './ui/audio';
 import { createBackGuard } from './ui/back-guard';
 import { createBench } from './ui/bench';
+import { createCombatHud } from './ui/combat-hud';
 import { collectErrors, showDebugHud } from './ui/debug-hud';
 import { el } from './ui/dom';
 import { FrameStats } from './ui/frame-stats';
 import { enterFullscreen } from './ui/fullscreen';
 import { createLookProbe } from './ui/look-probe';
-import { createScreens, showError } from './ui/screens';
+import { createScreens, showError, type Mode } from './ui/screens';
 import { startServiceWorker } from './ui/service-worker';
-import { loadSettings, settingsRows } from './ui/settings';
+import { keepBest, loadSettings, settingsRows } from './ui/settings';
 import { strings } from './ui/strings';
 import { loadWorldPack } from './world/load';
 import type { WorldData } from './world/world-pack';
 import { createWorldQuery } from './world/world-query';
 
 const BENCH_SECONDS = 90;
+/** Seconds the fallen view stays before the Game Over Screen. */
+const FALL_SECONDS = 1.6;
 
 const errors = collectErrors();
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
@@ -52,6 +59,28 @@ function run(view: View) {
   let sim: Sim | undefined;
   let bench: ReturnType<typeof createBench> | undefined;
   let autoWalk: ReturnType<typeof createAutoWalk> | undefined;
+  let combat: Combat | undefined;
+  let origin = { x: 0, z: 0, yaw: 0 };
+  let mode: Mode = 'walk';
+  let fallen = 0;
+  const combatView = createCombatView();
+  const audio = createAudio();
+
+  /** Sound, effects, camera zoom and HUD after the sim has moved on by `seconds`. */
+  const show = (seconds: number, eye: ReturnType<Sim['eye']>) => {
+    if (!combat || !sim || combat.state.status === 'off') return;
+    combatView.events(combat);
+    const { list, count } = combat.events;
+    for (let i = 0; i < count; i++) {
+      audio.event(list[i], sim.player);
+      hud.event(list[i]);
+    }
+    combat.events.clear();
+    const zoom = combatView.update(combat, seconds, eye);
+    view.setZoom(zoom);
+    controls.setZoom(zoom);
+    hud.update(combat, sim.player, seconds);
+  };
 
   const loop = createLoop((elapsed) => {
     if (elapsed) frames.add(elapsed);
@@ -62,11 +91,14 @@ function run(view: View) {
       if (phase === 'walking') autoWalk?.(sim.player, elapsed / 1000, intent);
       else clearIntent(intent);
     } else {
-      controls.read(intent);
+      controls.read(intent, combat?.state.weapon, WEAPONS.length);
     }
+    combat?.command(intent);
     const eye = sim.advance(elapsed / 1000, intent);
     if (!held) view.setPose(eye);
+    show(elapsed / 1000, eye);
     view.render();
+    if (combat?.state.status === 'over') fall(elapsed / 1000);
     bench?.drawn(view.drawn().calls, view.drawn().triangles);
   });
   let playing = false;
@@ -76,11 +108,13 @@ function run(view: View) {
     if (contextLost) return;
     if (settings.gyro) void askMotion();
     void enterFullscreen();
+    audio.unlock();
     guard.arm();
     playing = true;
     screens.showPlaying();
+    hud.show(mode !== 'walk');
     if (bench) bench.start();
-    else controls.enable(true);
+    else controls.enable(combat?.state.status !== 'over');
     loop.start();
   };
   const stop = () => {
@@ -91,7 +125,49 @@ function run(view: View) {
   const pause = () => {
     if (!playing) return;
     stop();
+    audio.pause();
     screens.showPause();
+  };
+  /** Ends any fight and puts the camera back to plain walking. */
+  const disarm = () => {
+    combat?.stop();
+    if (combat) combatView.hide(combat);
+    hud.show(false);
+    view.setZoom(1);
+    controls.setZoom(1);
+  };
+  /** A battle or a walk from the Spawn Point, chosen on the start or Game Over Screen. */
+  const begin = (chosen: Mode) => {
+    if (contextLost || !sim || !combat) return;
+    disarm();
+    mode = chosen;
+    fallen = 0;
+    if (!bench) sim.place(origin);
+    if (chosen !== 'walk') {
+      combat.start(chosen);
+      combatView.reset();
+      hud.reset();
+      show(0, sim.eye());
+    }
+    play();
+  };
+  const menu = () => {
+    stop();
+    audio.pause();
+    disarm();
+    screens.showStart();
+    if (sim && !held) view.setPose(sim.eye());
+    view.render();
+  };
+  /** The player is down: after a moment, the Game Over Screen. */
+  const fall = (seconds: number) => {
+    if (!fallen) controls.enable(false);
+    fallen += seconds;
+    if (fallen < FALL_SECONDS || !combat || mode === 'walk') return;
+    stop();
+    const { wave, score, kills } = combat.state;
+    hud.show(false);
+    screens.showOver(mode, { wave, score, kills, best: keepBest(mode, score) });
   };
   const finishBench = () => {
     stop();
@@ -101,21 +177,31 @@ function run(view: View) {
 
   const guard = createBackGuard(pause);
   const controls = createControls(canvas, root, pause);
+  const hud = createCombatHud(root, {
+    command: controls.command,
+    choose: controls.choose,
+    chooseSight: controls.chooseSight,
+    addFire: controls.addFire,
+  });
   const settings = loadSettings();
   const applySettings = () => {
     controls.setTouch(settings.touchSensitivity / 100);
     controls.setGyro(settings.gyro ? settings.gyroSensitivity / 100 : 0);
+    audio.setEnabled(settings.sound);
+    controls.setScope(settings.scopeSensitivity / 100);
+    if (combat) combat.state.autoFire = settings.autoFire;
   };
   applySettings();
-  // Settings are for touch screens; the Gyroscope rows also need a motion sensor to ask.
+  // Touch rows are for touch screens; the Gyroscope rows also need a motion sensor to ask.
   const ask = 'DeviceMotionEvent' in window ? askMotion : undefined;
   const screens = createScreens(root, {
-    start: play,
+    start: begin,
     resume: play,
     pause,
-    settings: matchMedia('(pointer: coarse)').matches
-      ? settingsRows(settings, applySettings, ask)
-      : undefined,
+    menu,
+    bench: params.has('bench'),
+    customize: matchMedia('(pointer: coarse)').matches ? (done) => hud.edit(done) : undefined,
+    settings: settingsRows(settings, applySettings, matchMedia('(pointer: coarse)').matches, ask),
   });
 
   document.addEventListener('keydown', (event) => event.key === 'Escape' && pause());
@@ -181,11 +267,17 @@ function run(view: View) {
       world = loaded;
       look = createLookProbe(loaded, view.aim);
       view.setCity(city);
+      view.addCombat(combatView);
+      hud.setGround(city.ground.image as ImageBitmap);
       // Play starts at the Spawn Point beside Tamu Market.
       const away = (s: { x: number; z: number }) => Math.hypot(s.x - POSES.spawn.x, s.z - POSES.spawn.z);
       const start = loaded.spawns.reduce((best, spawn) => (away(spawn) < away(best) ? spawn : best));
       const query = createWorldQuery(loaded);
-      sim = createSim(query, { x: start.x, z: start.z, yaw: start.heading });
+      origin = { x: start.x, z: start.z, yaw: start.heading };
+      // Tests replay the same fight.
+      combat = createCombat(loaded, query, params.has('e2e') ? seeded(1) : undefined);
+      combat.state.autoFire = settings.autoFire;
+      sim = createSim(query, origin, (intent, seconds) => combat!.step(sim!.player, intent, seconds));
       view.setPose(held ?? sim.eye());
       view.render();
       if (params.has('bench')) {
@@ -202,9 +294,13 @@ function run(view: View) {
       screens.showStart();
       installTestHooks(view, loaded, {
         player: sim.player,
+        combat: () => combat!,
         step: (steps) => {
-          controls.read(intent);
-          view.setPose(sim!.run(steps, intent));
+          controls.read(intent, combat!.state.weapon, WEAPONS.length);
+          combat!.command(intent);
+          const eye = sim!.run(steps, intent);
+          view.setPose(eye);
+          show(steps * STEP, eye);
           view.render();
         },
       });

@@ -1,17 +1,33 @@
 import threeLicense from '../../node_modules/three/LICENSE?raw';
 import workboxLicense from '../../node_modules/workbox-window/LICENSE?raw';
+import { press } from './combat-hud';
 import { el } from './dom';
 import { strings } from './strings';
 
+/** What a start button begins: a battle at a difficulty, or walking without one. */
+export type Mode = 'easy' | 'normal' | 'hard' | 'walk';
+
 export interface ScreenActions {
-  start: () => void;
+  start: (mode: Mode) => void;
   resume: () => void;
   pause: () => void;
-  /** Rows of the Settings Screen; left out where there is nothing to set. */
-  settings?: Node[];
+  /** Ends the battle or walk and goes back to the start screen. */
+  menu: () => void;
+  settings: Node[];
+  /** Opens the button layout editor, then calls `done`; only on touch screens. */
+  customize?: (done: () => void) => void;
+  /** The Bench Walk has one Tap to Start and nothing else to choose. */
+  bench?: boolean;
 }
 
-/** Loading, Tap to Start, Pause, Settings and Credits Screens, Update Prompt, Offline Ready badge. */
+export interface Result {
+  wave: number;
+  score: number;
+  kills: number;
+  best: number;
+}
+
+/** Loading, Start, Pause, Settings, Credits and Game Over Screens, Update Prompt, Offline Ready badge. */
 export function createScreens(root: HTMLElement, actions: ScreenActions) {
   let update: (() => void) | undefined;
   /** Where Back on the Settings or Credits Screen returns to. */
@@ -30,12 +46,14 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
         returnTo.hidden = false;
       },
     });
-  const menu = () => [
-    ...(actions.settings
-      ? [el('button', { text: strings.settings, onClick: () => open(settingsScreen) })]
-      : []),
-    el('button', { text: strings.credits, onClick: () => open(creditsScreen) }),
-  ];
+  const row = (...children: Node[]) => el('div', { class: 'row' }, ...children);
+  const menu = () =>
+    row(
+      el('button', { text: strings.settings, onClick: () => open(settingsScreen) }),
+      el('button', { text: strings.credits, onClick: () => open(creditsScreen) }),
+    );
+  const mode = (name: Mode, label: string, primary = false) =>
+    el('button', { class: primary ? 'primary' : '', text: label, onClick: () => actions.start(name) });
   const updateButton = () =>
     el(
       'div',
@@ -57,14 +75,30 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   const start = screen(
     el('h1', { text: strings.title }),
     el('p', { text: strings.tagline }),
-    el('button', { class: 'primary', text: strings.start, onClick: actions.start }),
-    ...menu(),
+    ...(actions.bench
+      ? [mode('walk', strings.start, true)]
+      : [
+          el('h3', { text: strings.battle }),
+          row(mode('easy', strings.easy), mode('normal', strings.normal, true), mode('hard', strings.hard)),
+          mode('walk', strings.freeWalk),
+        ]),
+    menu(),
     startUpdate,
   );
   const resume = el('button', { class: 'primary', text: strings.resume, onClick: actions.resume });
   const notice = el('p', { text: strings.restoring });
   notice.hidden = true;
-  const pause = screen(el('h2', { text: strings.paused }), notice, resume, ...menu(), pauseUpdate);
+  const quit = el('button', { text: strings.menu, onClick: actions.menu });
+  quit.hidden = !!actions.bench;
+  const pause = screen(el('h2', { text: strings.paused }), notice, resume, quit, menu(), pauseUpdate);
+  const result = el('p', { class: 'result' });
+  let again: Mode = 'normal';
+  const over = screen(
+    el('h2', { text: strings.down }),
+    result,
+    el('button', { class: 'primary', text: strings.playAgain, onClick: () => actions.start(again) }),
+    el('button', { text: strings.menu, onClick: actions.menu }),
+  );
   const creditsScreen = screen(
     el(
       'div',
@@ -77,42 +111,69 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     ),
     backButton(() => creditsScreen),
   );
+  const customize = el('button', {
+    text: strings.customize,
+    onClick: () => {
+      settingsScreen.hidden = true;
+      actions.customize?.(() => (settingsScreen.hidden = false));
+    },
+  });
+  customize.hidden = !actions.customize;
   const settingsScreen = screen(
     el('h2', { text: strings.settings }),
-    ...(actions.settings ?? []),
+    customize,
+    ...actions.settings,
     backButton(() => settingsScreen),
   );
+  settingsScreen.classList.add('settings');
 
-  const pauseButton = el('button', { class: 'pause-button', text: 'II', onClick: actions.pause });
+  const pauseButton = press('pause-button', 'II', actions.pause);
   pauseButton.setAttribute('aria-label', strings.pause);
+  // Settings within reach while playing: it pauses and opens them.
+  const gear = press('pause-button gear-button', '⚙\uFE0E', () => {
+    actions.pause();
+    open(settingsScreen);
+  });
+  gear.setAttribute('aria-label', strings.settings);
   const offlineReady = el('div', { class: 'offline-ready', text: strings.offlineReady });
-  pauseButton.hidden = offlineReady.hidden = true;
+  pauseButton.hidden = gear.hidden = offlineReady.hidden = true;
 
-  root.append(offlineReady, pauseButton, loading, start, pause, settingsScreen, creditsScreen);
+  root.append(offlineReady, pauseButton, gear, loading, start, pause, over, settingsScreen, creditsScreen);
 
   return {
     showLoading() {
       loading.hidden = false;
     },
     showStart() {
-      loading.hidden = true;
+      loading.hidden = pause.hidden = over.hidden = settingsScreen.hidden = creditsScreen.hidden = true;
+      pauseButton.hidden = gear.hidden = true;
       start.hidden = false;
+    },
+    showOver(mode: Mode, { wave, score, kills, best }: Result) {
+      again = mode;
+      pauseButton.hidden = gear.hidden = true;
+      result.textContent = [
+        `${strings.reached} ${wave} · ${strings.kills} ${kills}`,
+        `${strings.score} ${score}`,
+        score > 0 && score >= best ? strings.newBest : `${strings.best} ${best}`,
+      ].join('\n');
+      over.hidden = false;
     },
     showFailure(message: string) {
       loading.hidden = true;
       showError(root, message);
     },
     showPlaying() {
-      start.hidden = pause.hidden = settingsScreen.hidden = creditsScreen.hidden = true;
-      pauseButton.hidden = false;
+      start.hidden = pause.hidden = over.hidden = settingsScreen.hidden = creditsScreen.hidden = true;
+      pauseButton.hidden = gear.hidden = false;
     },
     showPause() {
-      pauseButton.hidden = true;
+      pauseButton.hidden = gear.hidden = true;
       if (settingsScreen.hidden && creditsScreen.hidden) pause.hidden = false;
     },
     /** Play is over for good, as after the Bench Walk: nothing left to pause. */
     showFinished() {
-      pauseButton.hidden = true;
+      pauseButton.hidden = gear.hidden = true;
     },
     showContextLost(lost: boolean) {
       notice.hidden = !lost;

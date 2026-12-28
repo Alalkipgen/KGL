@@ -1,6 +1,7 @@
 /**
  * Unlit materials with procedural surface detail: windows, planks, corrugated metal, stains and grain
  * come from the shader, so the Render Pack needs no textures or UVs. The surface code is in vertex alpha.
+ * Only plants use a texture, the leaf atlas their cards are cut from.
  */
 import {
   MeshBasicMaterial,
@@ -8,6 +9,7 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { SURFACE } from '../world/format';
+import { createLeafAtlas, CUT } from './leaves';
 
 const NOISE = /* glsl */ `
 float kglHash(vec2 p) {
@@ -35,6 +37,8 @@ float kglBox(float v, float lo, float hi, float pixel) {
 
 const PARS = /* glsl */ `
 varying vec3 vWorld;
+varying vec2 vLeaf;
+uniform sampler2D leafAtlas;
 ${NOISE}
 // Linear colours.
 const vec3 FRAME = vec3(0.82, 0.77, 0.65);
@@ -66,12 +70,10 @@ vec3 kglSurface(vec3 base, float code) {
   vec3 c = base;
 
   if (surface == ${SURFACE.foliage}.0) {
-    c *= 0.55 + 0.6 * max(dot(n, SUN), 0.0) + 0.12 * max(-n.y, 0.0);
-    vec2 leaf = vec2(vWorld.x + vWorld.z, y * 1.3 + vWorld.z - vWorld.x);
-    float clump = kglNoise(leaf * 2.2);
-    float speck = kglNoise(leaf * 7.0);
-    c *= mix(1.0, 0.55 + 0.9 * clump, kglFade(0.45, pixel));
-    return c * mix(1.0, 0.6 + 0.8 * speck, kglFade(0.14, pixel));
+    // Leaf cards: the light is baked into the vertex colours.
+    vec4 leaf = texture2D(leafAtlas, vLeaf);
+    if (leaf.a < ${CUT}) discard;
+    return c * leaf.rgb * 2.0;
   }
 
   if (surface == ${SURFACE.metal}.0) {
@@ -173,8 +175,15 @@ function patch(shader: WebGLProgramParametersWithUniforms, pars: string, colour:
 /** For the chunk meshes: vertex colours carry paint and light, alpha the surface code. */
 export function cityMaterial(): MeshBasicMaterial {
   const material = new MeshBasicMaterial({ vertexColors: true });
-  material.onBeforeCompile = (shader) =>
+  const leafAtlas = { value: createLeafAtlas() };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.leafAtlas = leafAtlas;
+    // Where each plant vertex sits in the atlas; buildings have none and read zeros.
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 leaf;\nvarying vec2 vLeaf;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = leaf;');
     patch(shader, PARS, 'diffuseColor.rgb *= kglSurface(vColor.rgb, vColor.a * 255.0 - 1.0);');
+  };
   material.customProgramCacheKey = () => 'kgl-city';
   return material;
 }

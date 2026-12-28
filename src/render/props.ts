@@ -13,6 +13,7 @@ import {
   type Object3D,
 } from 'three';
 import { PROP, SURFACE, surfaceCode } from '../world/format';
+import { CELL, COLUMNS, ROWS } from './leaves';
 
 type Vec = [number, number, number];
 type Attribute = BufferAttribute | InterleavedBufferAttribute;
@@ -22,26 +23,76 @@ interface Template {
   positions: number[];
   /** Linear r, g, b from 0 to 1. */
   colours: number[];
-  /** Foliage is lit by the shader; trunks keep their baked colour. */
+  /** Foliage is cut from the leaf atlas; trunks keep their baked colour. */
   codes: number[];
+  /** Atlas coordinates of each vertex; zero off the leaves. */
+  uvs: number[];
   indices: number[];
 }
 
 const FOLIAGE = surfaceCode(SURFACE.foliage);
 const WOOD = surfaceCode(SURFACE.plain);
 
-const empty = (): Template => ({ positions: [], colours: [], codes: [], indices: [] });
+const empty = (): Template => ({ positions: [], colours: [], codes: [], uvs: [], indices: [] });
 
-function vertex(t: Template, [x, y, z]: Vec, colour: Color, shade = 1, code = FOLIAGE): number {
+function vertex(t: Template, [x, y, z]: Vec, colour: Color, shade = 1, code = WOOD, u = 0, v = 0): number {
   t.positions.push(x, y, z);
   t.colours.push(colour.r * shade, colour.g * shade, colour.b * shade);
   t.codes.push(code);
+  t.uvs.push(u, v);
   return t.codes.length - 1;
 }
 
-/** Both sides, for leaves. */
+/** Both sides, for thin things. */
 function leafTriangle(t: Template, a: number, b: number, c: number) {
   t.indices.push(a, b, c, a, c, b);
+}
+
+/** A leaf vertex at (s, q) of the atlas cell, each 0 to 1. */
+function leafVertex(t: Template, at: Vec, cell: number, s: number, q: number, colour: Color, shade: number) {
+  // A texel in from the cell's edges, so neighbours never bleed in.
+  const u = ((cell % COLUMNS) + 0.008 + s * 0.984) / COLUMNS;
+  const v = (Math.floor(cell / COLUMNS) + 0.008 + q * 0.984) / ROWS;
+  return vertex(t, at, colour, shade, FOLIAGE, u, v);
+}
+
+const add = ([x, y, z]: Vec, [a, b, c]: Vec, k = 1): Vec => [x + a * k, y + b * k, z + c * k];
+
+/**
+ * A square card of leaves at `centre`, its sides `right` and `up` as half vectors. Lower corners are
+ * darker, as the crown shades itself.
+ */
+function card(t: Template, centre: Vec, right: Vec, up: Vec, cell: number, colour: Color, shade: number) {
+  const corner = (s: number, q: number, light: number) =>
+    leafVertex(t, add(add(centre, right, s * 2 - 1), up, 1 - q * 2), cell, s, q, colour, shade * light);
+  const [a, b, c, d] = [corner(0, 0, 1.15), corner(1, 0, 1.15), corner(1, 1, 0.8), corner(0, 1, 0.8)];
+  leafTriangle(t, a, b, c);
+  leafTriangle(t, a, c, d);
+}
+
+/** A card turned `angle` around the upright axis and leaning `tilt` from upright. */
+function clump(
+  t: Template,
+  centre: Vec,
+  size: number,
+  angle: number,
+  tilt: number,
+  cell: number,
+  colour: Color,
+  shade: number,
+) {
+  const [cos, sin] = [Math.cos(angle), -Math.sin(angle)];
+  const half = size / 2;
+  const lean = Math.sin(tilt) * half;
+  card(
+    t,
+    centre,
+    [-sin * half, 0, cos * half],
+    [-cos * lean, Math.cos(tilt) * half, -sin * lean],
+    cell,
+    colour,
+    shade,
+  );
 }
 
 /** A tapered round stem from (0, 0, 0) to the top. */
@@ -51,7 +102,7 @@ function trunk(t: Template, top: Vec, bottom: number, tip: number, sides: number
       const angle = (i * Math.PI * 2) / sides;
       const point: Vec = [at[0] + radius * Math.cos(angle), at[1], at[2] - radius * Math.sin(angle)];
       // Fake roundness: darker on the far side from the sun.
-      return vertex(t, point, colour, shade * (0.85 + 0.15 * Math.cos(angle + Math.PI / 4)), WOOD);
+      return vertex(t, point, colour, shade * (0.85 + 0.15 * Math.cos(angle + Math.PI / 4)));
     });
   const low = ring([0, -0.2, 0], bottom, 0.65);
   const high = ring(top, tip, 1);
@@ -61,58 +112,42 @@ function trunk(t: Template, top: Vec, bottom: number, tip: number, sides: number
   }
 }
 
-const GOLDEN = (1 + Math.sqrt(5)) / 2;
-const ICOSA: Vec[] = [
-  [-1, GOLDEN, 0],
-  [1, GOLDEN, 0],
-  [-1, -GOLDEN, 0],
-  [1, -GOLDEN, 0],
-  [0, -1, GOLDEN],
-  [0, 1, GOLDEN],
-  [0, -1, -GOLDEN],
-  [0, 1, -GOLDEN],
-  [GOLDEN, 0, -1],
-  [GOLDEN, 0, 1],
-  [-GOLDEN, 0, -1],
-  [-GOLDEN, 0, 1],
-];
-// prettier-ignore
-const FACES = [
-  0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
-  3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1,
-];
-
-/** Two points and a ring of five: ten faces, for the smaller clumps. */
-const SPINDLE: Vec[] = [
-  [0, 1.2, 0],
-  [0, -1, 0],
-  ...Array.from({ length: 5 }, (_, i): Vec => {
-    const angle = (i * Math.PI * 2) / 5;
-    return [1.2 * Math.cos(angle), i % 2 ? 0.25 : -0.2, 1.2 * Math.sin(angle)];
-  }),
-];
-const SPINDLE_FACES = [2, 3, 4, 5, 6].flatMap((a) => {
-  const b = a === 6 ? 2 : a + 1;
-  return [0, b, a, 1, a, b];
-});
-const ICOSA_UNIT = ICOSA.map(([x, y, z]): Vec => {
-  const length = Math.hypot(1, GOLDEN);
-  return [x / length, y / length, z / length];
-});
-
-/** A lumpy ball of leaves, darker underneath; `round` ones have twice the faces. */
-function blob(t: Template, [cx, cy, cz]: Vec, [rx, ry, rz]: Vec, colour: Color, seed: number, round = false) {
-  const base = t.codes.length;
-  (round ? ICOSA_UNIT : SPINDLE).forEach(([x, y, z], i) => {
-    const lump = 0.72 + 0.52 * (((i * 7 + seed * 5) % 12) / 11);
-    const point: Vec = [cx + x * lump * rx, cy + y * lump * ry, cz + z * lump * rz];
-    vertex(t, point, colour, 0.72 + 0.28 * (Math.max(-0.85, Math.min(0.85, y)) + 0.5));
-  });
-  for (const k of round ? FACES : SPINDLE_FACES) t.indices.push(base + k);
+/**
+ * A rounded crown: cards spread over an ellipsoid, each facing out, lit from above and darker below,
+ * over two crossed cards in the middle that close the gaps.
+ */
+function crown(
+  t: Template,
+  centre: Vec,
+  [rx, ry]: [number, number],
+  count: number,
+  size: number,
+  cell: number,
+  colour: Color,
+  seed: number,
+) {
+  clump(t, centre, rx * 1.7, seed, 0.25, cell, colour, 0.7);
+  clump(t, centre, rx * 1.6, seed + Math.PI / 2, -0.2, cell, colour, 0.72);
+  for (let i = 0; i < count; i++) {
+    // A golden-angle spiral from bottom to top.
+    const y = -0.65 + (1.55 * (i + 0.5)) / count;
+    const around = i * 2.39996 + seed;
+    const out = Math.sqrt(1 - Math.min(0.92, y * y));
+    const at: Vec = [
+      centre[0] + Math.cos(around) * out * rx * 0.78,
+      centre[1] + y * ry,
+      centre[2] - Math.sin(around) * out * rx * 0.78,
+    ];
+    const light = 0.88 + 0.3 * y + 0.08 * (((i * 7) % 3) - 1);
+    clump(t, at, size * (0.85 + (0.3 * ((i * 5) % 4)) / 3), around, 0.35 + y * 0.9, cell, colour, light);
+  }
 }
 
-/** A pointed leaf from `from`, rising by `rise` half way and ending `drop` above or below it. */
-function leaf(
+/**
+ * A long leaf from `from` towards `angle`: up by `rise` half way, then down to `drop` at the tip, cut
+ * from an atlas cell whose length runs along its width.
+ */
+function blade(
   t: Template,
   from: Vec,
   angle: number,
@@ -120,40 +155,56 @@ function leaf(
   width: number,
   rise: number,
   drop: number,
+  cell: number,
   colour: Color,
 ) {
-  const [ox, oy, oz] = from;
   const [dx, dz] = [Math.cos(angle), -Math.sin(angle)];
   const half = width / 2;
-  const at = (along: number, across: number, up: number): Vec => [
-    ox + dx * along - dz * across,
-    oy + up,
-    oz + dz * along + dx * across,
-  ];
-  const start = vertex(t, from, colour, 0.75);
-  const left = vertex(t, at(length / 2, half, rise), colour, 1);
-  const right = vertex(t, at(length / 2, -half, rise), colour, 0.9);
-  const tip = vertex(t, at(length, 0, drop), colour, 1.1);
-  leafTriangle(t, start, right, left);
-  leafTriangle(t, left, right, tip);
+  const rows = [
+    [0, 0, 0.75],
+    [0.5, rise, 1],
+    [1, drop, 1.15],
+  ].map(([along, up, light]) => {
+    const [x, y, z] = [from[0] + dx * length * along, from[1] + up, from[2] + dz * length * along];
+    // The two edges sag below the rib.
+    return [
+      leafVertex(t, [x - dz * half, y - width * 0.12, z + dx * half], cell, along, 0, colour, light),
+      leafVertex(t, [x, y, z], cell, along, 0.5, colour, light * 1.05),
+      leafVertex(t, [x + dz * half, y - width * 0.12, z - dx * half], cell, along, 1, colour, light * 0.9),
+    ];
+  });
+  for (let i = 0; i < 2; i++) {
+    for (let k = 0; k < 2; k++) {
+      leafTriangle(t, rows[i][k], rows[i + 1][k], rows[i + 1][k + 1]);
+      leafTriangle(t, rows[i][k], rows[i + 1][k + 1], rows[i][k + 1]);
+    }
+  }
 }
 
 function tree(): Template {
   const t = empty();
-  trunk(t, [0, 3, 0], 0.22, 0.14, 4, new Color(0x6b5440));
-  blob(t, [0, 4.1, 0], [2.2, 1.6, 2.2], new Color(0x4d6b2a), 0, true);
-  blob(t, [0.9, 3.3, 0.6], [1.4, 1, 1.4], new Color(0x43602a), 1);
-  blob(t, [-0.7, 4.9, -0.4], [1.3, 1, 1.3], new Color(0x5a7a30), 2);
+  trunk(t, [0, 3, 0], 0.22, 0.14, 5, new Color(0x6b5440));
+  crown(t, [0, 4.2, 0], [2.3, 1.7], 9, 2.1, CELL.broad, new Color(0x55772e), 0.3);
   return t;
 }
 
 function banana(): Template {
   const t = empty();
-  trunk(t, [0, 1.8, 0], 0.14, 0.09, 4, new Color(0x7d8a4a));
+  trunk(t, [0, 1.8, 0], 0.14, 0.09, 5, new Color(0x7d8a4a));
   const green = new Color(0x6c9a38);
   for (let i = 0; i < 5; i++) {
-    const length = 1.4 + 0.15 * (i % 3);
-    leaf(t, [0, 1.75, 0], i * 1.3 + 0.3, length, 0.75, 0.75 - 0.1 * i, 0.35 - 0.22 * i, green);
+    const length = 1.7 + 0.2 * (i % 3);
+    blade(
+      t,
+      [0, 1.7 + 0.08 * i, 0],
+      i * 2.4 + 0.3,
+      length,
+      0.8,
+      0.95 - 0.12 * i,
+      0.6 - 0.3 * i,
+      CELL.banana,
+      green,
+    );
   }
   return t;
 }
@@ -161,17 +212,17 @@ function banana(): Template {
 function bamboo(): Template {
   const t = empty();
   const culm = new Color(0x93994f);
-  const leaves = new Color(0x6f8c36);
+  const leaves = new Color(0x759238);
   for (let i = 0; i < 5; i++) {
     const angle = i * 1.26 + 0.2;
     const [dx, dz] = [Math.cos(angle), -Math.sin(angle)];
     const top: Vec = [dx * 1.3, 4.2 + 0.35 * (i % 3), dz * 1.3];
-    const a = vertex(t, [dx * 0.3 - dz * 0.05, -0.2, dz * 0.3 + dx * 0.05], culm, 0.7, WOOD);
-    const b = vertex(t, [dx * 0.3 + dz * 0.05, -0.2, dz * 0.3 - dx * 0.05], culm, 0.7, WOOD);
-    const c = vertex(t, top, culm, 1, WOOD);
+    const a = vertex(t, [dx * 0.3 - dz * 0.05, -0.2, dz * 0.3 + dx * 0.05], culm, 0.7);
+    const b = vertex(t, [dx * 0.3 + dz * 0.05, -0.2, dz * 0.3 - dx * 0.05], culm, 0.7);
+    const c = vertex(t, top, culm, 1);
     leafTriangle(t, a, b, c);
-    leaf(t, top, angle + 0.8, 1.4, 0.7, 0.25, -0.35, leaves);
-    leaf(t, [top[0] * 0.8, top[1] * 0.8, top[2] * 0.8], angle - 0.6, 1.3, 0.65, 0.2, -0.5, leaves);
+    clump(t, [top[0], top[1] - 0.2, top[2]], 1.8, angle + 0.9, 0.5, CELL.bamboo, leaves, 1.05);
+    clump(t, [top[0] * 0.75, top[1] * 0.72, top[2] * 0.75], 1.6, angle - 0.7, 0.3, CELL.bamboo, leaves, 0.85);
   }
   return t;
 }
@@ -179,12 +230,13 @@ function bamboo(): Template {
 /** A toddy palm: a tall bare stem and a round head of fronds. */
 function palm(): Template {
   const t = empty();
-  trunk(t, [0, 6.4, 0], 0.24, 0.17, 4, new Color(0x746452));
-  blob(t, [0, 6.6, 0], [0.55, 0.45, 0.55], new Color(0x55702c), 3);
-  const green = new Color(0x5e7d30);
-  for (let i = 0; i < 7; i++) {
-    const up = i % 2 ? 0.9 : 0.35;
-    leaf(t, [0, 6.6, 0], (i * Math.PI * 2) / 7 + (i % 2) * 0.2, 1.9, 0.95, up, up - 1.1, green);
+  trunk(t, [0, 6.4, 0], 0.24, 0.17, 5, new Color(0x746452));
+  const green = new Color(0x648434);
+  clump(t, [0, 6.55, 0], 1.3, 0.4, 0, CELL.broad, green, 0.6);
+  clump(t, [0, 6.55, 0], 1.3, 2, 0, CELL.broad, green, 0.6);
+  for (let i = 0; i < 9; i++) {
+    const up = [0.9, 0.35, 0.6][i % 3];
+    blade(t, [0, 6.6, 0], (i * Math.PI * 2) / 9 + (i % 2) * 0.2, 2.4, 1.1, up, up - 1.35, CELL.frond, green);
   }
   return t;
 }
@@ -192,10 +244,9 @@ function palm(): Template {
 /** A big street tree, like an Indian almond or a rain tree, its crown high above the road. */
 function shade(): Template {
   const t = empty();
-  trunk(t, [0, 3.8, 0], 0.34, 0.2, 4, new Color(0x5d4c3a));
-  blob(t, [0, 5.2, 0], [3.6, 1.8, 3.6], new Color(0x456c27), 4, true);
-  blob(t, [1.8, 4.3, 1.3], [2.4, 1.2, 2.4], new Color(0x3b5f23), 5);
-  blob(t, [-1.5, 6.4, -1], [2.5, 1.4, 2.5], new Color(0x53782b), 6);
+  trunk(t, [0, 3.8, 0], 0.34, 0.2, 5, new Color(0x5d4c3a));
+  crown(t, [0, 5.3, 0], [3.6, 1.8], 10, 3, CELL.large, new Color(0x4c7429), 1.7);
+  crown(t, [1.8, 4.3, 1.3], [1.9, 1], 2, 2.2, CELL.large, new Color(0x41652a), 4);
   return t;
 }
 
@@ -212,10 +263,10 @@ function pole(): Template {
   trunk(t, [0, 8, 0], 0.15, 0.1, 4, concrete);
   const [low, high] = [WIRE_HEIGHT - 0.08, WIRE_HEIGHT];
   const arm = [
-    vertex(t, [0, low, -0.8], concrete, 0.8, WOOD),
-    vertex(t, [0, low, 0.8], concrete, 0.8, WOOD),
-    vertex(t, [0, high, 0.8], concrete, 1, WOOD),
-    vertex(t, [0, high, -0.8], concrete, 1, WOOD),
+    vertex(t, [0, low, -0.8], concrete, 0.8),
+    vertex(t, [0, low, 0.8], concrete, 0.8),
+    vertex(t, [0, high, 0.8], concrete, 1),
+    vertex(t, [0, high, -0.8], concrete, 1),
   ];
   leafTriangle(t, arm[0], arm[1], arm[2]);
   leafTriangle(t, arm[0], arm[2], arm[3]);
@@ -233,8 +284,8 @@ function wires(length: number): Template {
       offset,
     ]);
     const rows = points.map(([x, y, z]) => [
-      vertex(t, [x, y, z], black, 1, WOOD),
-      vertex(t, [x, y + WIRE_THICKNESS, z], black, 1, WOOD),
+      vertex(t, [x, y, z], black, 1),
+      vertex(t, [x, y + WIRE_THICKNESS, z], black, 1),
     ]);
     for (let i = 0; i + 1 < rows.length; i++) {
       leafTriangle(t, rows[i][0], rows[i + 1][0], rows[i + 1][1]);
@@ -303,13 +354,14 @@ export function propGeometry(points: BufferGeometry, templates = buildTemplates(
   const indices = placed.reduce((sum, { template }) => sum + template.indices.length, 0);
   const positions = new Float32Array(vertices * 3);
   const colours = new Uint8Array(vertices * 4);
+  const uvs = new Uint16Array(vertices * 2);
   const index = new Uint32Array(indices);
   let v = 0;
   let k = 0;
   for (const { template, x, z, scale, turn, red, green } of placed) {
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     const first = v;
-    const { positions: from, colours: colour } = template;
+    const { positions: from, colours: colour, uvs: uv } = template;
     template.codes.forEach((code, n) => {
       const [px, py, pz] = [from[n * 3] * scale, from[n * 3 + 1] * scale, from[n * 3 + 2] * scale];
       positions.set([x + px * cos - pz * sin, py, z + px * sin + pz * cos], v * 3);
@@ -318,6 +370,8 @@ export function propGeometry(points: BufferGeometry, templates = buildTemplates(
         [byte(colour[n * 3] * red), byte(colour[n * 3 + 1] * green), byte(colour[n * 3 + 2] * green), code],
         v * 4,
       );
+      uvs[v * 2] = Math.round(uv[n * 2] * 65535);
+      uvs[v * 2 + 1] = Math.round(uv[n * 2 + 1] * 65535);
       v++;
     });
     for (const n of template.indices) index[k++] = first + n;
@@ -325,6 +379,7 @@ export function propGeometry(points: BufferGeometry, templates = buildTemplates(
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
   geometry.setAttribute('color', new BufferAttribute(colours, 4, true));
+  geometry.setAttribute('leaf', new BufferAttribute(uvs, 2, true));
   geometry.setIndex(new BufferAttribute(index, 1));
   return geometry;
 }
@@ -341,7 +396,7 @@ function copy(out: Float32Array | Uint8ClampedArray, at: number, source: Attribu
   }
 }
 
-/** Two indexed geometries with positions and RGBA colours as one. */
+/** A chunk and its props, indexed with positions and RGBA colours, as one; only `b` has atlas coordinates. */
 function join(a: BufferGeometry, b: BufferGeometry): BufferGeometry {
   const [pa, pb] = [a.getAttribute('position'), b.getAttribute('position')];
   const [ca, cb] = [a.getAttribute('color'), b.getAttribute('color')];
@@ -359,6 +414,9 @@ function join(a: BufferGeometry, b: BufferGeometry): BufferGeometry {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
   geometry.setAttribute('color', new BufferAttribute(new Uint8Array(colours.buffer), 4, true));
+  const uvs = new Uint16Array((pa.count + pb.count) * 2);
+  uvs.set(b.getAttribute('leaf').array as Uint16Array, pa.count * 2);
+  geometry.setAttribute('leaf', new BufferAttribute(uvs, 2, true));
   geometry.setIndex(new BufferAttribute(index, 1));
   return geometry;
 }

@@ -1,0 +1,80 @@
+/** The corner map: the Ground Raster around the player, north up, with what Wave Survival shows on it. */
+import { CORE_HALF } from '../geo/areas';
+import type { Combat } from '../sim/combat';
+import type { Actor } from '../sim/sim-loop';
+
+/** CSS pixels across, and metres from the player to the edge. */
+const SIZE = 112;
+const REACH = 75;
+const SCALE = SIZE / (2 * REACH);
+
+export function createMinimap() {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'hud-map';
+  canvas.width = canvas.height = SIZE * 2;
+  const paint = canvas.getContext('2d')!;
+  paint.scale(2, 2);
+  let ground: CanvasImageSource | undefined;
+  let groundWidth = 0;
+
+  function dot(x: number, z: number, player: Actor, radius: number, colour: string) {
+    const px = SIZE / 2 + (x - player.x) * SCALE;
+    const py = SIZE / 2 + (z - player.z) * SCALE;
+    if (px < 0 || py < 0 || px > SIZE || py > SIZE) return;
+    paint.fillStyle = colour;
+    paint.beginPath();
+    paint.arc(px, py, radius, 0, Math.PI * 2);
+    paint.fill();
+  }
+
+  return {
+    canvas,
+    setGround(image: CanvasImageSource & { width: number }) {
+      ground = image;
+      groundWidth = image.width;
+    },
+    draw(combat: Combat, player: Actor) {
+      paint.fillStyle = '#6f7766';
+      paint.fillRect(0, 0, SIZE, SIZE);
+      if (ground) {
+        const metre = groundWidth / (2 * CORE_HALF);
+        const span = 2 * REACH * metre;
+        const sx = (player.x + CORE_HALF - REACH) * metre;
+        const sy = (player.z + CORE_HALF - REACH) * metre;
+        paint.drawImage(ground, sx, sy, span, span, 0, 0, SIZE, SIZE);
+      }
+      const { state } = combat;
+      for (const p of combat.pickups) if (p.active) dot(p.x, p.z, player, 2.5, '#8fe36a');
+      // Bots show while they are seen or firing, during a UAV sweep, and when only a few are left.
+      const all = state.uav > 0 || combat.botsLeft() <= 3;
+      for (const bot of combat.bots) {
+        if (bot.alive && (all || bot.visible || bot.flash > 0)) dot(bot.x, bot.z, player, 3, '#ff4a32');
+      }
+      if (state.raid.warning > 0) {
+        paint.strokeStyle = '#ff3020';
+        paint.lineWidth = 2;
+        paint.beginPath();
+        const px = SIZE / 2 + (state.raid.x - player.x) * SCALE;
+        const py = SIZE / 2 + (state.raid.z - player.z) * SCALE;
+        paint.arc(px, py, 12 * SCALE, 0, Math.PI * 2);
+        paint.stroke();
+      }
+      // The player's arrow, turned to the heading: yaw 0 is north, positive turns west.
+      paint.save();
+      paint.translate(SIZE / 2, SIZE / 2);
+      paint.rotate(-player.yaw);
+      paint.fillStyle = '#fff';
+      paint.strokeStyle = '#000';
+      paint.lineWidth = 1;
+      paint.beginPath();
+      paint.moveTo(0, -7);
+      paint.lineTo(5, 5);
+      paint.lineTo(0, 2);
+      paint.lineTo(-5, 5);
+      paint.closePath();
+      paint.fill();
+      paint.stroke();
+      paint.restore();
+    },
+  };
+}

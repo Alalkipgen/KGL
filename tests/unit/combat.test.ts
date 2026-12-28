@@ -1,0 +1,214 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createCombat,
+  magnification,
+  NEUTRAL_GAP,
+  PLAYER_HEALTH,
+  seeded,
+  SPAWN_FAR,
+  SPAWN_NEAR,
+  botKind,
+} from '../../src/sim/combat.ts';
+import { ACTION, createIntent, type Intent } from '../../src/sim/intent.ts';
+import { createNav } from '../../src/sim/nav.ts';
+import { createSim, STEP } from '../../src/sim/sim-loop.ts';
+import { LEVELS, SIGHTS, WALL, WEAPON, WEAPONS } from '../../src/sim/weapons.ts';
+import type { Site } from '../../src/world/world-pack.ts';
+import { buildRoadGraph, markBlocked, roadWays } from '../../tools/map-builder/roads.ts';
+import { box, footprint, osmWay, worldOf } from './support.ts';
+
+/** A straight road 400 m long through the origin, East to West, with nothing in the way. */
+function town(sites: Site[] = [], footprints = [footprint(box(-5, 40, 5, 50))]) {
+  const { query } = worldOf(footprints);
+  const graph = buildRoadGraph(
+    roadWays([
+      osmWay(
+        1,
+        [
+          [-200, 0],
+          [200, 0],
+        ],
+        { highway: 'residential' },
+      ),
+    ]),
+  );
+  markBlocked(graph, query.isBlocked);
+  const roads = {
+    x: Float32Array.from(graph.nodes, (n) => n.x),
+    z: Float32Array.from(graph.nodes, (n) => n.z),
+    id: Uint32Array.from(graph.nodes, (n) => n.id),
+    a: Uint32Array.from(graph.edges, (e) => e.a),
+    b: Uint32Array.from(graph.edges, (e) => e.b),
+    length: Float32Array.from(graph.edges, (e) => e.length),
+    roadClass: new Uint8Array(graph.edges.length),
+    blocked: Uint8Array.from(graph.edges, (e) => Number(e.blocked)),
+  };
+  return { query, roads, sites, buildings: [] };
+}
+
+function fight(world = town(), seed = 1) {
+  const combat = createCombat(world, world.query, seeded(seed));
+  const intent = createIntent();
+  const sim = createSim(world.query, { x: 0, z: 0, yaw: -Math.PI / 2 }, (frame, dt) => {
+    combat.command(frame);
+    combat.step(sim.player, frame, dt);
+    combat.events.clear();
+  });
+  const run = (seconds: number, part: Partial<Intent> = {}) => {
+    Object.assign(intent, createIntent(), part);
+    for (let k = 0; k < Math.round(seconds / STEP); k++) {
+      sim.run(1, intent);
+      intent.actions = 0;
+      intent.weapon = intent.sight = -1;
+    }
+  };
+  return { combat, sim, run };
+}
+
+/** A Bot standing still `away` metres East, straight ahead of the player. */
+function stand(combat: ReturnType<typeof fight>['combat'], away: number) {
+  const bot = combat.bots[0];
+  Object.assign(bot, { x: away, z: 0, alive: true, health: 60, kind: 0, cooldown: 99, node: 0, dying: -1 });
+  return bot;
+}
+
+describe('Wave Survival', () => {
+  it('replays a seed and mixes in new Bot kinds as waves go up', () => {
+    const [a, b] = [seeded(7), seeded(7)];
+    expect([a(), a(), a()]).toEqual([b(), b(), b()]);
+    expect(Array.from({ length: 12 }, (_, i) => botKind(1, i))).toEqual(new Array(12).fill(0));
+    expect(new Set(Array.from({ length: 30 }, (_, i) => botKind(4, i)))).toEqual(new Set([0, 1, 2, 3]));
+  });
+
+  it('sends a wave onto the roads at a fair distance, away from every Neutral Site', () => {
+    const site: Site = { x: 70, z: 0, kind: 'school', neutral: true, name: 'School' };
+    const { combat, sim, run } = fight(town([site]));
+    combat.start('easy');
+    expect(combat.state.status).toBe('break');
+    const seen = new Set<number>();
+    for (let t = 0; t < 120; t++) {
+      run(0.1);
+      combat.state.health = PLAYER_HEALTH;
+      combat.bots.forEach((bot, i) => {
+        if (!bot.alive || seen.has(i)) return;
+        seen.add(i);
+        const away = Math.hypot(bot.x - sim.player.x, bot.z - sim.player.z);
+        expect(away).toBeGreaterThan(SPAWN_NEAR - 2);
+        expect(away).toBeLessThan(SPAWN_FAR + 2);
+        expect(Math.hypot(bot.x - site.x, bot.z - site.z)).toBeGreaterThan(NEUTRAL_GAP - 2);
+      });
+    }
+    expect(combat.state.status).toBe('fighting');
+    expect(combat.state.wave).toBe(1);
+    expect(combat.state.total).toBe(LEVELS.easy.bots);
+    expect(seen.size).toBe(LEVELS.easy.bots);
+  });
+
+  it('spends ammunition, reloads, and counts a kill', () => {
+    const { combat, run } = fight();
+    combat.start('easy');
+    combat.state.autoFire = false;
+    const bot = stand(combat, 12);
+    run(0.5, { weapon: WEAPON.pistol });
+    run(1.5, { fire: true });
+    expect(bot.alive).toBe(false);
+    expect(combat.state.kills).toBe(1);
+    expect(combat.state.score).toBeGreaterThanOrEqual(100);
+    const spent = WEAPONS[WEAPON.pistol].magazine - combat.state.ammo[WEAPON.pistol];
+    expect(spent).toBeGreaterThan(0);
+    run(STEP, { actions: ACTION.reload });
+    expect(combat.state.reloading).toBeGreaterThan(0);
+    run(2);
+    expect(combat.state.ammo[WEAPON.pistol]).toBe(WEAPONS[WEAPON.pistol].magazine);
+  });
+
+  it('fires at a Bot under the crosshair on its own, unless auto fire is off', () => {
+    const { combat, run } = fight();
+    combat.start('easy');
+    stand(combat, 20);
+    run(0.3);
+    expect(combat.state.ammo[WEAPON.m4]).toBeLessThan(WEAPONS[WEAPON.m4].magazine);
+    combat.start('easy');
+    combat.state.autoFire = false;
+    stand(combat, 20);
+    run(0.3);
+    expect(combat.state.ammo[WEAPON.m4]).toBe(WEAPONS[WEAPON.m4].magazine);
+  });
+
+  it('takes only the Scopes each Weapon has and magnifies by them', () => {
+    const { combat, run } = fight();
+    combat.start('easy');
+    combat.state.autoFire = false;
+    const eight = SIGHTS.findIndex((s) => s.zoom === 8);
+    run(STEP, { actions: ACTION.scope });
+    expect(magnification(combat.state)).toBe(SIGHTS[WEAPONS[WEAPON.m4].sight].zoom);
+    run(STEP, { sight: eight });
+    expect(magnification(combat.state)).toBe(SIGHTS[WEAPONS[WEAPON.m4].mount].zoom);
+    run(0.5, { weapon: WEAPON.pistol });
+    expect(magnification(combat.state)).toBe(1);
+    run(STEP, { sight: eight });
+    expect(combat.state.sight[WEAPON.pistol]).toBeLessThanOrEqual(WEAPONS[WEAPON.pistol].mount);
+    run(0.5, { weapon: WEAPON.knife });
+    run(STEP, { actions: ACTION.scope });
+    expect(combat.state.scoped).toBe(false);
+  });
+
+  it('puts a shield wall up ahead', () => {
+    const { combat, run } = fight();
+    combat.start('easy');
+    run(STEP, { actions: ACTION.wall });
+    const wall = combat.walls.find((w) => w.active)!;
+    expect((wall.ax + wall.bx) / 2).toBeCloseTo(WALL.ahead, 1);
+    expect(combat.state.walls).toBe(WALL.carried - 1);
+  });
+
+  it('never calls an airstrike near a Neutral Site', () => {
+    const near: Site = { x: 0, z: 8, kind: 'school', neutral: true, name: 'School' };
+    for (const [sites, raided] of [
+      [[near], false],
+      [[], true],
+    ] as const) {
+      const { combat, run } = fight(town([...sites]));
+      combat.start('hard');
+      combat.state.wave = LEVELS.hard.raidFrom - 1;
+      let warned = false;
+      for (let t = 0; t < 1200 && !warned; t++) {
+        run(0.1);
+        combat.state.health = PLAYER_HEALTH;
+        warned = combat.state.raid.warning > 0;
+      }
+      expect(warned).toBe(raided);
+    }
+  });
+
+  it('ends the fight when health runs out', () => {
+    const { combat, run } = fight();
+    combat.start('hard');
+    combat.state.health = 1;
+    combat.state.autoFire = false;
+    for (let i = 0; i < 4; i++) {
+      stand(combat, 10);
+      Object.assign(combat.bots[0], { cooldown: 0, seen: 5 });
+      run(1);
+      if (combat.state.status === 'over') break;
+    }
+    expect(combat.state.status).toBe('over');
+    expect(combat.state.health).toBe(0);
+  });
+});
+
+describe('Bot paths', () => {
+  it('leads each node towards the player and skips blocked edges', () => {
+    const open = town();
+    const nav = createNav(open.roads, open.query);
+    nav.target(-190, 0);
+    let node = nav.nearest(190, 0);
+    for (let k = 0; k < 100; k++) node = nav.closer(node);
+    expect(open.roads.x[node]).toBeCloseTo(-190, -1.5);
+
+    const cut = town([], [footprint(box(-3, -4, 3, 4))]);
+    const split = createNav(cut.roads, cut.query);
+    split.target(-190, 0);
+    expect(split.distance[split.nearest(190, 0)]).toBe(Infinity);
+  });
+});

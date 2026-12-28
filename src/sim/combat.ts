@@ -1,0 +1,1146 @@
+/**
+ * Wave Survival: the player's Weapons, throwables and gear, waves of Bots, loot and streak rewards,
+ * stepped by the Sim Loop. Shots and sight go through WorldQuery, Bots walk the Road Graph, and
+ * everything lives in fixed pools.
+ */
+import { distanceToSegment, segmentsCross } from '../geo/segments';
+import type { WorldData } from '../world/world-pack';
+import type { WorldQuery } from '../world/world-query';
+import { createEvents, EVENT } from './events';
+import { ACTION, type Intent } from './intent';
+import { createNav } from './nav';
+import { EYE_HEIGHT, MAX_PITCH, type Actor } from './sim-loop';
+import {
+  AIRSTRIKE,
+  ARMOR,
+  BOT_KINDS,
+  FIRE,
+  FRAG,
+  HEADSHOT,
+  LEVELS,
+  MEDKIT,
+  RAID,
+  SIGHTS,
+  SMOKE,
+  STREAK,
+  THROW_SPEED,
+  THROWS,
+  WALL,
+  WEAPON,
+  WEAPONS,
+  type Difficulty,
+  type Level,
+} from './weapons';
+
+export const MAX_BOTS = 16;
+export const MAX_PROJECTILES = 24;
+export const MAX_ZONES = 8;
+export const MAX_WALLS = 3;
+export const MAX_PICKUPS = 12;
+export const BOT_RADIUS = 0.4;
+export const BOT_HEIGHT = 1.85;
+export const PLAYER_HEALTH = 100;
+export const CROUCH_EYE = 1.15;
+/** Bots appear this far from the player, straight line. */
+export const SPAWN_NEAR = 35;
+export const SPAWN_FAR = 120;
+/** No Bot appears within this of a Neutral Site. */
+export const NEUTRAL_GAP = 30;
+const HEAD_FROM = 1.55;
+const CHEST = 1.2;
+const BREAK_SECONDS = 6;
+const FIRST_BREAK = 3;
+const SPAWN_EVERY = 0.7;
+const SWITCH_SECONDS = 0.3;
+const BODY_SECONDS = 2;
+const PICKUP_REACH = 1.3;
+const PICKUP_SECONDS = 30;
+
+export interface Bot {
+  x: number;
+  z: number;
+  yaw: number;
+  /** Index into BOT_KINDS. */
+  kind: number;
+  health: number;
+  alive: boolean;
+  /** Seconds since death while the body is still drawn, else −1. */
+  dying: number;
+  /** Road node it walks to. */
+  node: number;
+  /** Where it was at the last progress check, and seconds since. */
+  lastX: number;
+  lastZ: number;
+  since: number;
+  /** Seconds it has had the player in sight. */
+  seen: number;
+  visible: boolean;
+  look: number;
+  cooldown: number;
+  /** −1 or 1: the side it strafes to. */
+  side: number;
+  /** Metres walked, for the leg swing. */
+  stride: number;
+  /** Seconds left of its muzzle flash. */
+  flash: number;
+}
+
+export type ProjectileKind = 'frag' | 'molotov' | 'smoke' | 'rocket' | 'shell';
+
+export interface Projectile {
+  kind: ProjectileKind;
+  active: boolean;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  /** Seconds it was launched with. */
+  span: number;
+  damage: number;
+  blast: number;
+  /** An enemy shell: it hurts the player in full and spares the Bots. */
+  enemy: boolean;
+}
+
+export interface Zone {
+  kind: 'fire' | 'smoke';
+  active: boolean;
+  x: number;
+  z: number;
+  radius: number;
+  life: number;
+  span: number;
+}
+
+export interface Wall {
+  active: boolean;
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  life: number;
+  health: number;
+}
+
+export type PickupKind = 'health' | 'armor' | 'ammo';
+
+export interface Pickup {
+  kind: PickupKind;
+  active: boolean;
+  x: number;
+  z: number;
+  life: number;
+}
+
+export type CombatState = 'off' | 'fighting' | 'break' | 'over';
+
+/** How much the view magnifies: the Scope on the Weapon, or its own aim, while aiming. */
+export function magnification(state: { scoped: boolean; weapon: number; sight: readonly number[] }): number {
+  if (!state.scoped) return 1;
+  const sight = state.sight[state.weapon];
+  return sight >= 0 ? SIGHTS[sight].zoom : WEAPONS[state.weapon].zoom;
+}
+
+/** A seeded generator (mulberry32), so a test can replay a fight. */
+export function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Which Bot kind the `index`th Bot of a wave is. */
+export function botKind(wave: number, index: number): number {
+  if (wave >= 4 && index % 6 === 5) return 3;
+  if (wave >= 3 && index % 5 === 4) return 2;
+  if (wave >= 2 && index % 4 === 3) return 1;
+  return 0;
+}
+
+const pool = <T>(size: number, make: () => T): T[] => Array.from({ length: size }, make);
+
+export function createCombat(
+  world: Pick<WorldData, 'roads' | 'sites' | 'buildings'>,
+  query: Pick<WorldQuery, 'moveCircle' | 'raycast' | 'isBlocked'>,
+  random: () => number = seeded(Date.now()),
+) {
+  const { roads } = world;
+  const nav = createNav(roads, query);
+  const events = createEvents();
+
+  // Road nodes a Bot may appear on: free, linked and away from every Neutral Site.
+  const neutral = [...world.sites.filter((s) => s.neutral), ...world.buildings.filter((b) => b.neutral)];
+  const allowed = new Uint8Array(nav.nodes);
+  for (let i = 0; i < nav.nodes; i++) {
+    const [x, z] = [roads.x[i], roads.z[i]];
+    if (!nav.linked(i) || query.isBlocked(x, z, 0.6)) continue;
+    allowed[i] = neutral.some((n) => Math.hypot(n.x - x, n.z - z) < NEUTRAL_GAP) ? 0 : 1;
+  }
+
+  // prettier-ignore
+  const bots = pool<Bot>(MAX_BOTS, () => ({
+    x: 0, z: 0, yaw: 0, kind: 0, health: 0, alive: false, dying: -1, node: 0, lastX: 0, lastZ: 0,
+    since: 0, seen: 0, visible: false, look: 0, cooldown: 0, side: 1, stride: 0, flash: 0,
+  }));
+  // prettier-ignore
+  const projectiles = pool<Projectile>(MAX_PROJECTILES, () => ({
+    kind: 'frag', active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, span: 0, damage: 0, blast: 0,
+    enemy: false,
+  }));
+  // prettier-ignore
+  const zones = pool<Zone>(MAX_ZONES, () => ({ kind: 'fire', active: false, x: 0, z: 0, radius: 0, life: 0, span: 0 }));
+  // prettier-ignore
+  const walls = pool<Wall>(MAX_WALLS, () => ({ active: false, ax: 0, az: 0, bx: 0, bz: 0, life: 0, health: 0 }));
+  const pickups = pool<Pickup>(MAX_PICKUPS, () => ({ kind: 'health', active: false, x: 0, z: 0, life: 0 }));
+
+  const state = {
+    status: 'off' as CombatState,
+    difficulty: 'normal' as Difficulty,
+    wave: 0,
+    score: 0,
+    kills: 0,
+    health: PLAYER_HEALTH,
+    armor: 0,
+    weapon: WEAPON.m4 as number,
+    previous: WEAPON.pistol as number,
+    ammo: WEAPONS.map((w) => w.magazine),
+    reserve: WEAPONS.map((w) => w.reserve),
+    /** Frag, Molotov and smoke left, and which one the throw button throws. */
+    throws: THROWS.map((t) => t.carried as number),
+    throwKind: 0,
+    medkits: MEDKIT.carried,
+    walls: WALL.carried,
+    /** Seconds of reload or healing left, 0 when ready. */
+    reloading: 0,
+    healing: 0,
+    scoped: false,
+    /** The Scope on each Weapon, kept from fight to fight. */
+    sight: WEAPONS.map((w) => w.sight),
+    crouched: false,
+    /** Kills without dying, UAV seconds left and airstrikes ready. */
+    streak: 0,
+    uav: 0,
+    strikes: 0,
+    /** Bots of this wave: in all, and already sent in. */
+    total: 0,
+    sent: 0,
+    /** Seconds until the next wave. */
+    pause: 0,
+    /** Where the mortar would land, while it is in hand. */
+    mortar: { x: 0, z: 0 },
+    /** Where the enemy airstrike is aimed, and the seconds of warning left: 0 when none is coming. */
+    raid: { x: 0, z: 0, warning: 0 },
+    /** A Bot is under the crosshair. */
+    onTarget: false,
+    autoFire: true,
+  };
+  let level: Level = LEVELS.normal;
+  let cooldown = 0;
+  let throwing = 0;
+  let spawnIn = 0;
+  let retarget = 0;
+  let calm = 0;
+  let burn = 0;
+  let raidIn = 0;
+  let moving = false;
+  let sprinting = false;
+  const queued = { fire: false, actions: 0, weapon: -1, sight: -1 };
+  /** The aim direction of the step, and the hit of the last trace. */
+  const aim = { x: 0, y: 0, z: 0 };
+  const shot = { bot: -1, distance: 0, head: false };
+
+  const botsLeft = () => {
+    let left = state.total - state.sent;
+    for (let i = 0; i < MAX_BOTS; i++) if (bots[i].alive) left++;
+    return left;
+  };
+
+  function direction(yaw: number, pitch: number) {
+    const flat = Math.cos(pitch);
+    aim.x = -Math.sin(yaw) * flat;
+    aim.y = Math.sin(pitch);
+    aim.z = -Math.cos(yaw) * flat;
+  }
+
+  /** Smoke or a shield wall between two points at eye height. */
+  function screened(ax: number, az: number, bx: number, bz: number): boolean {
+    for (let i = 0; i < MAX_ZONES; i++) {
+      const zone = zones[i];
+      if (
+        zone.active &&
+        zone.kind === 'smoke' &&
+        distanceToSegment(zone.x, zone.z, ax, az, bx, bz) < zone.radius * 0.85
+      ) {
+        return true;
+      }
+    }
+    for (let i = 0; i < MAX_WALLS; i++) {
+      const w = walls[i];
+      if (w.active && segmentsCross(ax, az, bx, bz, w.ax, w.az, w.bx, w.bz)) return true;
+    }
+    return false;
+  }
+
+  /** Distance along the aim ray to the first wall, shield or the ground, at most `range`. */
+  function solid(ox: number, oy: number, oz: number, range: number): number {
+    const wall = query.raycast(ox, oy, oz, aim.x, aim.y, aim.z, range);
+    let limit = wall ? wall.distance : range;
+    if (aim.y < -1e-6) limit = Math.min(limit, -oy / aim.y);
+    for (let i = 0; i < MAX_WALLS; i++) {
+      const w = walls[i];
+      if (!w.active) continue;
+      const ex = w.bx - w.ax;
+      const ez = w.bz - w.az;
+      const denom = aim.x * ez - aim.z * ex;
+      if (Math.abs(denom) < 1e-9) continue;
+      const t = ((w.ax - ox) * ez - (w.az - oz) * ex) / denom;
+      const s = ((w.ax - ox) * aim.z - (w.az - oz) * aim.x) / denom;
+      if (t >= 0 && t < limit && s >= 0 && s <= 1 && oy + aim.y * t < WALL.height) limit = t;
+    }
+    return limit;
+  }
+
+  /** Distance along the aim ray to the Bot's body, or Infinity. */
+  function meets(bot: Bot, ox: number, oy: number, oz: number): number {
+    const fx = ox - bot.x;
+    const fz = oz - bot.z;
+    const radius = BOT_RADIUS + (bot.kind === 2 ? 0.15 : 0.05);
+    const a = aim.x * aim.x + aim.z * aim.z;
+    const b = 2 * (fx * aim.x + fz * aim.z);
+    const c = fx * fx + fz * fz - radius * radius;
+    const root = b * b - 4 * a * c;
+    if (root < 0 || a < 1e-9) return Infinity;
+    const near = (-b - Math.sqrt(root)) / (2 * a);
+    const t = near >= 0 ? near : (-b + Math.sqrt(root)) / (2 * a);
+    if (t < 0) return Infinity;
+    const y = oy + aim.y * t;
+    return y >= 0 && y <= BOT_HEIGHT ? t : Infinity;
+  }
+
+  /** Fills `shot` with the first Bot the aim ray meets before anything solid. */
+  function trace(ox: number, oy: number, oz: number, range: number) {
+    shot.bot = -1;
+    shot.distance = solid(ox, oy, oz, range);
+    shot.head = false;
+    for (let i = 0; i < MAX_BOTS; i++) {
+      if (!bots[i].alive) continue;
+      const t = meets(bots[i], ox, oy, oz);
+      if (t >= shot.distance) continue;
+      shot.bot = i;
+      shot.distance = t;
+      shot.head = oy + aim.y * t >= HEAD_FROM;
+    }
+  }
+
+  /** The visible Bot nearest the crosshair inside `cone`, or −1. */
+  function assisted(player: Actor, range: number, cone: number): number {
+    let best = -1;
+    let bestOff = Infinity;
+    for (let i = 0; i < MAX_BOTS; i++) {
+      const bot = bots[i];
+      if (!bot.alive) continue;
+      const dx = bot.x - player.x;
+      const dz = bot.z - player.z;
+      const flat = Math.hypot(dx, dz);
+      if (flat > range || flat < 0.3) continue;
+      const wide = Math.atan2(-dx, -dz) - player.yaw;
+      const off = Math.abs(Math.atan2(Math.sin(wide), Math.cos(wide)));
+      const height = player.eye + Math.tan(player.pitch) * flat;
+      // Up and down, the whole body counts.
+      const tall =
+        height < 0.2 ? Math.atan2(0.2 - height, flat) : height > 1.9 ? Math.atan2(height - 1.9, flat) : 0;
+      const miss = Math.hypot(Math.max(0, off - Math.atan2(BOT_RADIUS, flat)), tall);
+      if (miss > cone || off >= bestOff) continue;
+      if (query.raycast(player.x, player.eye, player.z, dx, CHEST - player.eye, dz, Math.hypot(flat, 0.5)))
+        continue;
+      if (screened(player.x, player.z, bot.x, bot.z)) continue;
+      best = i;
+      bestOff = off;
+    }
+    return best;
+  }
+
+  function drop(x: number, z: number) {
+    const roll = random();
+    if (roll > 0.45) return;
+    const p = pickups.find((k) => !k.active);
+    if (!p) return;
+    p.kind = roll < 0.18 ? 'health' : roll < 0.3 ? 'armor' : 'ammo';
+    p.active = true;
+    p.x = x;
+    p.z = z;
+    p.life = PICKUP_SECONDS;
+  }
+
+  function hurtBot(bot: Bot, damage: number, head: boolean, quiet = false) {
+    if (!bot.alive) return;
+    bot.health -= damage;
+    bot.seen = Math.max(bot.seen, level.reaction * 0.5);
+    if (!quiet) events.add(head ? EVENT.headshot : EVENT.hit, damage, bot.x, head ? 1.7 : CHEST, bot.z);
+    if (bot.health > 0) return;
+    bot.alive = false;
+    bot.dying = 0;
+    state.kills++;
+    state.score += (head ? 150 : 100) + bot.kind * 50;
+    events.add(EVENT.kill, head ? 1 : 0, bot.x, CHEST, bot.z);
+    drop(bot.x, bot.z);
+    state.streak++;
+    if (state.streak % STREAK.strike === 0) {
+      state.strikes++;
+      events.add(EVENT.strikeReady, state.streak);
+    } else if (state.streak % STREAK.uav === 0) {
+      state.uav = STREAK.uavSeconds;
+      events.add(EVENT.uav, state.streak);
+    }
+  }
+
+  function hurtPlayer(amount: number, fromX: number, fromZ: number) {
+    if (state.status !== 'fighting' && state.status !== 'break') return;
+    const soaked = Math.min(state.armor, amount * ARMOR.share);
+    state.armor -= soaked;
+    state.health = Math.max(0, state.health - (amount - soaked));
+    calm = 0;
+    events.add(EVENT.hurt, amount, fromX, 0, fromZ);
+    if (state.health > 0) return;
+    state.status = 'over';
+    state.scoped = false;
+    events.add(EVENT.over, state.wave);
+  }
+
+  function hurtWall(w: Wall, damage: number) {
+    w.health -= damage;
+    if (w.health <= 0) w.active = false;
+  }
+
+  function explode(
+    player: Actor,
+    x: number,
+    y: number,
+    z: number,
+    damage: number,
+    blast: number,
+    enemy = false,
+  ) {
+    events.add(EVENT.explosion, blast, x, y, z);
+    const from = Math.max(0.5, y);
+    const reaches = (tx: number, tz: number, flat: number) =>
+      flat < 0.3 || !query.raycast(x, from, z, tx - x, CHEST - from, tz - z, Math.hypot(flat, CHEST - from));
+    for (let i = 0; i < MAX_BOTS && !enemy; i++) {
+      const bot = bots[i];
+      if (!bot.alive) continue;
+      const flat = Math.hypot(bot.x - x, bot.z - z);
+      if (flat < blast && reaches(bot.x, bot.z, flat))
+        hurtBot(bot, damage * (1 - (0.6 * flat) / blast), false);
+    }
+    for (let i = 0; i < MAX_WALLS; i++) {
+      const w = walls[i];
+      if (w.active && distanceToSegment(x, z, w.ax, w.az, w.bx, w.bz) < blast * 0.6) hurtWall(w, damage * 2);
+    }
+    const own = Math.hypot(player.x - x, player.z - z);
+    // Smoke and shields do not stop shells from above; walls of buildings still do.
+    if (own < blast && (enemy || !screened(x, z, player.x, player.z)) && reaches(player.x, player.z, own)) {
+      hurtPlayer(damage * (enemy ? 1 - (0.6 * own) / blast : 0.25 * (1 - own / blast)), x, z);
+    }
+  }
+
+  function settle(kind: Zone['kind'], x: number, z: number, radius: number, seconds: number) {
+    const zone = zones.find((c) => !c.active) ?? zones[0];
+    zone.kind = kind;
+    zone.active = true;
+    zone.x = x;
+    zone.z = z;
+    zone.radius = radius;
+    zone.life = zone.span = seconds;
+    events.add(kind === 'fire' ? EVENT.burn : EVENT.smoke, radius, x, 0.2, z);
+  }
+
+  function launch(
+    kind: ProjectileKind,
+    x: number,
+    y: number,
+    z: number,
+    life: number,
+  ): Projectile | undefined {
+    for (let i = 0; i < MAX_PROJECTILES; i++) {
+      const p = projectiles[i];
+      if (p.active) continue;
+      p.kind = kind;
+      p.active = true;
+      p.x = x;
+      p.y = y;
+      p.z = z;
+      p.vx = p.vy = p.vz = 0;
+      p.life = p.span = life;
+      p.damage = p.blast = 0;
+      p.enemy = false;
+      return p;
+    }
+  }
+
+  function reload() {
+    const i = state.weapon;
+    const weapon = WEAPONS[i];
+    if (
+      weapon.kind === 'melee' ||
+      state.reloading ||
+      state.ammo[i] >= weapon.magazine ||
+      state.reserve[i] <= 0
+    )
+      return;
+    state.reloading = weapon.reload;
+    state.scoped = false;
+    events.add(EVENT.reload, i);
+  }
+
+  function select(i: number) {
+    if (i === state.weapon || i < 0 || i >= WEAPONS.length) return;
+    state.previous = state.weapon;
+    state.weapon = i;
+    state.reloading = 0;
+    state.scoped = false;
+    cooldown = SWITCH_SECONDS;
+  }
+
+  /** Puts the mortar's landing spot along the heading: further the higher the aim. */
+  function sight(player: Actor) {
+    const far = Math.max(15, Math.min(WEAPONS[WEAPON.mortar].range, 60 + player.pitch * 260));
+    state.mortar.x = Math.max(-995, Math.min(995, player.x - Math.sin(player.yaw) * far));
+    state.mortar.z = Math.max(-995, Math.min(995, player.z - Math.cos(player.yaw) * far));
+  }
+
+  function swing(player: Actor) {
+    const weapon = WEAPONS[WEAPON.knife];
+    const bot = assisted(player, weapon.range, 0.7);
+    cooldown = weapon.interval;
+    events.add(EVENT.swing, 0, player.x, 1.3, player.z);
+    if (bot >= 0) hurtBot(bots[bot], weapon.damage, false);
+  }
+
+  function fire(player: Actor, target: number) {
+    const i = state.weapon;
+    const weapon = WEAPONS[i];
+    if (weapon.kind === 'melee') return swing(player);
+    if (state.ammo[i] <= 0) {
+      if (state.reserve[i] > 0) return reload();
+      events.add(EVENT.empty, i);
+      cooldown = 0.4;
+      return;
+    }
+    state.ammo[i]--;
+    cooldown = weapon.interval;
+    const { x: ox, z: oz, eye: oy } = player;
+    direction(player.yaw, player.pitch);
+    if (weapon.kind === 'mortar') {
+      sight(player);
+      const shell = launch('shell', ox, 2, oz, 2.2);
+      if (shell) {
+        // Aimed at the landing spot; the drawing lofts it on the way.
+        shell.vx = (state.mortar.x - ox) / 2.2;
+        shell.vz = (state.mortar.z - oz) / 2.2;
+        shell.damage = weapon.damage;
+        shell.blast = weapon.blast;
+      }
+      events.add(EVENT.shot, i, ox, 1.4, oz);
+    } else if (weapon.kind === 'rocket') {
+      const rocket = launch('rocket', ox + aim.x, oy - 0.15 + aim.y, oz + aim.z, 3.5);
+      if (rocket) {
+        rocket.vx = aim.x * 60;
+        rocket.vy = aim.y * 60;
+        rocket.vz = aim.z * 60;
+        rocket.damage = weapon.damage;
+        rocket.blast = weapon.blast;
+      }
+      events.add(EVENT.shot, i, ox, 1.6, oz);
+    } else {
+      let yaw = player.yaw;
+      let pitch = player.pitch;
+      if (target >= 0) {
+        // Bend onto the assisted Bot, keeping the height aimed at.
+        const bot = bots[target];
+        const dx = bot.x - ox;
+        const dz = bot.z - oz;
+        const flat = Math.hypot(dx, dz);
+        const height = Math.max(0.8, Math.min(1.7, oy + Math.tan(player.pitch) * flat));
+        yaw = Math.atan2(-dx, -dz);
+        pitch = Math.atan2(height - oy, flat);
+      }
+      const stance = (moving ? 1.6 : 1) * (state.crouched ? 0.65 : 1);
+      // Aiming steadies every gun, and a bolt-action completely.
+      const scope = !state.scoped ? 1 : weapon.bolt ? 0 : 0.45;
+      const spread = weapon.spread * stance * scope;
+      let tx = 0;
+      let ty = 0;
+      let tz = 0;
+      for (let pellet = 0; pellet < weapon.pellets; pellet++) {
+        direction(yaw + (random() - 0.5) * 2 * spread, pitch + (random() - 0.5) * 2 * spread);
+        trace(ox, oy, oz, weapon.range);
+        const d = shot.distance;
+        tx = ox + aim.x * d;
+        ty = oy + aim.y * d;
+        tz = oz + aim.z * d;
+        events.add(EVENT.shot, i, ox, oy - 0.25, oz, tx, ty, tz);
+        if (shot.bot >= 0)
+          hurtBot(bots[shot.bot], weapon.damage * (shot.head ? HEADSHOT : 1), shot.head, pellet > 2);
+      }
+    }
+    player.pitch = Math.min(MAX_PITCH, player.pitch + weapon.recoil * (state.crouched ? 0.6 : 1));
+    if (!state.ammo[i] && state.reserve[i] > 0) reload();
+  }
+
+  function throwOne(player: Actor) {
+    const kind = state.throwKind;
+    if (state.throws[kind] <= 0 || throwing > 0) return;
+    direction(player.yaw, player.pitch);
+    const name = THROWS[kind].name.toLowerCase() as ProjectileKind;
+    const thrown = launch(name, player.x, player.eye - 0.2, player.z, THROWS[kind].fuse);
+    if (!thrown) return;
+    state.throws[kind]--;
+    throwing = 0.8;
+    thrown.vx = aim.x * THROW_SPEED;
+    thrown.vy = aim.y * THROW_SPEED + 3.5;
+    thrown.vz = aim.z * THROW_SPEED;
+    thrown.damage = FRAG.damage;
+    thrown.blast = FRAG.blast;
+    events.add(EVENT.throw, kind, player.x, 1.5, player.z);
+  }
+
+  function raise(player: Actor) {
+    if (state.walls <= 0) return;
+    const x = player.x - Math.sin(player.yaw) * WALL.ahead;
+    const z = player.z - Math.cos(player.yaw) * WALL.ahead;
+    if (query.isBlocked(x, z, 0.1)) return;
+    const w = walls.find((c) => !c.active) ?? walls[0];
+    const sx = (Math.cos(player.yaw) * WALL.width) / 2;
+    const sz = (-Math.sin(player.yaw) * WALL.width) / 2;
+    w.active = true;
+    w.ax = x - sx;
+    w.az = z - sz;
+    w.bx = x + sx;
+    w.bz = z + sz;
+    w.life = WALL.seconds;
+    w.health = WALL.health;
+    state.walls--;
+    events.add(EVENT.wall, 0, x, 0, z);
+  }
+
+  /** Calls shells down on the spot under the crosshair. */
+  function strike(player: Actor) {
+    if (state.strikes <= 0) return;
+    direction(player.yaw, Math.min(player.pitch, -0.02));
+    const d = Math.max(12, solid(player.x, player.eye, player.z, 90));
+    const x = player.x + aim.x * d;
+    const z = player.z + aim.z * d;
+    state.strikes--;
+    for (let k = 0; k < AIRSTRIKE.shells; k++) {
+      const shell = launch(
+        'shell',
+        x + (random() - 0.5) * AIRSTRIKE.scatter,
+        2,
+        z + (random() - 0.5) * AIRSTRIKE.scatter,
+        1.2 + k * 0.22,
+      );
+      if (!shell) break;
+      shell.damage = AIRSTRIKE.damage;
+      shell.blast = AIRSTRIKE.blast;
+    }
+  }
+
+  function gear(player: Actor, dt: number) {
+    const actions = queued.actions;
+    if (actions & ACTION.swap) select(state.previous);
+    if (queued.weapon >= 0) select(queued.weapon);
+    if (actions & ACTION.reload) reload();
+    if (actions & ACTION.nextThrow) state.throwKind = (state.throwKind + 1) % THROWS.length;
+    if (actions & ACTION.throw) throwOne(player);
+    const held = WEAPONS[state.weapon];
+    if (actions & ACTION.scope && !state.reloading && (held.mount >= 0 || held.zoom > 1))
+      state.scoped = !state.scoped;
+    if (held.mount >= 0) {
+      if (actions & ACTION.sight)
+        state.sight[state.weapon] = (state.sight[state.weapon] + 1) % (held.mount + 1);
+      if (queued.sight >= 0 && queued.sight <= held.mount) state.sight[state.weapon] = queued.sight;
+    }
+    if (actions & ACTION.crouch) state.crouched = !state.crouched;
+    if (actions & ACTION.medkit && state.medkits > 0 && !state.healing && state.health < PLAYER_HEALTH) {
+      state.medkits--;
+      state.healing = MEDKIT.seconds;
+      events.add(EVENT.heal);
+    }
+    if (actions & ACTION.wall) raise(player);
+    if (actions & ACTION.strike) strike(player);
+    if (state.healing) {
+      state.healing = Math.max(0, state.healing - dt);
+      if (!state.healing) state.health = Math.min(PLAYER_HEALTH, state.health + MEDKIT.heal);
+    }
+    player.pace = state.crouched || state.healing ? 0.55 : state.scoped ? 0.65 : 1;
+    const eye = state.crouched ? CROUCH_EYE : EYE_HEIGHT;
+    player.eye += (eye - player.eye) * Math.min(1, dt * 12);
+  }
+
+  function weapons(player: Actor, intent: Intent, dt: number) {
+    cooldown = Math.max(0, cooldown - dt);
+    throwing = Math.max(0, throwing - dt);
+    gear(player, dt);
+    if (state.reloading) {
+      state.reloading = Math.max(0, state.reloading - dt);
+      if (!state.reloading) {
+        const i = state.weapon;
+        const loaded = Math.min(WEAPONS[i].magazine - state.ammo[i], state.reserve[i]);
+        state.ammo[i] += loaded;
+        state.reserve[i] -= loaded;
+      }
+    }
+    const weapon = WEAPONS[state.weapon];
+    let target = -1;
+    state.onTarget = false;
+    if (weapon.kind === 'bullet') {
+      target = assisted(player, weapon.range, level.assist);
+      if (target >= 0) state.onTarget = true;
+      else {
+        direction(player.yaw, player.pitch);
+        trace(player.x, player.eye, player.z, weapon.range);
+        state.onTarget = shot.bot >= 0;
+      }
+    } else if (weapon.kind === 'melee') {
+      state.onTarget = assisted(player, weapon.range, 0.5) >= 0;
+    } else if (weapon.kind === 'mortar') {
+      sight(player);
+    }
+    const auto = state.autoFire && state.onTarget && (!weapon.bolt || state.scoped);
+    if ((intent.fire || queued.fire || auto) && !cooldown && !state.reloading && !state.healing)
+      fire(player, target);
+    queued.fire = false;
+    queued.actions = 0;
+    queued.weapon = queued.sight = -1;
+  }
+
+  /** A node out of sight if one is found quickly, at the right distance and reachable. */
+  function spawnNode(player: Actor): number {
+    let seen = -1;
+    let checks = 0;
+    let node = Math.floor(random() * nav.nodes);
+    // A stride prime to the node count visits every node once.
+    const stride = nav.nodes % 1009 ? 1009 : 1013;
+    for (let k = 0; k < nav.nodes && checks < 24; k++, node = (node + stride) % nav.nodes) {
+      if (!allowed[node] || nav.distance[node] === Infinity) continue;
+      const dx = roads.x[node] - player.x;
+      const dz = roads.z[node] - player.z;
+      const away = Math.hypot(dx, dz);
+      if (away < SPAWN_NEAR || away > SPAWN_FAR) continue;
+      checks++;
+      if (query.raycast(player.x, EYE_HEIGHT, player.z, dx, 0, dz, away)) return node;
+      seen = node;
+    }
+    return seen;
+  }
+
+  function spawn(player: Actor) {
+    const bot = bots.find((b) => !b.alive && b.dying < 0);
+    if (!bot) return;
+    const node = spawnNode(player);
+    if (node < 0) return;
+    bot.kind = botKind(state.wave, state.sent);
+    bot.x = bot.lastX = roads.x[node];
+    bot.z = bot.lastZ = roads.z[node];
+    bot.node = nav.closer(node);
+    bot.health = level.health * BOT_KINDS[bot.kind].health;
+    bot.alive = true;
+    bot.since = bot.seen = bot.stride = bot.flash = bot.look = 0;
+    bot.visible = false;
+    bot.cooldown = level.interval;
+    bot.side = random() < 0.5 ? -1 : 1;
+    bot.yaw = Math.atan2(bot.x - player.x, bot.z - player.z);
+    state.sent++;
+  }
+
+  function shoot(bot: Bot, player: Actor, dx: number, dz: number, away: number) {
+    const kind = BOT_KINDS[bot.kind];
+    bot.cooldown = level.interval * kind.interval * (0.75 + random() * 0.5);
+    bot.flash = 0.06;
+    const far = bot.kind === 3 ? Math.min(1, 0.6 + 12 / away) : Math.min(1, 0.45 + 5.5 / away);
+    const stance = (state.crouched ? 0.75 : 1) * (sprinting ? 0.75 : 1);
+    const hit = random() < level.accuracy * kind.accuracy * far * stance;
+    const gx = bot.x + (dx / away) * 0.6;
+    const gz = bot.z + (dz / away) * 0.6;
+    // Shield walls take the bullets meant for the player.
+    for (let i = 0; i < MAX_WALLS; i++) {
+      const w = walls[i];
+      if (w.active && segmentsCross(gx, gz, player.x, player.z, w.ax, w.az, w.bx, w.bz)) {
+        const mx = (w.ax + w.bx) / 2;
+        const mz = (w.az + w.bz) / 2;
+        events.add(EVENT.enemyShot, bot.kind, gx, 1.35, gz, mx, 1.2, mz);
+        return hurtWall(w, level.damage * kind.damage);
+      }
+    }
+    const wide = hit ? 0 : (random() - 0.5) * 2.4;
+    const tx = player.x - (dz / away) * wide;
+    const tz = player.z + (dx / away) * wide;
+    events.add(EVENT.enemyShot, bot.kind, gx, 1.35, gz, tx, hit ? player.eye - 0.35 : player.eye + 0.2, tz);
+    if (hit) hurtPlayer(level.damage * kind.damage, bot.x, bot.z);
+  }
+
+  function think(bot: Bot, player: Actor, dt: number) {
+    const kind = BOT_KINDS[bot.kind];
+    const dx = player.x - bot.x;
+    const dz = player.z - bot.z;
+    const away = Math.hypot(dx, dz) || 1e-6;
+    bot.look -= dt;
+    if (bot.look <= 0) {
+      bot.look = 0.2 + random() * 0.1;
+      bot.visible =
+        away < kind.sight &&
+        !query.raycast(bot.x, 1.5, bot.z, dx, player.eye - 1.5, dz, away) &&
+        !screened(bot.x, bot.z, player.x, player.z);
+    }
+    bot.seen = bot.visible ? bot.seen + dt : Math.max(0, bot.seen - dt);
+    let mx = 0;
+    let mz = 0;
+    if (bot.visible && away < kind.keep + 12) {
+      // Hold the range and keep stepping aside.
+      const toward = away > kind.keep ? 0.8 : away < kind.keep * 0.45 ? -0.7 : 0;
+      const aside = bot.kind === 1 ? 0.7 : 0.4;
+      mx = (dx / away) * toward + (-dz / away) * bot.side * aside;
+      mz = (dz / away) * toward + (dx / away) * bot.side * aside;
+    } else {
+      let straight = bot.visible;
+      if (Math.hypot(roads.x[bot.node] - bot.x, roads.z[bot.node] - bot.z) < 0.9) {
+        const next = nav.closer(bot.node);
+        // At the end of the path: walk the last stretch to the player.
+        if (next === bot.node) straight = true;
+        bot.node = next;
+      }
+      const tx = straight ? player.x : roads.x[bot.node];
+      const tz = straight ? player.z : roads.z[bot.node];
+      const length = Math.hypot(tx - bot.x, tz - bot.z) || 1;
+      mx = (tx - bot.x) / length;
+      mz = (tz - bot.z) / length;
+    }
+    if (away < 2) mx = mz = 0;
+    const step = level.speed * kind.speed * dt;
+    const fromX = bot.x;
+    const fromZ = bot.z;
+    if (mx || mz) {
+      query.moveCircle(bot, mx * step, mz * step, BOT_RADIUS, bot);
+      for (let i = 0; i < MAX_WALLS; i++) {
+        const w = walls[i];
+        if (w.active && distanceToSegment(bot.x, bot.z, w.ax, w.az, w.bx, w.bz) < BOT_RADIUS + 0.1) {
+          bot.x = fromX;
+          bot.z = fromZ;
+        }
+      }
+    }
+    bot.stride += Math.hypot(bot.x - fromX, bot.z - fromZ);
+    bot.since += dt;
+    if (bot.since > 1.5) {
+      // Held up: change sides, or try another road.
+      if ((mx || mz) && Math.hypot(bot.x - bot.lastX, bot.z - bot.lastZ) < 0.8) {
+        bot.side = -bot.side;
+        bot.node =
+          nav.distance[bot.node] === Infinity ? nav.nearest(bot.x, bot.z) : nav.any(bot.node, random());
+      } else if (bot.visible && random() < 0.5) bot.side = -bot.side;
+      bot.since = 0;
+      bot.lastX = bot.x;
+      bot.lastZ = bot.z;
+    }
+    bot.yaw = bot.visible || !(mx || mz) ? Math.atan2(-dx, -dz) : Math.atan2(-mx, -mz);
+
+    bot.cooldown -= dt;
+    bot.flash = Math.max(0, bot.flash - dt);
+    const reaction = level.reaction * (bot.kind === 3 ? 1.8 : 1);
+    if (bot.visible && bot.seen >= reaction && bot.cooldown <= 0) shoot(bot, player, dx, dz, away);
+  }
+
+  /** Keeps Bots from standing in each other. */
+  function spread() {
+    for (let i = 0; i < MAX_BOTS; i++) {
+      const a = bots[i];
+      if (!a.alive) continue;
+      for (let j = i + 1; j < MAX_BOTS; j++) {
+        const b = bots[j];
+        if (!b.alive) continue;
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const away = Math.hypot(dx, dz);
+        if (away >= BOT_RADIUS * 2 || away < 1e-4) continue;
+        const push = (BOT_RADIUS * 2 - away) / 2 / away;
+        query.moveCircle(a, -dx * push, -dz * push, BOT_RADIUS, a);
+        query.moveCircle(b, dx * push, dz * push, BOT_RADIUS, b);
+      }
+    }
+  }
+
+  function burst(p: Projectile, player: Actor) {
+    p.active = false;
+    if (p.kind === 'molotov') return settle('fire', p.x, p.z, FIRE.radius, FIRE.seconds);
+    if (p.kind === 'smoke') return settle('smoke', p.x, p.z, SMOKE.radius, SMOKE.seconds);
+    explode(player, p.x, Math.max(0.2, p.y), p.z, p.damage, p.blast, p.enemy);
+  }
+
+  function fly(p: Projectile, player: Actor, dt: number) {
+    p.life -= dt;
+    if (p.kind === 'shell') {
+      p.x += p.vx * dt;
+      p.z += p.vz * dt;
+      p.y = 0.3;
+      if (p.life <= 0) burst(p, player);
+      return;
+    }
+    if (p.kind !== 'rocket') p.vy -= 9.8 * dt;
+    const speed = Math.hypot(p.vx, p.vy, p.vz);
+    const wall = speed > 0.01 ? query.raycast(p.x, p.y, p.z, p.vx, p.vy, p.vz, speed * dt + 0.1) : null;
+    if (p.kind === 'rocket') {
+      let struck = wall !== null || p.y + p.vy * dt <= 0.05 || p.life <= 0 || solidShield(p, dt);
+      for (let i = 0; i < MAX_BOTS && !struck; i++) {
+        const b = bots[i];
+        struck = b.alive && p.y < BOT_HEIGHT && Math.hypot(b.x - p.x, b.z - p.z) < 0.8;
+      }
+      if (struck) return burst(p, player);
+    } else if (wall) {
+      // A Molotov breaks on the wall; the others bounce off it, losing most of the speed.
+      if (p.kind === 'molotov') return burst(p, player);
+      const into = 2 * (p.vx * wall.nx + p.vz * wall.nz);
+      p.vx = (p.vx - into * wall.nx) * 0.4;
+      p.vz = (p.vz - into * wall.nz) * 0.4;
+    }
+    if (!wall) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+    }
+    if (p.kind === 'rocket') return;
+    if (p.y < 0.1) {
+      p.y = 0.1;
+      if (p.kind === 'molotov') return burst(p, player);
+      p.vy = Math.abs(p.vy) > 1.5 ? -p.vy * 0.35 : 0;
+      p.vx *= 0.7;
+      p.vz *= 0.7;
+    }
+    if (p.life <= 0) burst(p, player);
+  }
+
+  function solidShield(p: Projectile, dt: number): boolean {
+    for (let i = 0; i < MAX_WALLS; i++) {
+      const w = walls[i];
+      if (
+        w.active &&
+        p.y < WALL.height &&
+        segmentsCross(p.x, p.z, p.x + p.vx * dt, p.z + p.vz * dt, w.ax, w.az, w.bx, w.bz)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function areas(player: Actor, dt: number) {
+    burn -= dt;
+    const tick = burn <= 0;
+    if (tick) burn = 0.25;
+    for (let i = 0; i < MAX_ZONES; i++) {
+      const zone = zones[i];
+      if (!zone.active) continue;
+      zone.life -= dt;
+      if (zone.life <= 0) zone.active = false;
+      if (zone.kind !== 'fire' || !tick) continue;
+      for (let k = 0; k < MAX_BOTS; k++) {
+        const bot = bots[k];
+        if (bot.alive && Math.hypot(bot.x - zone.x, bot.z - zone.z) < zone.radius) {
+          hurtBot(bot, FIRE.perSecond * 0.25, false);
+        }
+      }
+      if (Math.hypot(player.x - zone.x, player.z - zone.z) < zone.radius) {
+        hurtPlayer(FIRE.perSecond * 0.1, zone.x, zone.z);
+      }
+    }
+    for (let i = 0; i < MAX_WALLS; i++) {
+      const w = walls[i];
+      if (w.active && (w.life -= dt) <= 0) w.active = false;
+    }
+    for (let i = 0; i < MAX_PICKUPS; i++) {
+      const p = pickups[i];
+      if (!p.active) continue;
+      p.life -= dt;
+      if (p.life <= 0) p.active = false;
+      else if (Math.hypot(player.x - p.x, player.z - p.z) < PICKUP_REACH) take(p);
+    }
+  }
+
+  function take(p: Pickup) {
+    if (p.kind === 'health') {
+      if (state.health >= PLAYER_HEALTH) return;
+      state.health = Math.min(PLAYER_HEALTH, state.health + 35);
+    } else if (p.kind === 'armor') {
+      if (state.armor >= ARMOR.most) return;
+      state.armor = Math.min(ARMOR.most, state.armor + ARMOR.pickup);
+    } else {
+      // A round or two for the heavy weapons, and one more to throw.
+      state.reserve[WEAPON.rpg]++;
+      state.reserve[WEAPON.mortar]++;
+      state.throws[state.throwKind]++;
+    }
+    p.active = false;
+    events.add(EVENT.pickup, p.kind === 'health' ? 0 : p.kind === 'armor' ? 1 : 2, p.x, 0.5, p.z);
+  }
+
+  /** The enemy calls an airstrike on where the player stands, never near a Neutral Site. */
+  function raid(player: Actor, dt: number) {
+    const call = state.raid;
+    if (call.warning > 0) {
+      call.warning = Math.max(0, call.warning - dt);
+      if (call.warning) return;
+      for (let k = 0; k < RAID.shells; k++) {
+        const shell = launch(
+          'shell',
+          call.x + (random() - 0.5) * RAID.scatter,
+          2,
+          call.z + (random() - 0.5) * RAID.scatter,
+          0.4 + k * 0.25,
+        );
+        if (!shell) break;
+        shell.damage = RAID.damage;
+        shell.blast = RAID.blast;
+        shell.enemy = true;
+      }
+      return;
+    }
+    if (state.status !== 'fighting' || state.wave < level.raidFrom) return;
+    raidIn -= dt;
+    if (raidIn > 0) return;
+    raidIn = level.raid * (0.8 + random() * 0.4);
+    if (neutral.some((n) => Math.hypot(n.x - player.x, n.z - player.z) < NEUTRAL_GAP + RAID.scatter)) return;
+    call.x = player.x;
+    call.z = player.z;
+    call.warning = RAID.warning;
+    events.add(EVENT.incoming, RAID.warning, call.x, 0, call.z);
+  }
+
+  function startWave() {
+    state.wave++;
+    state.total = level.bots + level.more * (state.wave - 1);
+    state.sent = 0;
+    state.status = 'fighting';
+    spawnIn = 0;
+    events.add(EVENT.wave, state.wave);
+  }
+
+  function restock() {
+    for (let i = 0; i < WEAPONS.length; i++) {
+      state.ammo[i] = WEAPONS[i].magazine;
+      state.reserve[i] = WEAPONS[i].reserve;
+    }
+    for (let i = 0; i < THROWS.length; i++) state.throws[i] = THROWS[i].carried;
+    state.medkits = MEDKIT.carried;
+    state.walls = WALL.carried;
+    state.reloading = 0;
+  }
+
+  function clear() {
+    for (const bot of bots) {
+      bot.alive = false;
+      bot.dying = -1;
+    }
+    for (const list of [projectiles, zones, walls, pickups]) for (const item of list) item.active = false;
+    events.clear();
+    queued.fire = false;
+    queued.actions = 0;
+    queued.weapon = queued.sight = -1;
+    cooldown = throwing = calm = retarget = burn = state.raid.warning = 0;
+    raidIn = level.raid * 0.5;
+    state.onTarget = state.scoped = state.crouched = false;
+    state.healing = state.reloading = state.streak = state.uav = state.strikes = state.armor = 0;
+  }
+
+  return {
+    state,
+    bots,
+    projectiles,
+    zones,
+    walls,
+    pickups,
+    events,
+    botsLeft,
+    start(difficulty: Difficulty) {
+      level = LEVELS[difficulty];
+      clear();
+      state.difficulty = difficulty;
+      state.wave = state.score = state.kills = state.total = state.sent = state.throwKind = 0;
+      state.health = PLAYER_HEALTH;
+      state.weapon = WEAPON.m4;
+      state.previous = WEAPON.pistol;
+      restock();
+      state.status = 'break';
+      state.pause = FIRST_BREAK;
+    },
+    stop() {
+      clear();
+      state.status = 'off';
+    },
+    /** Takes the one-off commands of a frame, held until the next step. */
+    command(intent: Intent) {
+      queued.fire ||= intent.fire;
+      queued.actions |= intent.actions;
+      if (intent.weapon >= 0) queued.weapon = intent.weapon;
+      if (intent.sight >= 0) queued.sight = intent.sight;
+    },
+    /** One Sim Loop step. */
+    step(player: Actor, intent: Intent, dt: number) {
+      if (state.status === 'off' || state.status === 'over') return;
+      moving = intent.right !== 0 || intent.forward !== 0;
+      sprinting = moving && intent.sprint && !state.crouched;
+      retarget -= dt;
+      if (retarget <= 0) {
+        retarget = 0.5;
+        nav.target(player.x, player.z);
+      }
+      weapons(player, intent, dt);
+      for (let i = 0; i < MAX_PROJECTILES; i++) if (projectiles[i].active) fly(projectiles[i], player, dt);
+      areas(player, dt);
+      raid(player, dt);
+      let alive = 0;
+      for (let i = 0; i < MAX_BOTS; i++) {
+        const bot = bots[i];
+        if (bot.alive) {
+          alive++;
+          think(bot, player, dt);
+        } else if (bot.dying >= 0) {
+          bot.dying += dt;
+          if (bot.dying > BODY_SECONDS) bot.dying = -1;
+        }
+      }
+      spread();
+      // A Bot's shot or the player's own blast may have ended the fight.
+      if ((state.status as CombatState) === 'over') return;
+      state.uav = Math.max(0, state.uav - dt);
+      calm += dt;
+      if (level.regen && calm > level.calm)
+        state.health = Math.min(PLAYER_HEALTH, state.health + level.regen * dt);
+      if (state.status === 'break') {
+        state.pause -= dt;
+        if (state.pause <= 0) startWave();
+        return;
+      }
+      spawnIn -= dt;
+      if (state.sent < state.total && alive < level.alive && spawnIn <= 0) {
+        spawnIn = SPAWN_EVERY;
+        spawn(player);
+      }
+      if (state.sent >= state.total && !alive) {
+        state.status = 'break';
+        state.pause = BREAK_SECONDS;
+        state.score += 500 * state.wave;
+        state.health = Math.min(PLAYER_HEALTH, state.health + 40);
+        restock();
+        events.add(EVENT.cleared, state.wave);
+      }
+    },
+  };
+}
+
+export type Combat = ReturnType<typeof createCombat>;

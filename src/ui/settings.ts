@@ -3,20 +3,34 @@ import { el } from './dom';
 import { strings } from './strings';
 
 const KEY = 'kgl.settings';
+const BEST = 'kgl.best';
 
 /** Sensitivities in percent. At 100 the view turns 0.22° per dp dragged, and as far as the phone turns. */
 const TOUCH = { min: 10, max: 300, step: 10 };
 const GYRO = { min: 10, max: 400, step: 10 };
+const SCOPE = { min: 20, max: 300, step: 10 };
 type Range = typeof TOUCH;
 
 export interface Settings {
   touchSensitivity: number;
   gyro: boolean;
   gyroSensitivity: number;
+  /** In a battle, fire by itself while a Bot is under the crosshair. */
+  autoFire: boolean;
+  sound: boolean;
+  /** While aiming through a Scope, on top of the slowing that matches the magnification. */
+  scopeSensitivity: number;
 }
 
 export function loadSettings(): Settings {
-  const settings = { touchSensitivity: 100, gyro: false, gyroSensitivity: 100 };
+  const settings = {
+    touchSensitivity: 100,
+    gyro: false,
+    gyroSensitivity: 100,
+    autoFire: true,
+    sound: true,
+    scopeSensitivity: 100,
+  };
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
     const inside = (value: unknown, { min, max }: Range) =>
@@ -24,6 +38,9 @@ export function loadSettings(): Settings {
     settings.touchSensitivity = inside(kept.touchSensitivity, TOUCH);
     settings.gyro = kept.gyro === true;
     settings.gyroSensitivity = inside(kept.gyroSensitivity, GYRO);
+    settings.autoFire = kept.autoFire !== false;
+    settings.sound = kept.sound !== false;
+    settings.scopeSensitivity = inside(kept.scopeSensitivity, SCOPE);
   } catch {
     // No storage, or something else under the key: start from the defaults.
   }
@@ -52,43 +69,91 @@ function slider(name: string, { min, max, step }: Range, value: number, moved: (
   return { input, row: el('div', { class: 'setting' }, el('span', { text: name }), input, percent) };
 }
 
+/** A named On and Off pair. `set` may refuse by resolving false. */
+function toggle(name: string, on: () => boolean, set: (value: boolean) => Promise<boolean> | boolean) {
+  const yes = el('button', { text: strings.on, onClick: () => void choose(true) });
+  const no = el('button', { text: strings.off, onClick: () => void choose(false) });
+  function show() {
+    for (const [button, chosen] of [
+      [yes, on()],
+      [no, !on()],
+    ] as const) {
+      button.classList.toggle('chosen', chosen);
+      button.setAttribute('aria-pressed', String(chosen));
+    }
+  }
+  async function choose(value: boolean) {
+    if (!(await set(value))) return;
+    show();
+  }
+  show();
+  return el('div', { class: 'setting' }, el('span', { text: name }), yes, no);
+}
+
 /**
- * The rows of the Settings Screen. `ask` is left out without a motion sensor; it runs inside the tap
- * that turns the Gyroscope on.
+ * The rows of the Settings Screen. The touch rows are for `touchScreen`s only. `ask` is left out without
+ * a motion sensor; it runs inside the tap that turns the Gyroscope on.
  */
-export function settingsRows(settings: Settings, changed: () => void, ask?: () => Promise<boolean>): Node[] {
+export function settingsRows(
+  settings: Settings,
+  changed: () => void,
+  touchScreen: boolean,
+  ask?: () => Promise<boolean>,
+): Node[] {
   const keep = () => {
     save(settings);
     changed();
   };
+  const flag = (name: string, key: 'autoFire' | 'sound') =>
+    toggle(
+      name,
+      () => settings[key],
+      (value) => {
+        settings[key] = value;
+        keep();
+        return true;
+      },
+    );
+  const scope = slider(strings.scopeSensitivity, SCOPE, settings.scopeSensitivity, (value) => {
+    settings.scopeSensitivity = value;
+    keep();
+  });
+  const common = [scope.row, flag(strings.autoFire, 'autoFire'), flag(strings.sound, 'sound')];
+  if (!touchScreen) return common;
+
   const touch = slider(strings.touchSensitivity, TOUCH, settings.touchSensitivity, (value) => {
     settings.touchSensitivity = value;
     keep();
   });
-  if (!ask) return [touch.row];
+  if (!ask) return [touch.row, ...common];
 
   const gyro = slider(strings.gyroSensitivity, GYRO, settings.gyroSensitivity, (value) => {
     settings.gyroSensitivity = value;
     keep();
   });
-  const on = el('button', { text: strings.on, onClick: () => void turn(true) });
-  const off = el('button', { text: strings.off, onClick: () => void turn(false) });
-  function show() {
-    for (const [button, chosen] of [
-      [on, settings.gyro],
-      [off, !settings.gyro],
-    ] as const) {
-      button.classList.toggle('chosen', chosen);
-      button.setAttribute('aria-pressed', String(chosen));
-    }
-    gyro.input.disabled = !settings.gyro;
+  const gyroToggle = toggle(
+    strings.gyro,
+    () => settings.gyro,
+    async (enable) => {
+      if (enable && !(await ask())) return false;
+      settings.gyro = enable;
+      gyro.input.disabled = !enable;
+      keep();
+      return true;
+    },
+  );
+  gyro.input.disabled = !settings.gyro;
+  return [touch.row, gyroToggle, gyro.row, ...common];
+}
+
+/** Keeps the best score of each difficulty on the phone and returns it, `score` counted. */
+export function keepBest(difficulty: string, score: number): number {
+  try {
+    const kept = JSON.parse(localStorage.getItem(BEST) ?? '{}') as Record<string, unknown>;
+    const before = Number(kept[difficulty]) || 0;
+    if (score > before) localStorage.setItem(BEST, JSON.stringify({ ...kept, [difficulty]: score }));
+    return Math.max(before, score);
+  } catch {
+    return score;
   }
-  async function turn(enable: boolean) {
-    if (enable && !(await ask!())) return;
-    settings.gyro = enable;
-    keep();
-    show();
-  }
-  show();
-  return [touch.row, el('div', { class: 'setting' }, el('span', { text: strings.gyro }), on, off), gyro.row];
 }
