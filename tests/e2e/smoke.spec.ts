@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { POSES, type PoseName } from '../../src/render/poses';
 import { boot, collectErrors, startPreview } from './helpers';
 
@@ -64,6 +64,81 @@ for (const name of Object.keys(POSES) as PoseName[]) {
     expect(errors).toEqual([]);
   });
 }
+
+const player = (page: Page) => page.evaluate(() => window.__kgl!.player());
+const step = (page: Page, steps: number) => page.evaluate((n) => window.__kgl!.step(n), steps);
+const apart = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+test('the keyboard walks the player, and Pause drops what is held', async ({ page }) => {
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1`);
+  await page.getByRole('button', { name: 'Tap to Start' }).tap();
+  const start = await player(page);
+  await page.keyboard.down('KeyW');
+  await step(page, 120);
+  const walked = await player(page);
+  expect(apart(start, walked)).toBeGreaterThan(5);
+  expect(walked.blocked).toBe(false);
+
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  const paused = await player(page);
+  await step(page, 60);
+  expect(await player(page)).toEqual(paused);
+  await page.keyboard.up('KeyW');
+  expect(errors).toEqual([]);
+});
+
+test('one thumb walks while the other looks, and a cancelled touch lets go', async ({ page }) => {
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1`);
+  await page.getByRole('button', { name: 'Tap to Start' }).tap();
+  const start = await player(page);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchCancel', ...points: [number, number][]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+
+  await touch('touchStart', [200, 300]);
+  await touch('touchStart', [200, 300], [650, 200]);
+  await touch('touchMove', [200, 240], [700, 200]);
+  await expect(page.locator('.stick')).toHaveClass(/held sprint/);
+  await step(page, 60);
+  const moved = await player(page);
+  expect(apart(start, moved)).toBeGreaterThan(3);
+  expect(moved.yaw).toBeLessThan(start.yaw - 0.1);
+  expect(moved.blocked).toBe(false);
+
+  await touch('touchCancel');
+  await expect(page.locator('.stick')).not.toHaveClass(/held/);
+  const released = await player(page);
+  await step(page, 60);
+  expect(await player(page)).toEqual(released);
+  expect(errors).toEqual([]);
+});
+
+test('the Bench Walk walks its loop and hands over the numbers', async ({ page }) => {
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1&bench=1&benchSeconds=2`);
+  const start = await player(page);
+  await page.getByRole('button', { name: 'Tap to Start' }).tap();
+  await expect(page.getByRole('heading', { name: 'Bench Walk done' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeHidden();
+
+  const json = page.getByRole('textbox');
+  const result = JSON.parse(await json.inputValue());
+  expect(result.run).toBe('cold');
+  expect(result.frames).toBeGreaterThan(0);
+  expect(result.maxDrawCalls).toBeGreaterThan(0);
+  expect(result.maxTriangles).toBeGreaterThan(1_000);
+  expect(result.frameMs.p95).toBeGreaterThan(0);
+  expect(result.errors).toEqual([]);
+  await page.getByRole('button', { name: '10 min' }).tap();
+  expect(JSON.parse(await json.inputValue()).run).toBe('10 min');
+
+  const end = await player(page);
+  expect(apart(start, end)).toBeGreaterThan(1);
+  expect(end.blocked).toBe(false);
+  expect(errors).toEqual([]);
+});
 
 test('Back Guard pauses instead of leaving; Credits Screen opens from Pause', async ({ page }) => {
   const errors = collectErrors(page);

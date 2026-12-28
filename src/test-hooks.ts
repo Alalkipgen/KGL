@@ -1,5 +1,6 @@
 import { POSES, type PoseName } from './render/poses';
 import type { RenderStats, View } from './render/view';
+import type { Actor } from './sim/sim-loop';
 import type { WorldData } from './world/world-pack';
 import { createWorldQuery } from './world/world-query';
 
@@ -14,6 +15,10 @@ export interface TestHooks {
   restoreContext: () => void;
   /** Counts from the loaded World Pack, and the spawns a player-sized circle cannot stand on. */
   world: () => { buildings: number; spawns: number; blockedSpawns: number };
+  /** Where the player is, and whether that spot is inside a wall. */
+  player: () => { x: number; z: number; yaw: number; pitch: number; blocked: boolean };
+  /** Exactly `steps` sim steps with what is held right now, then one drawn frame. */
+  step: (steps: number) => void;
 }
 
 declare global {
@@ -22,8 +27,13 @@ declare global {
   }
 }
 
-export function installTestHooks(view: View, world: WorldData) {
+export function installTestHooks(
+  view: View,
+  world: WorldData,
+  walk: { player: Actor; step: (steps: number) => void },
+) {
   if (!new URLSearchParams(location.search).has('e2e')) return;
+  const query = createWorldQuery(world);
   window.__kgl = {
     ready: true,
     stats: view.stats,
@@ -35,13 +45,16 @@ export function installTestHooks(view: View, world: WorldData) {
     },
     loseContext: view.loseContext,
     restoreContext: view.restoreContext,
-    world: () => {
-      const query = createWorldQuery(world);
-      return {
-        buildings: world.buildings.length,
-        spawns: world.spawns.length,
-        blockedSpawns: world.spawns.filter(({ x, z }) => query.isBlocked(x, z, 0.5)).length,
-      };
+    world: () => ({
+      buildings: world.buildings.length,
+      spawns: world.spawns.length,
+      blockedSpawns: world.spawns.filter(({ x, z }) => query.isBlocked(x, z, 0.5)).length,
+    }),
+    player: () => {
+      const { x, z, yaw, pitch } = walk.player;
+      // A touch under the player's own radius, which resting against a wall may use up.
+      return { x, z, yaw, pitch, blocked: query.isBlocked(x, z, 0.35) };
     },
+    step: walk.step,
   };
 }

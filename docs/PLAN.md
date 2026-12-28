@@ -13,9 +13,12 @@ names in [GLOSSARY.md](GLOSSARY.md).
 - The Lokchao River is 88 m outside the Tamu Core, so only one stream and no river is playable.
 - Render Pack is on `work/tamu-render-pack`, waiting for its phone check: walls, roofs, Baked Lighting,
   Ground Raster, fog, Look Probe, CI Poses, market stalls, hospital trim, the golden pagoda, surface detail,
-  sky, trees, utility poles and shadows. Until Walk Controls the camera looks around from a Spawn Point
-  beside Tamu Market; `?pose=spawn`, `market`, `alley`, `edge` or `above` holds a CI Pose.
-- Next: Walk Controls on `work/player-controls-collision`.
+  sky, trees, utility poles and shadows. `?pose=spawn`, `market`, `alley`, `edge` or `above` holds a CI
+  Pose.
+- Walk Controls are on `work/player-controls-collision`, built on the Render Pack branch, waiting for
+  their phone check: walking from a Spawn Point beside Tamu Market, touch and desktop controls, Bench Walk.
+  Trees and poles do not block the player yet.
+- Next: the Walk-Test on real phones.
 
 ## Walk-Test Milestone
 

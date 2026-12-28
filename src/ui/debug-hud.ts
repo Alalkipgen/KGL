@@ -29,6 +29,8 @@ export function showDebugHud(
     drawn: () => Drawn;
     gpu: string;
     errors: string[];
+    /** Where the player stands, once the World Pack has loaded. */
+    at: () => string | undefined;
     /** Undefined until the World Pack has loaded. */
     world: () => { buildings: unknown[]; spawns: unknown[] } | undefined;
     /** The Look Probe line, once the World Pack has loaded. */
@@ -51,6 +53,7 @@ export function showDebugHud(
       `render ${d.width}×${d.height} @ ${d.pixelRatio.toFixed(2)}`,
       `GPU ${source.gpu}`,
       world ? `map ${world.buildings.length} buildings, ${world.spawns.length} spawns` : 'no map',
+      source.at() ?? 'at —',
       source.look() ?? 'look: —',
       ...source.errors,
     ].join('\n');
