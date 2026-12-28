@@ -78,6 +78,8 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Leaf Atlas | Leaf shapes drawn in code at start, cut out by the shader on plant cards | `src/render/` |
 | Combat View | Bots, tracers, blasts, zones and walls, drawn in a few batched draw calls | `src/render/` |
 | Viewmodel | The Weapon and hands in front of the eye, drawn in a second pass; first person only | `src/render/` |
+| Character Figure | A low-poly person built in code with round limbs, a face, hair, hands and boots, lit in its own shader; knees bend and free arms swing. Bots and the Player Figure are made of it | `src/render/` |
+| Blob Shadow | A soft round shadow on the ground under each Character Figure, all in one draw call | `src/render/` |
 | Player Figure | The player's own body and Weapon, seen in third person, in two draw calls | `src/render/` |
 | Surface Code | Vertex alpha naming a surface and the bay along a wall, read by the surface shader | `src/world/format.ts` |
 | Prop | A tree, plant or utility pole; its trunk or post blocks the player and shots, its leaves and wires do not | `src/render/`, World Pack |
