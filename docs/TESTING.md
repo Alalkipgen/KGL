@@ -6,8 +6,8 @@ together: **build `dist/` once, test that `dist/`, deploy that `dist/`.** Names 
 
 ## CI jobs
 
-All jobs run on every push and pull request (`.github/workflows/ci.yml`). Only `labels` exists while the
-repository holds docs; each other job arrives with the feature it tests.
+Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` only for pull requests and
+`main`. `map` and `update-snapshots` arrive with the features they test.
 
 | Job | Proves | Arrives with |
 |---|---|---|
@@ -40,9 +40,10 @@ repository holds docs; each other job arrives with the feature it tests.
 
 ### `build`
 
-- The Workbox precache manifest in `dist/sw.js` lists `world-pack.bin`, `render-pack.glb`, `ground.webp`
-  and `packs.json`; a file skipped for size fails the job (Workbox only warns).
-- Budgets from AGENTS.md: precache total ≤ 7 MB, each pack within its limit, JavaScript ≤ 300 KB gzip,
+- Every file in `dist/` is in the Workbox precache manifest in `dist/sw.js`, except `sw.js`, the Workbox
+  runtime, `404.html` and `/ci/`; a file skipped for size fails the job (Workbox only warns). The packs
+  are covered as soon as World Pack and Render Pack add them.
+- Budgets from AGENTS.md: precache total ≤ 7 MB, each pack within its limit (from World Pack on), JavaScript ≤ 300 KB gzip,
   `dist/404.html` present.
 - The job summary prints every size.
 
@@ -51,7 +52,11 @@ repository holds docs; each other job arrives with the feature it tests.
 - Chromium launched with `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`;
   the test first asserts WebGL2. Viewport 915 × 412 at device scale 1, `hasTouch`.
 - Test hooks exist only with `?e2e=1`, in the same build that ships: `window.__kgl.ready`, `setPose(name)`,
-  `stats()` (draw calls, triangles, render size), `step(n)` (advance the Sim Loop), `loseContext()`.
+  `stats()` (draw calls, triangles, render size), `probe()` (draw and read a sky and a ground pixel),
+  `loseContext()`, `restoreContext()`; `setPose(name)` arrives with Render Pack, `step(n)` (advance the
+  Sim Loop) with Walk Controls.
+- Now: Tap to Start, budgets, Pixel Cap on a high-density screen, Back Guard, Esc, Credits Screen,
+  Context Resume.
 - **CI Poses**: spawn on a road; long market street view to fog end; narrow alley; Tamu Core edge
   looking out; oblique view 60 m above the centre (catches inside-out roofs). At each: screenshot diff
   against `tests/e2e/baselines/` with a small tolerance, draw calls ≤ 25, triangles ≤ 200k.
@@ -67,13 +72,17 @@ repository holds docs; each other job arrives with the feature it tests.
 1. Serve `dist/` with `vite preview`; load the page; wait until the service worker controls it and
    Offline Ready shows.
 2. Kill the server process.
-3. Reload. The game must reach `__kgl.ready` and open the Credits Screen.
+3. Reload. The game must reach `__kgl.ready` and open the Credits Screen; `?debug=1` must open too.
+
+The same job proves the Update Prompt: a changed `sw.js` in a copy of `dist/` shows Update, nothing
+reloads until the tap, and the tap reloads into the new version.
 
 ### `deploy`
 
 - `wrangler pages deploy dist` (secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) with the branch
-  name; the preview URL goes into a sticky PR comment. Pushes to `main` deploy production after every
-  other job passes.
+  name; the branch alias URL goes into a sticky PR comment. Pushes to `main` deploy production after
+  every other job passes. Without the secrets the job warns and skips.
+- The deployed URL must serve `/` and answer 404 for a missing file.
 - CI Pose screenshots and `map-top.png` ride along under `/ci/`, which the precache ignores, so the PR
   comment can show them on the phone.
 - Checks the preview's `content-encoding` for the `.bin` and `.glb`; if Cloudflare does not compress

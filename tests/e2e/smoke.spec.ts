@@ -1,0 +1,74 @@
+import { expect, test } from '@playwright/test';
+import { boot, collectErrors, startPreview } from './helpers';
+
+let server: Awaited<ReturnType<typeof startPreview>>;
+test.beforeAll(async () => {
+  server = await startPreview(4173);
+});
+test.afterAll(() => server.stop());
+
+test('starts from Tap to Start and stays within budget', async ({ page }) => {
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1&debug=1`);
+  await page.getByRole('button', { name: 'Tap to Start' }).tap();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+
+  const stats = await page.evaluate(() => window.__kgl!.stats());
+  expect(stats.calls).toBeGreaterThan(0);
+  expect(stats.calls).toBeLessThanOrEqual(25);
+  expect(stats.triangles).toBeLessThanOrEqual(200_000);
+  const [sky, ground] = await page.evaluate(() => window.__kgl!.probe());
+  expect(sky).not.toEqual(ground);
+  await expect(page.locator('.debug-hud')).toContainText('GPU');
+  await expect(page.locator('.debug-hud')).toContainText('p95');
+  expect(errors).toEqual([]);
+});
+
+test('Back Guard pauses instead of leaving; Credits Screen opens from Pause', async ({ page }) => {
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1`);
+  await page.getByRole('button', { name: 'Tap to Start' }).tap();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+  expect(page.url()).toContain('?e2e=1');
+
+  await page.getByRole('button', { name: 'Credits' }).tap();
+  await expect(page.getByText('OpenStreetMap contributors')).toBeVisible();
+  await expect(page.getByText('Microsoft Global ML Building Footprints')).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).tap();
+  await page.getByRole('button', { name: 'Resume' }).tap();
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Context Resume: a lost context pauses and the restored one redraws', async ({ page }) => {
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1`);
+  await page.getByRole('button', { name: 'Tap to Start' }).tap();
+  await page.evaluate(() => window.__kgl!.loseContext());
+  const resume = page.getByRole('button', { name: 'Resume' });
+  await expect(resume).toBeDisabled();
+  await page.evaluate(() => window.__kgl!.restoreContext());
+  await expect(resume).toBeEnabled();
+  await resume.tap();
+
+  const [sky, ground] = await page.evaluate(() => window.__kgl!.probe());
+  expect(sky).not.toEqual(ground);
+  expect(errors).toEqual([]);
+});
+
+test('Pixel Cap holds a high-density screen near one megapixel', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 915, height: 412 },
+    deviceScaleFactor: 2.625,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await boot(page, `${server.url}/?e2e=1`);
+  const { width, height } = await page.evaluate(() => window.__kgl!.stats());
+  expect(width * height).toBeGreaterThan(990_000);
+  expect(width * height).toBeLessThanOrEqual(1_000_000);
+  await context.close();
+});

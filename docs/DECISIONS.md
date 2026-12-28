@@ -91,6 +91,11 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Cloudflare Pages.** `registerType: 'prompt'` (an update never reloads mid-game),
   `navigator.storage.persist()`, `public/404.html` (no single-page fallback for missing packs), Workbox
   `globPatterns` that include every pack type. (2026-12-28)
+- **The first visit is controlled** (`clientsClaim`), so Offline Ready shows without a reload. `404.html`
+  stays out of the precache: Cloudflare Pages redirects it and it is only needed online. (2026-12-28)
+- **Preview Deploy per pull request,** production from `main`, to the Pages project `kuki-galhang` unless
+  the `CLOUDFLARE_PAGES_PROJECT` repository variable names another. Without the two Cloudflare secrets the
+  job warns and skips. Why: a missing secret must not hide the other results. (2026-12-28)
 
 ## Roadmap
 
@@ -109,6 +114,9 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **App:** `three`, `vite`, `vite-plugin-pwa` (with `workbox-window`), TypeScript.
 - **Map Builder:** `earcut`, `polygon-clipping`, `sharp`, `@gltf-transform/core`.
 - **Tests and delivery:** `vitest`, `@playwright/test`, `wrangler`.
+- **Tooling.** `@types/three` and `@types/node` for type-checking; `eslint` with `typescript-eslint` for
+  the module import rules; `workbox-build` as `vite-plugin-pwa`'s required peer. TypeScript stays on 6.0
+  because `typescript-eslint` does not support 7 yet. (2026-12-28)
 - Anything else needs a line here first. (2026-12-28)
 
 ## Not being built

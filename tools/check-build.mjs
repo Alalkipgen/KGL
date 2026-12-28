@@ -1,0 +1,46 @@
+// Precache assertions and size budgets for dist/ (AGENTS.md › Mobile budgets).
+import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+
+const DIST = 'dist';
+const PRECACHE_LIMIT = 7_000_000;
+const FILE_LIMIT = 8 * 1024 * 1024;
+const JS_GZIP_LIMIT = 300_000;
+// Served from the network only: the service worker itself, the 404 page and CI screenshots.
+const NOT_PRECACHED = [/^sw\.js$/, /^workbox-[\w-]+\.js$/, /^404\.html$/, /^ci\//];
+
+const files = readdirSync(DIST, { recursive: true })
+  .map((file) => String(file).replaceAll('\\', '/'))
+  .filter((file) => statSync(join(DIST, file)).isFile());
+const worker = readFileSync(join(DIST, 'sw.js'), 'utf8');
+const precached = new Set([...worker.matchAll(/url:"([^"]+)"/g)].map((match) => match[1]));
+const size = (file) => statSync(join(DIST, file)).size;
+
+const problems = [];
+// Workbox only warns when it skips a large file, so check every one.
+for (const file of files) {
+  const skip = NOT_PRECACHED.some((pattern) => pattern.test(file));
+  if (!skip && !precached.has(file)) problems.push(`${file} is not precached`);
+  if (size(file) > FILE_LIMIT) problems.push(`${file} is larger than 8 MiB`);
+}
+if (!existsSync(join(DIST, '404.html'))) problems.push('404.html is missing');
+
+const total = [...precached].reduce((sum, file) => sum + size(file), 0);
+const script = files
+  .filter((file) => file.endsWith('.js'))
+  .reduce((sum, file) => sum + gzipSync(readFileSync(join(DIST, file))).length, 0);
+if (total > PRECACHE_LIMIT) problems.push('precache is over budget');
+if (script > JS_GZIP_LIMIT) problems.push('JavaScript is over budget');
+
+const kb = (bytes) => `${(bytes / 1000).toFixed(1)} KB`;
+const report = [
+  '| Budget | Size | Limit |',
+  '|---|---|---|',
+  `| Precache total (${precached.size} files) | ${kb(total)} | ${kb(PRECACHE_LIMIT)} |`,
+  `| JavaScript, gzip | ${kb(script)} | ${kb(JS_GZIP_LIMIT)} |`,
+  ...problems.map((problem) => `\n- **Fail:** ${problem}`),
+].join('\n');
+console.log(report);
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);
+process.exit(problems.length ? 1 : 0);

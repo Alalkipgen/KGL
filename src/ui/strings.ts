@@ -1,0 +1,25 @@
+/** Every UI string, so another language needs no screen changes. */
+export const strings = {
+  title: 'Kuki Galhang',
+  tagline: 'Tamu, Myanmar',
+  start: 'Tap to Start',
+  paused: 'Paused',
+  resume: 'Resume',
+  pause: 'Pause',
+  credits: 'Credits',
+  back: 'Back',
+  update: 'Update',
+  updateReady: 'A new version is ready.',
+  offlineReady: 'Offline Ready',
+  restoring: 'Graphics were interrupted. Restoring…',
+  rotate: 'Rotate your phone',
+  noWebgl: 'This browser cannot run 3D graphics (WebGL2). Update Chrome or Safari and try again.',
+  attribution: [
+    'Map data © OpenStreetMap contributors, Open Database License (ODbL).',
+    'Building footprints: Microsoft Global ML Building Footprints, ODbL.',
+    'The game map packs are a derived database offered under ODbL; the sources and Map Builder are at',
+    'github.com/Alalkipgen/KGL.',
+  ].join(' '),
+  software: 'Open-source software',
+  build: 'Build',
+} as const;
