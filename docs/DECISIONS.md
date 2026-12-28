@@ -1,0 +1,120 @@
+# Decisions
+
+Decisions in force, by topic: what, why and when. They are the owner's. A change to a decision is a new
+line here in the same pull request as the code; replaced lines stay in git history. Names follow
+[GLOSSARY.md](GLOSSARY.md).
+
+## Product
+
+- **Identity.** App title Kuki Galhang, short name KGL, repository `Alalkipgen/KGL`. (2026-12-28)
+- **Offline-first PWA.** After one online visit the game runs with no network. Android Chrome is the
+  primary target, iOS Safari secondary; landscape only. Why: players on unstable or costly mobile data.
+  (2026-12-28)
+- **First-person only** for now. A third-person camera needs a new decision. Why: one camera to tune and test.
+  (2026-12-28)
+- **Neutral Sites.** Religious buildings appear as they are but are never a spawn, bot target, objective
+  or Story Missions target. Why: respect for real places of worship in a real town. (2026-12-28)
+
+## Workflow
+
+- **Phone-only development.** Phone, AI coding agents and GitHub Actions; no laptop. Every change branches
+  from `main` as `work/<slug>`, passes CI and is checked on a Cloudflare Pages preview deployed from the
+  `dist/` CI tested. Cloudflare's own Git build stays off. Why: test what ships. (2026-12-28)
+- **Feature Names only.** No phase, gate, step, task, PR or decision numbers in commits, comments, file
+  names, branch names, PR text or docs; the Label Check enforces it on every push and pull request. Why:
+  numbers go stale and mean nothing to the next agent; names stay true. (2026-12-28)
+
+## Map data and licensing
+
+- **Area.** Tamu Core, 2 × 2 km centred on 24.2157, 94.3041, playable; Raw Map Data clipped to the Tamu
+  City Box (S 24.1889, W 94.2914, N 24.2361, E 94.3234). (2026-12-28)
+- **Sources.** OpenStreetMap roads, waterways and POIs; Microsoft Global ML Building Footprints, QuadKey
+  132022310. The whole Tamu City Box lies inside that one level-9 tile, so no neighbour tile is needed.
+  (2026-12-28)
+- **Raw subset committed.** `data/raw/` holds the clipped subset and a manifest (source, date, SHA-256).
+  Map Builder's `--fetch` refreshes it on request only; CI never calls Overpass. Why: reproducible builds
+  without rate limits. (2026-12-28)
+- **Packs are built, not committed.** CI runs Map Builder; packs are deterministic. Why: no binary churn
+  in git history. (2026-12-28)
+- **ODbL.** The Credits Screen, available offline, credits © OpenStreetMap contributors and Microsoft
+  Global ML Building Footprints, both ODbL. The packs are a derived database offered under ODbL; this
+  public repository's `data/raw/` and Map Builder recreate them. (2026-12-28)
+- **Heights.** No source has heights: storeys come from area bands with a stable hash, plus jitter;
+  Landmark Overrides win and must each match exactly one footprint. (2026-12-28)
+
+## Architecture
+
+- **One projection.** WGS84 local tangent plane at the origin in `src/geo/`, shared by Map Builder and
+  the app; 1 unit = 1 m, X = East, −Z = North, Y = Up; one winding convention. Why: the equator constants
+  of earlier drafts were off by up to 5 m at the city edge. (2026-12-28)
+- **World and render split.** `world-pack.bin` (versioned binary) feeds `WorldQuery`;
+  `render-pack.glb` feeds the renderer only. `src/world` and `src/sim` never import the Three.js scene
+  graph and run in Node. Why: collision, shooting and Bots must not depend on render meshes, and Node
+  tests need no GPU. (2026-12-28)
+- **Unioned Collision Rings, 8 m Spatial Grid, 2.5D raycast.** Why: union removes the overlaps and
+  inner edges of machine-made footprints that snag a sliding circle; grid DDA is cheap enough for every
+  Bot's line of sight. (2026-12-28)
+- **Flat world.** y = 0 everywhere; no terrain, interiors, roofs, stairs or jumping. (2026-12-28)
+- **Fixed 60 Hz Sim Loop** over plain-data actors shared by the player and Bots. (2026-12-28)
+
+## Rendering
+
+- **Unlit, baked.** `KHR_materials_unlit` with Baked Lighting in linear vertex colours and fog; no lights,
+  shadows or PBR. Why: the cheapest fragment shader on mid-range GPUs. (2026-12-28)
+- **Ground Raster.** Ground, roads and water are one 2048² image, not road meshes. Why: no z-fighting at
+  junctions or with the ground, one draw call, and the Minimap for free. (2026-12-28)
+- **16 chunks of 500 m, all loaded at start.** Why: the whole Tamu Core is a few MB; chunks exist for
+  frustum culling and u16 indices, not streaming. (2026-12-28)
+- **Camera.** Horizontal FOV 95°, near 0.2 m, far = fog end. Why: no fisheye on 20:9 screens, depth
+  precision for distant roofs, and a near plane inside the 0.4 m player radius. (2026-12-28)
+- **Pixel Cap ~1 MP, Frame Cap 60 fps,** set on start, resize and rotation only; no dynamic resolution.
+  Why: predictable cost and no reallocation during play. (2026-12-28)
+- **Draw calls ≤ 25.** (2026-12-28)
+- **Context Resume.** On WebGL context loss the game pauses; buffers keep their CPU copies so restore
+  redraws. (2026-12-28)
+
+## Input and UI
+
+- **`pointerId` routing** with a Floating Joystick ≥ 32 dp from edges, Edge Sprint, Look Drag and Input
+  Reset on `pointercancel`, `lostpointercapture`, `blur`, `visibilitychange`; Desktop Controls with WASD
+  and Pointer Lock. Why: Android edge gestures and cancelled pointers otherwise exit the game or leave the
+  player running. (2026-12-28)
+- **Tap to Start** owns fullscreen, orientation lock and the Back Guard `pushState`. Why: browsers grant
+  them only inside a user gesture. (2026-12-28)
+- **Debug HUD** is built in (`?debug=1`, 4 Hz) with no external console from a CDN and no IndexedDB
+  logger; errors stay in memory. Why: offline-first and nothing extra to maintain. (2026-12-28)
+- **Bench Walk** (`?bench=1`) is a 90 s scripted walk; results leave the phone only when the owner taps
+  Copy JSON and pastes them. No telemetry. (2026-12-28)
+
+## PWA and hosting
+
+- **Cloudflare Pages.** `registerType: 'prompt'` (an update never reloads mid-game),
+  `navigator.storage.persist()`, `public/404.html` (no single-page fallback for missing packs), Workbox
+  `globPatterns` that include every pack type. (2026-12-28)
+
+## Roadmap
+
+- **Walk-Test Milestone first,** as four branches: `work/scaffold-pwa` → `work/tamu-world-pack` →
+  `work/tamu-render-pack` → `work/player-controls-collision`, then the real-phone Walk-Test Exit Criteria.
+  (2026-12-28)
+- **Combat Milestone = Wave Survival** only after the Walk-Test passes: solo vs Bots spawning on Road
+  Graph nodes 35–120 m from the player; no Ally AI. (2026-12-28)
+- **Expansion Milestone later:** Story Missions (3–5 JSON missions with Radio Text, no 3D cutscenes) and
+  optional Room Code Multiplayer on Cloudflare Durable Objects over WebSockets. Why not WebRTC
+  peer-to-peer: Myanmar 4G is behind carrier-grade NAT, so direct connections fail without a relay
+  anyway. (2026-12-28)
+
+## Dependencies
+
+- **App:** `three`, `vite`, `vite-plugin-pwa` (with `workbox-window`), TypeScript.
+- **Map Builder:** `earcut`, `polygon-clipping`, `sharp`, `@gltf-transform/core`.
+- **Tests and delivery:** `vitest`, `@playwright/test`, `wrangler`.
+- Anything else needs a line here first. (2026-12-28)
+
+## Not being built
+
+Third-person camera; terrain and elevation; enterable buildings, roofs or jumping; chunk streaming;
+quantised or Draco geometry; logarithmic depth; shadows, PBR or real-time lights; `three-mesh-bvh`;
+navmesh; an ECS framework; dynamic resolution; a CDN console such as eruda; an IndexedDB logger;
+telemetry, analytics or accounts; Ally AI; 3D cutscenes; WebRTC peer-to-peer; Lighthouse PWA audits
+(removed from Lighthouse). (2026-12-28)

@@ -1,0 +1,103 @@
+# Design
+
+How Kuki Galhang looks, feels and reads on a phone in landscape. Start values marked *tune* are set
+during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.md](GLOSSARY.md).
+
+## Screen
+
+- Landscape only. In portrait a full-screen card says "Rotate your phone".
+- Tap to Start requests fullscreen, then `screen.orientation.lock('landscape')` (Android only works in
+  fullscreen); the installed app gets landscape from the manifest. iPhone has no Fullscreen API, so
+  Safari's bars stay; layouts must work at `100dvh` with them.
+- `viewport-fit=cover`; every control sits inside `env(safe-area-inset-*)` plus its own inset.
+- On `html`, `body`, the canvas and every overlay: `touch-action: none`, `user-select: none`,
+  `-webkit-touch-callout: none`, `overscroll-behavior: none`. `contextmenu` is prevented.
+- Resize work (Pixel Cap, FOV) runs once per resize or rotation, debounced 150 ms.
+
+## Touch layout
+
+```text
+┌──────────────────────────────────────────────────────────────┐
+│ [Debug HUD, ?debug=1]                            [Offline] [II]│
+│                                                              │
+│      Floating Joystick zone      │        Look Drag zone       │
+│      left 45 %, ≥ 32 dp from     │        right 55 %           │
+│      left, top and bottom edges  │                             │
+└──────────────────────────────────────────────────────────────┘
+```
+
+- **Edge insets.** Nothing that takes a drag starts within 32 dp of a screen edge: Android's back gesture
+  and iOS's home indicator live there. Back Guard catches the back gesture that still gets through.
+- **Pointer routing.** A pointer's role is fixed at `pointerdown` by where it lands and kept until `pointerup`
+  or `pointercancel`, wherever it moves. Each role holds one `pointerId`; `setPointerCapture` on start.
+  In the Combat Milestone a pointer that starts on Fire also drives Look Drag.
+- **Floating Joystick.** Appears under the thumb; radius 60 dp; radial dead zone 12 %; output linear past
+  the dead zone. Base ring and knob at 40 % opacity, 80 % while held.
+- **Edge Sprint.** Sprint while the knob is ≥ 90 % out and within 45° of forward; stop below 80 %. The
+  ring brightens while sprinting.
+- **Look Drag.** 0.22° per dp (*tune*), pitch clamped to ±80°, no smoothing, no acceleration; deltas
+  summed and applied once per frame.
+- **Input Reset.** `pointercancel`, `lostpointercapture`, `blur` and `visibilitychange` clear every
+  pointer and the Intent, so nothing keeps running after a notification shade, app switch or call.
+- **Desktop Controls.** WASD to move, Shift to sprint, mouse look with Pointer Lock (click to lock; Esc
+  releases and opens Pause). Single mouse deltas above 200 px are dropped as spikes.
+
+## Movement
+
+| Value | Start |
+|---|---|
+| Eye height | 1.7 m |
+| Player radius | 0.4 m |
+| Walk speed | 3.5 m/s (*tune*) |
+| Sprint speed | 6.0 m/s (*tune*) |
+
+No head bob and no camera shake.
+
+## HUD
+
+- **Walk-Test Milestone.** Only Pause (top right, 48 dp) and the Offline Ready badge. Everything else is
+  the city.
+- **Debug HUD** (`?debug=1`). Top left, monospace 12 dp on a 60 % black panel, refreshed at 4 Hz: fps,
+  frame time p50/p95/p99, long frames > 50 ms, draw calls, triangles, render size and pixel ratio, GPU
+  string, lat/lon, chunk, Look Probe, the last 5 errors (kept in memory only).
+- **Bench Walk** (`?bench=1`). A full-screen countdown, then the 90 s walk with only a progress bar; at the
+  end a result card with **Copy JSON**.
+- **Combat HUD** (Combat Milestone). Health and wave top left, ammo and Fire bottom right inside the Look
+  Drag zone, Minimap top right below Pause. Nothing over the joystick zone.
+
+## Visual style
+
+Low-poly, flat-shaded Tamu in hazy daylight; readable at 350 m, cheap to draw.
+
+- **Lighting.** No real-time lights. Baked Lighting writes into vertex colours: sun high in the south-east;
+  walls shaded by facing (sun side 0.95, far side 0.70, between them interpolated), roofs 1.0, fake AO
+  darkening each wall from 0.6 at the ground to 1.0 at 2.5 m.
+- **Fog.** Linear, 120 m → 350 m, colour = sky = pale haze blue-grey. Camera far = fog end, so nothing
+  pops.
+- **Buildings.** 1 storey under 80 m², 1–2 storeys under 250 m², 2–3 above, picked by the stable hash;
+  3.0 m per storey plus 0.1–0.4 m jitter. Walls from a palette of cream, white, pale yellow, pale green
+  and timber brown.
+- **Tamu roofs.** Corrugated metal dominates: zinc grey, rust red, faded blue and green. Near-rectangular
+  footprints up to 150 m² get a gable or hip roof fitted to their oriented box (rise 1.2–2.0 m by hash);
+  larger or irregular footprints get a flat roof with a 0.3 m parapet.
+- **Landmarks.** Landmark Overrides set height and colour for buildings the owner names (market, school,
+  bank, pagoda). A pagoda or other religious building keeps its look but stays a Neutral Site.
+- **Ground Raster.** Ground dry olive green; primary roads dark asphalt, secondary and tertiary grey,
+  residential and service roads laterite red-brown, tracks and paths dusty tan, water muddy olive. Road
+  widths by class: 8, 7, 6, 4.5, 3 and 2 m.
+- **Colour space.** Palettes are authored in sRGB and converted to linear by Map Builder; the Ground Raster
+  texture is tagged sRGB.
+
+## Audio
+
+- None in the Walk-Test Milestone.
+- Combat Milestone: one `AudioContext`, resumed inside the Tap to Start tap; short bundled sounds in the
+  precache; suspended when the page is hidden. The iPhone mute switch silences Web Audio; that is accepted.
+
+## Accessibility
+
+- Touch targets ≥ 48 dp; HUD text ≥ 14 dp with a dark outline (Debug HUD excepted).
+- Never colour alone: enemy and objective markers differ in shape too.
+- No head bob, camera shake or flashing by default.
+- Vibration is Android-only and off by default.
+- UI strings live in one table (`src/ui/strings.ts`) so another language needs no screen changes.
