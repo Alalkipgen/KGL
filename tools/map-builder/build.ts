@@ -11,6 +11,7 @@ import type { PackManifest } from '../../src/world/load.ts';
 import { drawMap } from './draw.ts';
 import { fetchRaw } from './fetch.ts';
 import { parseLandmarks } from './landmarks.ts';
+import { parseNeutralSites } from './neutral-sites.ts';
 import { buildWorld } from './pipeline.ts';
 import { readRaw, sha256 } from './raw.ts';
 import { mapReport } from './report.ts';
@@ -20,6 +21,7 @@ const { values } = parseArgs({
     fetch: { type: 'boolean', default: false },
     raw: { type: 'string', default: 'data/raw' },
     landmarks: { type: 'string', default: 'data/landmarks.json' },
+    'neutral-sites': { type: 'string', default: 'data/neutral-sites.json' },
     out: { type: 'string', default: 'public/packs' },
     report: { type: 'string', default: 'map-report' },
   },
@@ -28,8 +30,9 @@ const { values } = parseArgs({
 if (values.fetch) await fetchRaw(values.raw);
 const raw = readRaw(values.raw);
 const overrides = parseLandmarks(readFileSync(values.landmarks, 'utf8'));
+const neutralSites = parseNeutralSites(readFileSync(values['neutral-sites'], 'utf8'));
 const started = performance.now();
-const build = buildWorld(raw, overrides);
+const build = buildWorld(raw, overrides, neutralSites);
 
 mkdirSync(values.out, { recursive: true });
 const manifest: PackManifest = {

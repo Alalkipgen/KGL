@@ -17,6 +17,7 @@ describe('neutralReason', () => {
     [{ building: 'pagoda' }],
     [{ building: 'mosque' }],
     [{ man_made: 'stupa' }],
+    [{ man_made: 'tower', 'tower:type': 'pagoda' }],
     [{ historic: 'temple' }],
     [{ landuse: 'religious' }],
     [{ name: 'ရွှေဘုရား' }],

@@ -82,8 +82,10 @@ Later, after Wave Survival ships.
 
 ## Open owner decisions
 
-- Which buildings are monasteries, churches or mosques that OpenStreetMap misses (Map Report › Largest
-  buildings); each becomes a Landmark Override with `neutral`.
+- Which places of worship are still missing (monasteries, pagodas, churches, temples, mosques). Adding
+  them to OpenStreetMap is best; otherwise each goes into `data/neutral-sites.json`, or a Landmark Override
+  with `neutral` when the building itself is known.
+- Whether a Neutral Site should protect every building near it, not only the closest one.
 - Landmark Overrides: the real names, heights and colours of Tamu Market, the hospital, school and others.
 - The hospital compound: OpenStreetMap building outlines and Microsoft footprints show different layouts;
   which one is right.

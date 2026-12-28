@@ -7,6 +7,7 @@ import { buildCollisionRings, ringArrays, type CollisionStats, type Ring } from 
 import { prepareFootprints, shiftFootprint, type Footprint, type FootprintStats } from './footprints.ts';
 import { buildGrid } from './grid.ts';
 import { applyLandmarks, type AppliedLandmark, type LandmarkOverride } from './landmarks.ts';
+import { neutralSitePlaces, type NeutralSite } from './neutral-sites.ts';
 import { flagNeutral, nearNeutral, osmPlaces, type NeutralMatch, type Place } from './places.ts';
 import type { OsmElement } from './raw.ts';
 import { buildRoadGraph, markBlocked, roadWays, type RoadGraph, type RoadWay } from './roads.ts';
@@ -38,7 +39,11 @@ export interface Build {
   walkable: { regions: number; share: number };
 }
 
-export function buildWorld(input: BuildInput, overrides: readonly LandmarkOverride[]): Build {
+export function buildWorld(
+  input: BuildInput,
+  overrides: readonly LandmarkOverride[],
+  neutralSites: readonly NeutralSite[] = [],
+): Build {
   const ways = roadWays(input.osm);
   const prepared = prepareFootprints(input.footprints);
   const alignment = alignmentCheck(
@@ -49,7 +54,7 @@ export function buildWorld(input: BuildInput, overrides: readonly LandmarkOverri
     shiftFootprint(f, alignment.applied.x, alignment.applied.z),
   );
   const landmarks = applyLandmarks(footprints, overrides);
-  const places = osmPlaces(input.osm);
+  const places = [...osmPlaces(input.osm), ...neutralSitePlaces(neutralSites)];
   const neutral = flagNeutral(footprints, places);
   const references = osmReferences(
     input.osm,

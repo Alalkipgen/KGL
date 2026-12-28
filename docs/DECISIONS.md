@@ -34,6 +34,10 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Sources.** OpenStreetMap roads, waterways and POIs; Microsoft Global ML Building Footprints, QuadKey
   132022310. The whole Tamu City Box lies inside that one level-9 tile, so no neighbour tile is needed.
   (2026-12-28)
+- **Places of worship OpenStreetMap misses.** Listed by hand in `data/neutral-sites.json`, each with its
+  source: Overture Maps places (Meta, CDLA-Permissive-2.0) or the owner's knowledge. Google Maps and Google
+  Earth are used only to check the map, never to copy data. Why: Neutral Sites must cover every faith, and
+  Google's terms forbid building datasets from its maps. (2026-12-28)
 - **Raw subset committed.** `data/raw/` holds the clipped subset and a manifest (source, date, SHA-256).
   Map Builder's `--fetch` refreshes it on request only; CI never calls Overpass. Why: reproducible builds
   without rate limits. (2026-12-28)

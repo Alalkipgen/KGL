@@ -6,7 +6,7 @@ How Kuki Galhang fits together: modules, data flow, coordinates and the pack for
 ## Data flow
 
 ```text
-data/raw/ (OSM + Microsoft footprints + manifest)   data/landmarks.json
+data/raw/ (OSM + Microsoft footprints + manifest)   data/landmarks.json  data/neutral-sites.json
         │
         ▼  Map Builder — Node, offline, deterministic; runs in the CI `map` job
 public/packs/  world-pack.bin · render-pack.glb · ground.webp · packs.json      (gitignored)

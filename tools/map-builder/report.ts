@@ -203,7 +203,7 @@ export function mapReport(
     table(
       ['Place', 'Why', 'Buildings', 'Where'],
       build.neutral.map(({ place, buildings }) => [
-        `${place.name || '(unnamed)'} ${osmObject(place.ref)}`,
+        `${place.name || '(unnamed)'} ${place.source ? `(${place.source})` : osmObject(place.ref)}`,
         place.neutral!,
         buildings.length,
         osmPoint(place.x, place.z),

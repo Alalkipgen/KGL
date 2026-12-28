@@ -11,6 +11,8 @@ export interface LandmarkOverride {
   color?: string;
   /** Marks a religious building that OpenStreetMap does not know about. */
   neutral?: boolean;
+  /** Where the values come from. */
+  source?: string;
 }
 
 export interface AppliedLandmark {
@@ -20,7 +22,7 @@ export interface AppliedLandmark {
   neutral: boolean;
 }
 
-const KEYS = ['name', 'lat', 'lon', 'height', 'color', 'neutral'];
+const KEYS = ['name', 'lat', 'lon', 'height', 'color', 'neutral', 'source'];
 
 export function parseLandmarks(text: string): LandmarkOverride[] {
   const { overrides } = JSON.parse(text) as { overrides?: unknown };

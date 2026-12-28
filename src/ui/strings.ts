@@ -19,6 +19,7 @@ export const strings = {
   attribution: [
     'Map data © OpenStreetMap contributors, Open Database License (ODbL).',
     'Building footprints: Microsoft Global ML Building Footprints, ODbL.',
+    'Some places of worship: Overture Maps Foundation (Meta), CDLA-Permissive-2.0, cdla.dev/permissive-2-0.',
     'The game map packs are a derived database offered under ODbL; the sources and Map Builder are at',
     'github.com/Alalkipgen/KGL.',
   ].join(' '),

@@ -24,6 +24,7 @@ export function neutralReason(tags: Tags): string | null {
   if (tags.amenity === 'place_of_worship' || tags.amenity === 'monastery') return `amenity=${tags.amenity}`;
   if (RELIGIOUS_BUILDING.test(tags.building ?? '')) return `building=${tags.building}`;
   if (tags.man_made === 'stupa' || tags.man_made === 'pagoda') return `man_made=${tags.man_made}`;
+  if (tags['tower:type'] === 'pagoda') return 'tower:type=pagoda';
   if (/^(stupa|temple|monastery|church|wayside_shrine)$/.test(tags.historic ?? '')) {
     return `historic=${tags.historic}`;
   }
@@ -43,6 +44,8 @@ export interface Place {
   name: string;
   kind: SiteKind;
   neutral: string | null;
+  /** Set for a hand-listed Neutral Site, which has no OpenStreetMap object. */
+  source?: string;
 }
 
 const KINDS: [SiteKind, (tags: Tags) => boolean][] = [

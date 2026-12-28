@@ -1,3 +1,13 @@
 {
-  "overrides": []
+  "overrides": [
+    {
+      "name": "Tamu Buddhist Temple",
+      "lat": 24.214754,
+      "lon": 94.300367,
+      "height": 18,
+      "color": "#c9a227",
+      "neutral": true,
+      "source": "Geotagged photo File:Tamu Buddhist Temple.jpg by Neilsatyam on Wikimedia Commons; height estimated"
+    }
+  ]
 }

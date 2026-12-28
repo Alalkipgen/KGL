@@ -62,6 +62,19 @@ describe('buildWorld', () => {
     expect(() => buildWorld(input(), [{ name: 'Nowhere', lat: 24.2, lon: 94.3 }])).toThrow(/matches 0/);
   });
 
+  it('treats a hand-listed Neutral Site like an OpenStreetMap one', () => {
+    // Just behind the eastern-most house.
+    const [lon, lat] = xzToLonLat(166, 24);
+    const church = { name: 'Church', lat, lon, source: 'owner' };
+    const built = buildWorld(input(), [], [church]);
+    expect(built.world.sites.at(-1)).toMatchObject({ name: 'Church', kind: 'worship', neutral: true });
+    expect(built.world.buildings.filter((b) => b.neutral)).toHaveLength(2);
+    for (const spawn of built.world.spawns) {
+      expect(Math.hypot(spawn.x - 166, spawn.z - 24)).toBeGreaterThanOrEqual(25);
+    }
+    expect(mapReport(built, manifest, { bytes: 1, sha256: 'abc' })).toContain('Church (owner)');
+  });
+
   it('writes a Map Report with the Alignment Check, Neutral Sites and candidates', () => {
     const report = mapReport(first, manifest, { bytes: first.bytes.length, sha256: 'abc' });
     for (const heading of [
