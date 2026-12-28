@@ -60,7 +60,7 @@ The `check` job enforces this table with `no-restricted-imports` once `src/` exi
 | Frame Cap | 60 fps; 90/120 Hz screens skip frames |
 | Sim Loop | fixed 60 Hz, at most 5 steps per frame |
 | Precache total (dist bytes) | ≤ 7 MB; one file ≤ 8 MiB (`maximumFileSizeToCacheInBytes`) |
-| Render Pack / World Pack / Ground Raster | ≤ 3 MB / ≤ 1 MB / ≤ 1.5 MB |
+| Render Pack / World Pack / Ground Raster | ≤ 4 MB / ≤ 1 MB / ≤ 1.5 MB |
 | JavaScript | ≤ 300 KB gzip |
 | Cold offline start → controllable | ≤ 5 s owner phone, ≤ 8 s low-end reference |
 

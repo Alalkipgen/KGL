@@ -30,9 +30,9 @@ clear error screen, never a blank canvas.
 | `src/geo/` | Local projection and inverse, map areas, `signedAreaXZ`, winding and segment helpers | browser, Node, Map Builder |
 | `src/world/` | World Pack format, reader and loader; `WorldQuery`: `moveCircle`, `raycast`, `isBlocked`, `spawns` | browser, Node |
 | `src/sim/` | Sim Loop (fixed 60 Hz), Actors, Intent, later the match loop | browser, Node |
-| `src/render/` | WebGLRenderer, camera, fog, Render Pack and Ground Raster loading, Pixel Cap, Frame Cap, Context Resume | browser |
+| `src/render/` | WebGLRenderer, camera, fog, Render Pack and Ground Raster loading, CI Poses, Pixel Cap, Frame Cap, Context Resume | browser |
 | `src/input/` | Touch and desktop events → Intent; Floating Joystick, Edge Sprint, Look Drag, Input Reset | browser |
-| `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Debug HUD, Bench Walk, Update Prompt, Offline Ready, Credits Screen | browser |
+| `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Debug HUD, Look Probe, Bench Walk, Update Prompt, Offline Ready, Credits Screen | browser |
 | `tools/map-builder/` | Raw Map Data → packs, Map Report | Node (CI) |
 
 `src/main.ts` wires the modules together; `src/test-hooks.ts` exposes `window.__kgl` for CI.
@@ -114,14 +114,24 @@ between actors is decided in 2D. Heights matter only for shots aimed upward.
 
 ## Render Pack (`render-pack.glb`) and Ground Raster
 
-- One GLB, 16 nodes (one per chunk), one primitive each: `POSITION` f32 world metres, `COLOR_0` normalised
-  u8 in **linear** colour (Map Builder converts the sRGB palette), u16 indices. A chunk past 65,535 vertices
-  is split into two primitives.
-- One shared material, `KHR_materials_unlit` → `MeshBasicMaterial` with vertex colours; Baked Lighting
-  supplies all shading. No lights, no shadows.
+- One GLB with 16 chunk nodes `chunk-c-r`, one primitive each: `POSITION` f32 world metres, `COLOR_0`
+  normalised u8 RGBA, u16 indices. RGB is **linear** colour (Map Builder converts the sRGB palette); alpha
+  is a surface code, with the bay coordinate along a wall, so windows and boards need no UVs
+  (`SURFACE` in `src/world/format.ts`). A chunk past 65,535 vertices is split into two primitives.
+- A points node `props-c-r` per chunk with props: `POSITION` (x, 0, z) and `_PROP`, four bytes each (`PROP`
+  in `src/world/format.ts`). The loader builds them from a few templates and merges them into the chunk
+  meshes, with u32 indices and no extra draw call.
+- One shared material, `MeshBasicMaterial` with vertex colours and a surface shader added with
+  `onBeforeCompile`; Baked Lighting supplies all shading. No lights, no shadow maps.
 - `ground.webp`: 2048² over the Tamu Core (~1 m per pixel), sRGB, mipmaps, anisotropy up to 8, on one
-  ground mesh made at runtime (two triangles plus a skirt to the fog).
-- Draw calls: 16 chunks + 1 ground = 17, leaving room for the Combat Milestone within 25.
+  ground mesh made at runtime. A plain ground-coloured surround runs from the core edge out past the fog.
+  Both get grain from their shader. The sky is one box drawn at the far plane after the city.
+- Draw calls: 16 chunks + ground + surround + sky = 19, leaving room for the Combat Milestone within 25.
+  Chunks behind the camera are hidden by a box test as well as Three.js's sphere test, which is loose for
+  wide, flat chunks.
+- The loader checks the `glTF` and `WEBP` magic and the byte lengths in `packs.json`; a bad pack shows the
+  map error screen. Three.js keeps the geometry and the image for Context Resume.
+- CI Poses live in `src/render/poses.ts`; `?pose=<name>` holds one on a phone.
 - Camera: horizontal FOV 95° (vertical FOV derived from aspect on every resize), near 0.2 m, far = fog end
   350 m; scene background = fog colour. With player radius 0.4 m the near plane's corners stay ≤ 0.34 m
   from the eye at 4:3 and wider, so walls are never clipped.
@@ -163,9 +173,15 @@ this order and fails the build on any broken rule:
 - Write `world-pack.bin`, `packs.json`, the Map Report, the PNGs and `pick.html`: a phone page where the
   owner taps a building and names it, served beside each preview at `/ci/pick.html`.
 
-With the Render Pack it also triangulates roofs (earcut, normals +Y asserted), bakes colours, roof shapes
-and Baked Lighting into `render-pack.glb`, and draws the Ground Raster (SVG of ground, water and roads by
-class, round joins → `sharp` → 2048² WebP).
+- Render Pack: walls and roofs per building with Baked Lighting in linear vertex colours. A roof follows the
+  footprint's smallest oriented box (DESIGN.md › Visual style); flat roofs are triangulated with earcut and
+  every roof triangle is asserted to face up. Landmark details, doors and shop awnings are flat panels a
+  few centimetres out of the wall: looks only, the World Pack keeps the plain footprint. Dashed lines lie on
+  the primary road. Written with `@gltf-transform/core`.
+- Props: trees and plants on a jittered grid, thicker in yards and groves, shade trees and wired poles along
+  the streets; none inside a building, on a road, in water, in the market or on a Spawn Point.
+- Ground Raster: SVG of ground patches, packed earth around buildings, water, verges, shoulders and roads
+  by class, then the shadows of buildings and props → `sharp` → 2048² WebP.
 
 Two runs on the same Raw Map Data produce byte-identical packs; the `map` job checks it.
 

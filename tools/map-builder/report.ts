@@ -2,14 +2,19 @@
 import { CHUNKS_PER_SIDE, inCore } from '../../src/geo/areas.ts';
 import { xzToLonLat } from '../../src/geo/projection.ts';
 import { pointInRing, type Ring } from '../../src/geo/rings.ts';
-import { EDGE_WATER, ROAD_CLASSES } from '../../src/world/format.ts';
+import { EDGE_WATER, ROAD_CLASSES, PROP } from '../../src/world/format.ts';
 import type { Shift } from './align.ts';
 import type { Footprint } from './footprints.ts';
+import type { Chunk } from './mesh.ts';
+import type { Prop } from './props.ts';
 import type { Build } from './pipeline.ts';
 import type { RawManifest } from './raw.ts';
 import { lengthByClass } from './roads.ts';
+import { roofPlan } from './roofs.ts';
 
 export const WORLD_PACK_BUDGET = 1_000_000;
+export const RENDER_PACK_BUDGET = 4_000_000;
+export const GROUND_RASTER_BUDGET = 1_500_000;
 const TARGET = 3;
 
 const n = (value: number, digits = 0) =>
@@ -127,6 +132,39 @@ function spawnSection(build: Build): string[] {
 const pointsInside = (footprints: readonly Footprint[], ring: Ring) =>
   footprints.filter((f) => pointInRing(f.x, f.z, ring));
 
+interface PackEntry {
+  bytes: number;
+  sha256: string;
+}
+
+export interface RenderOutput {
+  chunks: readonly Chunk[];
+  props: readonly Prop[];
+  renderPack: PackEntry;
+  groundRaster: PackEntry;
+}
+
+function renderSection(build: Build, { chunks, props, renderPack, groundRaster }: RenderOutput): string[] {
+  const kinds = Object.entries(PROP).map(
+    ([name, kind]) => `${n(props.filter((prop) => prop.kind === kind).length)} ${name}`,
+  );
+  const parts = chunks.flatMap((chunk) => chunk.parts);
+  const triangles = parts.reduce((sum, part) => sum + part.indices.length / 3, 0);
+  const largest = Math.max(...parts.map((part) => part.vertices));
+  const roofs = new Map<string, number>();
+  for (const footprint of build.footprints) {
+    const { shape } = roofPlan(footprint);
+    roofs.set(shape, (roofs.get(shape) ?? 0) + 1);
+  }
+  return [
+    '### Render Pack and Ground Raster',
+    `- \`render-pack.glb\`: ${n(renderPack.bytes)} bytes of ${n(RENDER_PACK_BUDGET)}; ${chunks.length} chunks, ${n(triangles)} triangles, at most ${n(largest)} vertices in one primitive`,
+    `- Roofs: ${[...roofs].map(([shape, count]) => `${n(count)} ${shape}`).join(', ')}`,
+    `- Props: ${n(props.length)} (${kinds.join(', ')}); ${n(props.filter((prop) => prop.wire?.length).length)} wire spans`,
+    `- \`ground.webp\`: ${n(groundRaster.bytes)} bytes of ${n(GROUND_RASTER_BUDGET)}`,
+  ];
+}
+
 /** Named places the owner may want as Landmark Overrides, with the building under each. */
 function landmarkSection(build: Build): string[] {
   const candidates = build.places
@@ -177,8 +215,9 @@ function landmarkSection(build: Build): string[] {
 export function mapReport(
   build: Build,
   manifest: RawManifest,
-  pack: { bytes: number; sha256: string },
+  pack: PackEntry,
   unplaced: readonly string[] = [],
+  render?: RenderOutput,
 ): string {
   const stats = build.footprintStats;
   const storeys = [1, 2, 3].map((s) => build.footprints.filter((f) => Math.floor(f.height / 3) === s).length);
@@ -224,6 +263,7 @@ export function mapReport(
     '### World Pack',
     `\`world-pack.bin\`: ${n(pack.bytes)} bytes of ${n(WORLD_PACK_BUDGET)} (${core.length} POIs). SHA-256 \`${pack.sha256}\``,
     '',
+    ...(render ? [...renderSection(build, render), ''] : []),
     `Compare with openstreetmap.org: ${osmPoint(0, 0, 'Tamu Core centre')}, ${osmPoint(-1000, -1000, 'north-west corner')}, ${osmPoint(1000, 1000, 'south-east corner')}.`,
     '',
   ].join('\n');

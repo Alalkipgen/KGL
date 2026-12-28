@@ -1,5 +1,5 @@
 /**
- * Map Builder: Raw Map Data → World Pack and Map Report.
+ * Map Builder: Raw Map Data → World Pack, Render Pack, Ground Raster and Map Report.
  *
  *   node tools/map-builder/build.ts [--fetch] [--out public/packs] [--report map-report]
  */
@@ -10,12 +10,16 @@ import { FORMAT_VERSION } from '../../src/world/format.ts';
 import type { PackManifest } from '../../src/world/load.ts';
 import { drawMap } from './draw.ts';
 import { fetchRaw } from './fetch.ts';
+import { encodeRenderPack } from './glb.ts';
+import { groundRaster } from './ground.ts';
 import { parseLandmarks } from './landmarks.ts';
+import { buildChunks } from './mesh.ts';
 import { parseNeutralSites, parseUnplaced } from './neutral-sites.ts';
 import { pickPage } from './pick.ts';
 import { buildWorld } from './pipeline.ts';
 import { readRaw, sha256 } from './raw.ts';
 import { mapReport } from './report.ts';
+import { placeProps } from './props.ts';
 
 const { values } = parseArgs({
   options: {
@@ -36,21 +40,36 @@ const neutralSites = parseNeutralSites(neutralText);
 const unplaced = parseUnplaced(neutralText);
 const started = performance.now();
 const build = buildWorld(raw, overrides, neutralSites);
+const chunks = buildChunks(build.footprints, build.ways);
+const props = placeProps({ ...build, spawns: build.world.spawns });
+const packs = {
+  'world-pack.bin': build.bytes,
+  'render-pack.glb': await encodeRenderPack(chunks, props),
+  'ground.webp': await groundRaster({ ...build, props }),
+};
 
 mkdirSync(values.out, { recursive: true });
 const manifest: PackManifest = {
   format: FORMAT_VERSION,
   rawManifestSha256: raw.manifestSha256,
-  packs: { 'world-pack.bin': { bytes: build.bytes.length, sha256: sha256(build.bytes) } },
+  packs: {},
 };
-writeFileSync(join(values.out, 'world-pack.bin'), build.bytes);
+for (const [file, bytes] of Object.entries(packs)) {
+  manifest.packs[file] = { bytes: bytes.length, sha256: sha256(bytes) };
+  writeFileSync(join(values.out, file), bytes);
+}
 writeFileSync(join(values.out, 'packs.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
 mkdirSync(values.report, { recursive: true });
 const market = build.places.find((place) => place.kind === 'market' && place.ring);
 writeFileSync(
   join(values.report, 'map-report.md'),
-  mapReport(build, raw.manifest, manifest.packs['world-pack.bin'], unplaced),
+  mapReport(build, raw.manifest, manifest.packs['world-pack.bin'], unplaced, {
+    chunks,
+    props,
+    renderPack: manifest.packs['render-pack.glb'],
+    groundRaster: manifest.packs['ground.webp'],
+  }),
 );
 writeFileSync(join(values.report, 'pick.html'), pickPage(build, unplaced));
 await drawMap(
@@ -65,7 +84,7 @@ await drawMap(
   `${market?.name || 'Centre'}, 600 × 600 m`,
   join(values.report, 'map-detail.png'),
 );
-console.log(
-  `World Pack: ${build.bytes.length} bytes, ${manifest.packs['world-pack.bin'].sha256}, ` +
-    `${((performance.now() - started) / 1000).toFixed(1)} s`,
-);
+for (const [file, { bytes, sha256: hash }] of Object.entries(manifest.packs)) {
+  console.log(`${file}: ${bytes} bytes, ${hash}`);
+}
+console.log(`Built in ${((performance.now() - started) / 1000).toFixed(1)} s`);

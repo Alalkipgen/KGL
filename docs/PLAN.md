@@ -11,7 +11,11 @@ names in [GLOSSARY.md](GLOSSARY.md).
   picker.
 - Alignment Check: 0.31 % of road length runs inside footprints (target ≤ 3 %); no shift applied.
 - The Lokchao River is 88 m outside the Tamu Core, so only one stream and no river is playable.
-- Next: Render Pack on `work/tamu-render-pack`.
+- Render Pack is on `work/tamu-render-pack`, waiting for its phone check: walls, roofs, Baked Lighting,
+  Ground Raster, fog, Look Probe, CI Poses, market stalls, hospital trim, the golden pagoda, surface detail,
+  sky, trees, utility poles and shadows. Until Walk Controls the camera looks around from a Spawn Point
+  beside Tamu Market; `?pose=spawn`, `market`, `alley`, `edge` or `above` holds a CI Pose.
+- Next: Walk Controls on `work/player-controls-collision`.
 
 ## Walk-Test Milestone
 
@@ -85,6 +89,8 @@ Later, after Wave Survival ships.
 - Locations of the places of worship listed as `unplaced` in `data/neutral-sites.json`: the owner picks
   them in `pick.html`, or they are added to OpenStreetMap.
 - Which school compound is which, and the looks of banks and other landmarks.
+- Where the Tamu Market entrance gate, the water tower near the market and the town's welcome sign stand.
+- Whether trees and poles should block the player; today they do not.
 - The hospital compound: OpenStreetMap building outlines and Microsoft footprints show different layouts;
   which one is right.
 - Which low-end reference phone the Walk-Test uses.

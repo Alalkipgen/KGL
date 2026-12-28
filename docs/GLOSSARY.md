@@ -65,7 +65,9 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 
 | Name | What it does | Where |
 |---|---|---|
-| Render Pack | GLB of 16 chunk meshes (500 m), baked vertex colours, `KHR_materials_unlit` | `render-pack.glb` |
+| Render Pack | GLB of 16 chunk meshes (500 m) with baked vertex colours, and the prop points | `render-pack.glb` |
+| Surface Code | Vertex alpha naming a surface and the bay along a wall, read by the surface shader | `src/world/format.ts` |
+| Prop | A tree, plant or utility pole; drawn only, never collided with | `src/render/` |
 | Ground Raster | 2048² image of ground, roads and water on one ground mesh | `ground.webp` |
 | Baked Lighting | Sun and facing shade plus fake AO, written into vertex colours by Map Builder | Map Builder |
 | Pixel Cap | Render size held near 1 MP; set on start, resize and rotation only | `src/render/` |

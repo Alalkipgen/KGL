@@ -1,5 +1,7 @@
 import './style.css';
+import { loadCity } from './render/city';
 import { createLoop } from './render/loop';
+import { POSES, isPoseName } from './render/poses';
 import { createView, type View } from './render/view';
 import { installTestHooks } from './test-hooks';
 import { createBackGuard } from './ui/back-guard';
@@ -7,11 +9,15 @@ import { collectErrors, showDebugHud } from './ui/debug-hud';
 import { el } from './ui/dom';
 import { FrameStats } from './ui/frame-stats';
 import { enterFullscreen } from './ui/fullscreen';
+import { createLookProbe } from './ui/look-probe';
 import { createScreens, showError } from './ui/screens';
 import { startServiceWorker } from './ui/service-worker';
 import { strings } from './ui/strings';
 import { loadWorldPack } from './world/load';
 import type { WorldData } from './world/world-pack';
+
+/** Until Walk Controls arrive the camera looks around from a Spawn Point, in radians per second. */
+const LOOK_AROUND = 0.14;
 
 const errors = collectErrors();
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
@@ -28,9 +34,13 @@ try {
 if (view) run(view);
 
 function run(view: View) {
+  const params = new URLSearchParams(location.search);
+  const pose = params.get('pose');
   const frames = new FrameStats();
   const loop = createLoop((elapsed) => {
     if (elapsed) frames.add(elapsed);
+    // `?pose=<name>` holds one of the CI Poses still.
+    if (!isPoseName(pose)) view.turn((Math.min(elapsed, 100) / 1000) * LOOK_AROUND);
     view.render();
   });
   let playing = false;
@@ -86,16 +96,29 @@ function run(view: View) {
   view.render();
   screens.showLoading();
   let world: WorldData | undefined;
-  if (new URLSearchParams(location.search).has('debug')) {
-    showDebugHud(root, { frames, drawn: view.stats, gpu: view.gpu, errors, world: () => world });
+  let look: (() => string) | undefined;
+  if (params.has('debug')) {
+    showDebugHud(root, {
+      frames,
+      drawn: view.stats,
+      gpu: view.gpu,
+      errors,
+      world: () => world,
+      look: () => look?.(),
+    });
   }
   startServiceWorker({
     onUpdate: screens.showUpdate,
     onOfflineReady: screens.showOfflineReady,
   });
-  loadWorldPack(import.meta.env.BASE_URL).then(
-    (loaded) => {
+  const base = import.meta.env.BASE_URL;
+  Promise.all([loadWorldPack(base), loadCity(base)]).then(
+    ([loaded, city]) => {
       world = loaded;
+      look = createLookProbe(loaded, view.aim);
+      view.setCity(city);
+      view.setPose(POSES[isPoseName(pose) ? pose : 'spawn']);
+      view.render();
       screens.showStart();
       installTestHooks(view, loaded);
     },

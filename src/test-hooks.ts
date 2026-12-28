@@ -1,3 +1,4 @@
+import { POSES, type PoseName } from './render/poses';
 import type { RenderStats, View } from './render/view';
 import type { WorldData } from './world/world-pack';
 import { createWorldQuery } from './world/world-query';
@@ -7,6 +8,8 @@ export interface TestHooks {
   ready: boolean;
   stats: () => RenderStats;
   probe: () => number[][];
+  /** Moves the camera to a CI Pose, draws it and returns what that frame cost. */
+  setPose: (name: PoseName) => RenderStats;
   loseContext: () => void;
   restoreContext: () => void;
   /** Counts from the loaded World Pack, and the spawns a player-sized circle cannot stand on. */
@@ -25,6 +28,11 @@ export function installTestHooks(view: View, world: WorldData) {
     ready: true,
     stats: view.stats,
     probe: view.probe,
+    setPose: (name) => {
+      view.setPose(POSES[name]);
+      view.render();
+      return view.stats();
+    },
     loseContext: view.loseContext,
     restoreContext: view.restoreContext,
     world: () => {

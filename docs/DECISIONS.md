@@ -77,10 +77,19 @@ line here in the same pull request as the code; replaced lines stay in git histo
 
 - **Unlit, baked.** `KHR_materials_unlit` with Baked Lighting in linear vertex colours and fog; no lights,
   shadows or PBR. Why: the cheapest fragment shader on mid-range GPUs. (2026-12-28)
+- **Procedural surfaces.** Windows, boards, corrugation, stains, grain and the sky come from shader code,
+  keyed by a surface code in vertex alpha; shadows are painted into the Ground Raster. MSAA is on. Why: the
+  city looks far more real with no textures, no shadow maps and a few kilobytes of code. (2026-12-28)
+- **Props expanded at load.** The Render Pack holds 16 bytes per tree, plant or pole; the game builds the
+  geometry from templates and merges it into the chunk meshes. Props have no collision. Why: thousands of
+  trees as stored geometry would blow the pack budget, and merging keeps the draw calls. (2026-12-28)
+- **Render Pack ≤ 4 MB,** up from 3 MB. Why: doors, shop awnings, gable ends and road paint bring it to
+  about 3.7 MB; the precache stays under 7 MB. (2026-12-28)
 - **Ground Raster.** Ground, roads and water are one 2048² image, not road meshes. Why: no z-fighting at
   junctions or with the ground, one draw call, and the Minimap for free. (2026-12-28)
 - **16 chunks of 500 m, all loaded at start.** Why: the whole Tamu Core is a few MB; chunks exist for
-  frustum culling and u16 indices, not streaming. (2026-12-28)
+  frustum culling and u16 indices, not streaming. A box test hides the chunks behind the camera that the
+  bounding-sphere test keeps. (2026-12-28)
 - **Camera.** Horizontal FOV 95°, near 0.2 m, far = fog end. Why: no fisheye on 20:9 screens, depth
   precision for distant roofs, and a near plane inside the 0.4 m player radius. (2026-12-28)
 - **Pixel Cap ~1 MP, Frame Cap 60 fps,** set on start, resize and rotation only; no dynamic resolution.

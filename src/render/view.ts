@@ -1,22 +1,31 @@
 import {
+  BufferGeometry,
   Color,
+  Float32BufferAttribute,
   Fog,
+  Frustum,
+  Matrix4,
   Mesh,
-  MeshBasicMaterial,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
+  Vector3,
   WebGLRenderer,
 } from 'three';
+import { CORE_HALF } from '../geo/areas';
+import { GROUND_COLOUR } from '../world/format';
+import type { City } from './city';
+import { groundMaterial } from './materials';
+import type { Pose } from './poses';
+import { createSky } from './sky';
 import { pixelRatio, verticalFov } from './view-size';
 
 // Fog and sky share one colour, so the ground fades into the horizon with no hard edge.
 const SKY = 0xb8c4cc;
-const GROUND = 0x7d7f4b;
 const FOG_START = 120;
 const FOG_END = 350;
-const EYE_HEIGHT = 1.7;
 const NEAR = 0.2;
+const MAX_ANISOTROPY = 8;
 
 export interface RenderStats {
   calls: number;
@@ -26,27 +35,96 @@ export interface RenderStats {
   pixelRatio: number;
 }
 
-/** The Three.js side of the PWA Shell: flat ground under fog and sky. Throws without WebGL2. */
+/** A flat square of side 2 × half, its UV running 0 to 1 from west to east and north to south. */
+function flat(half: number): PlaneGeometry {
+  const geometry = new PlaneGeometry(half * 2, half * 2).rotateX(-Math.PI / 2);
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
+  return geometry;
+}
+
+/** The plain ground beyond the Tamu Core, out to the end of the fog, as a square ring. */
+function surround(): Mesh {
+  const inner = CORE_HALF;
+  const outer = CORE_HALF + FOG_END + 50;
+  // Four strips: north and south over the full width, west and east between them.
+  const strips = [
+    [-outer, -outer, outer, -inner],
+    [-outer, inner, outer, outer],
+    [-outer, -inner, -inner, inner],
+    [inner, -inner, outer, inner],
+  ];
+  const positions = strips.flatMap(([x0, z0, x1, z1]) => [x0, 0, z0, x0, 0, z1, x1, 0, z1, x1, 0, z0]);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setIndex(strips.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k)));
+  return new Mesh(geometry, groundMaterial({ color: GROUND_COLOUR }));
+}
+
+/** The Three.js side of the game: the city under fog and sky. Throws without WebGL2. */
 export function createView(canvas: HTMLCanvasElement) {
-  const renderer = new WebGLRenderer({ canvas, powerPreference: 'high-performance' });
+  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const scene = new Scene();
   scene.background = new Color(SKY);
   scene.fog = new Fog(SKY, FOG_START, FOG_END);
   const camera = new PerspectiveCamera(60, 1, NEAR, FOG_END);
-  camera.position.set(0, EYE_HEIGHT, 0);
-  const ground = new Mesh(new PlaneGeometry(800, 800), new MeshBasicMaterial({ color: GROUND }));
-  ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
+  camera.rotation.order = 'YXZ';
+  const forward = new Vector3();
+  const chunkMeshes: Mesh[] = [];
+  const frustum = new Frustum();
+  const clip = new Matrix4();
 
   const gl = renderer.getContext();
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   const gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
 
-  const render = () => renderer.render(scene, camera);
+  // Chunks are wide and flat, so their bounding spheres reach far behind the camera. A box test on top
+  // of Three.js's sphere test drops those.
+  const cull = () => {
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(
+      clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    for (const mesh of chunkMeshes) mesh.visible = frustum.intersectsBox(mesh.geometry.boundingBox!);
+  };
+  const render = () => {
+    cull();
+    renderer.render(scene, camera);
+  };
 
   return {
     gpu,
     render,
+    /** Adds the chunks and the ground. The geometry and the image stay in memory for Context Resume. */
+    setCity({ chunks, ground }: City) {
+      ground.anisotropy = Math.min(MAX_ANISOTROPY, renderer.capabilities.getMaxAnisotropy());
+      const floor = new Mesh(flat(CORE_HALF), groundMaterial({ map: ground }));
+      chunks.traverse((object) => {
+        if (!(object instanceof Mesh)) return;
+        object.geometry.computeBoundingBox();
+        chunkMeshes.push(object);
+      });
+      scene.add(chunks, floor, surround(), createSky(SKY));
+      scene.traverse((object) => {
+        object.updateMatrix();
+        object.matrixAutoUpdate = false;
+      });
+    },
+    setPose({ x, y, z, yaw, pitch }: Pose) {
+      camera.position.set(x, y, z);
+      camera.rotation.set(pitch, yaw, 0);
+    },
+    /** Turns on the spot, in radians; positive turns left. */
+    turn(angle: number) {
+      camera.rotation.y += angle;
+    },
+    /** Writes the eye position and the unit view direction, for the Look Probe. */
+    aim(out: { x: number; y: number; z: number; dx: number; dy: number; dz: number }) {
+      camera.getWorldDirection(forward);
+      ({ x: out.x, y: out.y, z: out.z } = camera.position);
+      ({ x: out.dx, y: out.dy, z: out.dz } = forward);
+      return out;
+    },
     /** Pixel Cap and FOV. Call on start, resize and rotation only: it reallocates the canvas. */
     resize() {
       const width = canvas.clientWidth;
