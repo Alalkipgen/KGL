@@ -70,6 +70,8 @@ export function createFx() {
   let nextSpark = 0;
   let clock = 0;
   const eye = { x: 0, y: 0, z: 0, yaw: 0 };
+  /** Whether the player's shots are drawn from a muzzle in view, not from just below the eye. */
+  let third = false;
 
   function spark(x: number, y: number, z: number, size: number, red: boolean) {
     const s = sparks[nextSpark++ % sparks.length];
@@ -94,9 +96,10 @@ export function createFx() {
       dx /= length;
       dy /= length;
       dz /= length;
-      // The player's bullets leave the gun, a little right of and below the eye.
-      const right = enemy ? 0 : 0.16;
-      const ahead = enemy ? 0 : Math.min(0.9, length);
+      // In first person the player's bullets leave the gun, a little right of and below the eye.
+      const offset = !enemy && !third;
+      const right = offset ? 0.16 : 0;
+      const ahead = offset ? Math.min(0.9, length) : 0;
       t.x = e.x - dz * right + dx * ahead;
       t.y = e.y + dy * ahead;
       t.z = e.z + dx * right + dz * ahead;
@@ -106,7 +109,9 @@ export function createFx() {
       t.enemy = enemy;
       t.life = 0.07;
       if (!enemy && length < WEAPONS[e.value].range - 0.5) spark(e.tx, e.ty, e.tz, 0.08, false);
+      // Muzzle flashes of Bots, and of the player's own gun when it is in view.
       if (enemy) spark(e.x, e.y, e.z, 0.16, false);
+      else if (third) spark(e.x, e.y, e.z, 0.1, false);
     } else if (e.type === EVENT.hit) spark(e.x, e.y, e.z, 0.16, true);
     else if (e.type === EVENT.headshot) spark(e.x, e.y, e.z, 0.28, true);
     else if (e.type === EVENT.kill) spark(e.x, e.y, e.z, 0.45, true);
@@ -341,6 +346,9 @@ export function createFx() {
   return {
     meshes: [solid.mesh, glow.mesh],
     event,
+    from(behind: boolean) {
+      third = behind;
+    },
     reset() {
       for (const list of [tracers, blasts, sparks]) for (const item of list) item.life = 0;
       jet.time = -1;

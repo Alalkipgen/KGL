@@ -10,6 +10,8 @@ export const STEP = 1 / 60;
 export const MAX_STEPS = 5;
 export const PLAYER_RADIUS = 0.4;
 export const EYE_HEIGHT = 1.7;
+export const CROUCH_EYE = 1.15;
+export const PRONE_EYE = 0.45;
 /** Metres per second. */
 export const WALK_SPEED = 3.5;
 export const SPRINT_SPEED = 6;
@@ -50,7 +52,7 @@ export function createSim(
     lean: 0,
   };
   const previous = { x: start.x, z: start.z, lean: 0 };
-  const drawn = { x: start.x, y: EYE_HEIGHT, z: start.z, yaw: start.yaw, pitch: 0, roll: 0 };
+  const drawn = { x: start.x, y: EYE_HEIGHT, z: start.z, yaw: start.yaw, pitch: 0, roll: 0, lean: 0 };
   let spare = 0;
 
   function step(intent: Intent) {
@@ -84,6 +86,7 @@ export function createSim(
     drawn.x = previous.x + (player.x - previous.x) * share + Math.cos(player.yaw) * lean;
     drawn.z = previous.z + (player.z - previous.z) * share - Math.sin(player.yaw) * lean;
     drawn.roll = (-lean / LEAN) * LEAN_ROLL;
+    drawn.lean = lean;
     drawn.yaw = player.yaw;
     drawn.pitch = player.pitch;
     drawn.y = player.eye;

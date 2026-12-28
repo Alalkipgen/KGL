@@ -7,10 +7,11 @@ import { distanceToSegment, segmentsCross } from '../geo/segments';
 import { HIT_TRUNK } from '../world/format';
 import type { WorldData } from '../world/world-pack';
 import type { WorldQuery } from '../world/world-query';
+import { cameraSide, shoulderPoint } from './camera-rig';
 import { createEvents, EVENT } from './events';
 import { ACTION, type Intent } from './intent';
 import { createNav } from './nav';
-import { EYE_HEIGHT, LEAN, MAX_PITCH, type Actor } from './sim-loop';
+import { CROUCH_EYE, EYE_HEIGHT, LEAN, MAX_PITCH, PRONE_EYE, type Actor } from './sim-loop';
 import {
   AIRSTRIKE,
   ARMOR,
@@ -41,8 +42,17 @@ export const MAX_PICKUPS = 12;
 export const BOT_RADIUS = 0.4;
 export const BOT_HEIGHT = 1.85;
 export const PLAYER_HEALTH = 100;
-export const CROUCH_EYE = 1.15;
-export const PRONE_EYE = 0.45;
+export { CROUCH_EYE, PRONE_EYE };
+/**
+ * The muzzle in third person: metres ahead of the head, to the camera's side and below the eye. A wall
+ * in front of it takes the shot, even one the camera sees past.
+ */
+const MUZZLE = { ahead: 0.5, side: 0.25, below: 0.25 };
+/**
+ * Walls this near the muzzle take a bullet. Further off, the crosshair's line alone decides: there the
+ * gun's line runs beside it, and a far corner would steal shots that look clear.
+ */
+const COVER = 5;
 /** Metres a peeking head stays out of walls and trunks. */
 const HEAD_GAP = 0.25;
 /** A hop: launch speed in m/s and gravity, for about 0.6 m up and 0.6 s in the air. */
@@ -248,6 +258,10 @@ export function createCombat(
     raid: { x: 0, z: 0, warning: 0 },
     /** A Bot is under the crosshair. */
     onTarget: false,
+    /** In third person, a wall in front of the gun would take the shot short of the crosshair. */
+    blocked: false,
+    /** The camera is behind the player, as the Camera Rig decided last frame. */
+    third: false,
     autoFire: true,
   };
   let level: Level = LEVELS.normal;
@@ -267,6 +281,14 @@ export function createCombat(
   /** The aim direction of the step, and the hit of the last trace. */
   const aim = { x: 0, y: 0, z: 0 };
   const shot = { bot: -1, distance: 0, head: false };
+  /** Third person: the shoulder point, the muzzle, the point under the crosshair and the gun's turn. */
+  const anchor = { x: 0, y: 0, z: 0 };
+  const muzzle = { x: 0, y: 0, z: 0, buried: false };
+  const point = { x: 0, y: 0, z: 0 };
+  const turn = { yaw: 0, pitch: 0 };
+
+  /** Scoping looks through the eyes, whatever the camera did last frame. */
+  const behind = () => state.third && !state.scoped;
 
   const botsLeft = () => {
     let left = state.total - state.sent;
@@ -359,11 +381,85 @@ export function createCombat(
     }
   }
 
-  /** The visible Bot nearest the crosshair inside `cone`, or −1. */
-  function assisted(player: Actor, range: number, cone: number): number {
+  function anchorOf(player: Actor) {
+    const { x, z } = headOf(player);
+    return shoulderPoint(query, x, player.eye, z, player.yaw, player.lean, anchor);
+  }
+
+  /** Where the muzzle is; `buried` when a wall or shield between it and the head holds it back. */
+  function muzzleOf(player: Actor) {
+    const { x, z } = headOf(player);
+    const y = player.eye - MUZZLE.below;
+    const side = cameraSide(player.lean) * MUZZLE.side;
+    const dx = -Math.sin(player.yaw) * MUZZLE.ahead + Math.cos(player.yaw) * side;
+    const dz = -Math.cos(player.yaw) * MUZZLE.ahead - Math.sin(player.yaw) * side;
+    const reach = Math.hypot(dx, dz);
+    aim.x = dx / reach;
+    aim.y = 0;
+    aim.z = dz / reach;
+    const clear = solid(x, y, z, reach);
+    muzzle.buried = clear < reach;
+    const d = muzzle.buried ? Math.max(0, clear - 0.05) : reach;
+    muzzle.x = x + aim.x * d;
+    muzzle.y = y;
+    muzzle.z = z + aim.z * d;
+    return muzzle;
+  }
+
+  /** Puts `point` on what the crosshair shows in third person and returns the Bot there, or −1. */
+  function crosshair(player: Actor, range: number): number {
+    const from = anchorOf(player);
+    direction(player.yaw, player.pitch);
+    trace(from.x, from.y, from.z, range);
+    point.x = from.x + aim.x * shot.distance;
+    point.y = from.y + aim.y * shot.distance;
+    point.z = from.z + aim.z * shot.distance;
+    return shot.bot;
+  }
+
+  /** Turns the gun from the muzzle onto `point`, or straight ahead when that is beside the barrel. */
+  function turnToPoint(player: Actor) {
+    const dx = point.x - muzzle.x;
+    const dz = point.z - muzzle.z;
+    const ahead = -dx * Math.sin(player.yaw) - dz * Math.cos(player.yaw);
+    turn.yaw = ahead < 0.3 ? player.yaw : Math.atan2(-dx, -dz);
+    turn.pitch = ahead < 0.3 ? player.pitch : Math.atan2(point.y - muzzle.y, Math.hypot(dx, dz));
+  }
+
+  /**
+   * Metres from the muzzle towards (x, y, z) where a wall or shield within `within` takes the shot, or
+   * −1 when the way is clear. A muzzle held back by a wall is stopped at once.
+   */
+  function stoppedAt(x: number, y: number, z: number, within: number): number {
+    if (muzzle.buried) return 0;
+    const dx = x - muzzle.x;
+    const dy = y - muzzle.y;
+    const dz = z - muzzle.z;
+    const length = Math.hypot(dx, dy, dz);
+    if (length < 1e-3) return -1;
+    aim.x = dx / length;
+    aim.y = dy / length;
+    aim.z = dz / length;
+    const reach = Math.min(length, within);
+    const clear = solid(muzzle.x, muzzle.y, muzzle.z, reach);
+    return clear < reach - 0.1 ? clear : -1;
+  }
+
+  /** Whether nothing solid lies between (x, y, z) and the Bot's chest. */
+  const sees = (x: number, y: number, z: number, bot: Bot) =>
+    !query.raycast(x, y, z, bot.x - x, CHEST - y, bot.z - z, Math.hypot(bot.x - x, CHEST - y, bot.z - z));
+
+  /**
+   * The visible Bot nearest the crosshair inside `cone`, or −1. In third person the camera must see it
+   * and the gun must have a way past nearby cover.
+   */
+  function assisted(player: Actor, range: number, cone: number, third = false): number {
     let best = -1;
     let bestOff = Infinity;
-    const { x, z } = headOf(player);
+    if (third && muzzleOf(player).buried) return best;
+    const from = third ? anchorOf(player) : headOf(player);
+    const eye = third ? anchor.y : player.eye;
+    const { x, z } = from;
     for (let i = 0; i < MAX_BOTS; i++) {
       const bot = bots[i];
       if (!bot.alive) continue;
@@ -373,13 +469,13 @@ export function createCombat(
       if (flat > range || flat < 0.3) continue;
       const wide = Math.atan2(-dx, -dz) - player.yaw;
       const off = Math.abs(Math.atan2(Math.sin(wide), Math.cos(wide)));
-      const height = player.eye + Math.tan(player.pitch) * flat;
+      const height = eye + Math.tan(player.pitch) * flat;
       // Up and down, the whole body counts.
       const tall =
         height < 0.2 ? Math.atan2(0.2 - height, flat) : height > 1.9 ? Math.atan2(height - 1.9, flat) : 0;
       const miss = Math.hypot(Math.max(0, off - Math.atan2(BOT_RADIUS, flat)), tall);
       if (miss > cone || off >= bestOff) continue;
-      if (query.raycast(x, player.eye, z, dx, CHEST - player.eye, dz, Math.hypot(flat, 0.5))) continue;
+      if (!sees(x, eye, z, bot) || (third && stoppedAt(bot.x, CHEST, bot.z, COVER) >= 0)) continue;
       if (screened(x, z, bot.x, bot.z)) continue;
       best = i;
       bestOff = off;
@@ -555,9 +651,22 @@ export function createCombat(
     }
     state.ammo[i]--;
     cooldown = weapon.interval;
-    const { x: ox, z: oz } = headOf(player);
-    const oy = player.eye;
-    direction(player.yaw, player.pitch);
+    const third = behind() && weapon.kind !== 'mortar';
+    let { x: ox, z: oz } = headOf(player);
+    let oy = player.eye;
+    let yaw = player.yaw;
+    let pitch = player.pitch;
+    // Where the crosshair's line starts: the eye, or the shoulder point in third person.
+    let sx = ox;
+    let sy = oy;
+    let sz = oz;
+    if (third) {
+      crosshair(player, weapon.range);
+      ({ x: sx, y: sy, z: sz } = anchor);
+      muzzleOf(player);
+      ({ x: ox, y: oy, z: oz } = muzzle);
+    }
+    direction(yaw, pitch);
     if (weapon.kind === 'mortar') {
       sight(player);
       const shell = launch('shell', ox, 2, oz, 2.2);
@@ -570,7 +679,17 @@ export function createCombat(
       }
       events.add(EVENT.shot, i, ox, 1.4, oz);
     } else if (weapon.kind === 'rocket') {
-      const rocket = launch('rocket', ox + aim.x, oy - 0.15 + aim.y, oz + aim.z, 3.5);
+      // A rocket flies for real, from the muzzle at the crosshair's point.
+      if (third) {
+        turnToPoint(player);
+        direction(turn.yaw, turn.pitch);
+      }
+      // It starts at the muzzle, or a metre ahead of the eyes, but never past a wall: there it bursts.
+      const low = third ? oy : oy - 0.15;
+      const clear = third ? 0 : solid(ox, low, oz, 1);
+      const wall = third ? muzzle.buried : clear < 1;
+      const d = third ? 0 : wall ? Math.max(0, clear - 0.05) : 1;
+      const rocket = launch('rocket', ox + aim.x * d, low + aim.y * d, oz + aim.z * d, wall ? 0 : 3.5);
       if (rocket) {
         rocket.vx = aim.x * 60;
         rocket.vy = aim.y * 60;
@@ -580,17 +699,15 @@ export function createCombat(
       }
       events.add(EVENT.shot, i, ox, 1.6, oz);
     } else {
-      let yaw = player.yaw;
-      let pitch = player.pitch;
       if (target >= 0) {
         // Bend onto the assisted Bot, keeping the height aimed at.
         const bot = bots[target];
-        const dx = bot.x - ox;
-        const dz = bot.z - oz;
+        const dx = bot.x - sx;
+        const dz = bot.z - sz;
         const flat = Math.hypot(dx, dz);
-        const height = Math.max(0.8, Math.min(1.7, oy + Math.tan(player.pitch) * flat));
+        const height = Math.max(0.8, Math.min(1.7, sy + Math.tan(player.pitch) * flat));
         yaw = Math.atan2(-dx, -dz);
-        pitch = Math.atan2(height - oy, flat);
+        pitch = Math.atan2(height - sy, flat);
       }
       const still = state.prone ? 0.45 : state.crouched ? 0.65 : 1;
       const stance = (moving ? 1.6 : 1) * (rise ? 2 : still);
@@ -600,14 +717,24 @@ export function createCombat(
       let tx = 0;
       let ty = 0;
       let tz = 0;
+      // Tracers leave from the muzzle; in first person the drawing puts it below the eye.
+      const from = third ? oy : oy - 0.25;
       for (let pellet = 0; pellet < weapon.pellets; pellet++) {
         direction(yaw + (random() - 0.5) * 2 * spread, pitch + (random() - 0.5) * 2 * spread);
-        trace(ox, oy, oz, weapon.range);
+        trace(sx, sy, sz, weapon.range);
         const d = shot.distance;
-        tx = ox + aim.x * d;
-        ty = oy + aim.y * d;
-        tz = oz + aim.z * d;
-        events.add(EVENT.shot, i, ox, oy - 0.25, oz, tx, ty, tz);
+        tx = sx + aim.x * d;
+        ty = sy + aim.y * d;
+        tz = sz + aim.z * d;
+        // Cover in front of the gun takes the bullet, wherever the camera sees.
+        const stop = third ? stoppedAt(tx, ty, tz, COVER) : -1;
+        if (stop >= 0) {
+          tx = ox + (muzzle.buried ? 0 : aim.x * stop);
+          ty = oy + (muzzle.buried ? 0 : aim.y * stop);
+          tz = oz + (muzzle.buried ? 0 : aim.z * stop);
+          shot.bot = -1;
+        }
+        events.add(EVENT.shot, i, ox, from, oz, tx, ty, tz);
         if (shot.bot >= 0)
           hurtBot(bots[shot.bot], weapon.damage * (shot.head ? HEADSHOT : 1), shot.head, pellet > 2);
       }
@@ -657,9 +784,10 @@ export function createCombat(
   /** Calls shells down on the spot under the crosshair. */
   function strike(player: Actor) {
     if (state.strikes <= 0) return;
+    const from = behind() ? anchorOf(player) : headOf(player);
+    const up = behind() ? anchor.y : player.eye;
     direction(player.yaw, Math.min(player.pitch, -0.02));
-    const from = headOf(player);
-    const d = Math.max(12, solid(from.x, player.eye, from.z, 90));
+    const d = Math.max(12, solid(from.x, up, from.z, 90));
     const x = from.x + aim.x * d;
     const z = from.z + aim.z * d;
     state.strikes--;
@@ -764,11 +892,21 @@ export function createCombat(
     }
     const weapon = WEAPONS[state.weapon];
     let target = -1;
-    state.onTarget = false;
+    state.onTarget = state.blocked = false;
+    const third = behind();
+    if (third && (weapon.kind === 'bullet' || weapon.kind === 'rocket')) {
+      const seen = crosshair(player, weapon.range);
+      muzzleOf(player);
+      const within = weapon.kind === 'rocket' ? weapon.range : COVER;
+      state.blocked = stoppedAt(point.x, point.y, point.z, within) >= 0;
+      state.onTarget = weapon.kind === 'bullet' && seen >= 0 && !state.blocked;
+    }
     if (weapon.kind === 'bullet') {
-      target = assisted(player, weapon.range, level.assist);
-      if (target >= 0) state.onTarget = true;
-      else {
+      target = assisted(player, weapon.range, level.assist, third);
+      if (target >= 0) {
+        state.onTarget = true;
+        state.blocked = false;
+      } else if (!third) {
         direction(player.yaw, player.pitch);
         const { x, z } = headOf(player);
         trace(x, player.eye, z, weapon.range);
@@ -1126,7 +1264,7 @@ export function createCombat(
     queued.weapon = queued.sight = -1;
     cooldown = throwing = calm = retarget = burn = state.raid.warning = 0;
     raidIn = level.raid * 0.5;
-    state.onTarget = state.scoped = state.crouched = state.prone = false;
+    state.onTarget = state.blocked = state.scoped = state.crouched = state.prone = false;
     rise = climb = state.lean = 0;
     state.healing = state.reloading = state.streak = state.uav = state.strikes = state.armor = 0;
   }

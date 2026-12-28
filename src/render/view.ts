@@ -137,6 +137,10 @@ export function createView(canvas: HTMLCanvasElement) {
       zoom = to;
       fov();
     },
+    /** Adds meshes to the city, as the player's own figure. */
+    add(...meshes: Mesh[]) {
+      scene.add(...meshes);
+    },
     /** Adds the Bots, effects and Weapon of Wave Survival. */
     addCombat(view: CombatView) {
       combat = view;

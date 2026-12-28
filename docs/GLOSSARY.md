@@ -77,7 +77,8 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Render Pack | GLB of chunk meshes (250 m) with baked vertex colours, and the prop points | `render-pack.glb` |
 | Leaf Atlas | Leaf shapes drawn in code at start, cut out by the shader on plant cards | `src/render/` |
 | Combat View | Bots, tracers, blasts, zones and walls, drawn in a few batched draw calls | `src/render/` |
-| Viewmodel | The Weapon and hands in front of the eye, drawn in a second pass | `src/render/` |
+| Viewmodel | The Weapon and hands in front of the eye, drawn in a second pass; first person only | `src/render/` |
+| Player Figure | The player's own body and Weapon, seen in third person, in two draw calls | `src/render/` |
 | Surface Code | Vertex alpha naming a surface and the bay along a wall, read by the surface shader | `src/world/format.ts` |
 | Prop | A tree, plant or utility pole; its trunk or post blocks the player and shots, its leaves and wires do not | `src/render/`, World Pack |
 | Ground Raster | 2048² image of ground, roads and water on one ground mesh | `ground.webp` |
@@ -91,9 +92,10 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Name | What it does | Where |
 |---|---|---|
 | Sim Loop | Fixed 60 Hz step over plain-data actors | `src/sim/` |
+| Camera Rig | Places the third-person camera behind the shoulder, pulled in by walls and ground, or looks through the eyes | `src/sim/` |
 | Actor | Plain-data position, heading, velocity and radius; the player and Bots alike | `src/sim/` |
 | Intent | One frame of wanted action: move, look, sprint, fire and one-off actions | `src/sim/` |
-| Walk Controls | First-person move and look on touch and desktop, sliding along Collision Rings | `work/player-controls-collision` |
+| Walk Controls | Move and look on touch and desktop, sliding along Collision Rings | `work/player-controls-collision` |
 | Floating Joystick | Left-zone stick that moves under the thumb, ≥ 32 dp from screen edges | `src/input/` |
 | Edge Sprint | Pushing the Floating Joystick to its rim sprints | `src/input/` |
 | Look Drag | Right-zone drag turns the camera | `src/input/` |

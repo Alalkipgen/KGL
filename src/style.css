@@ -801,6 +801,16 @@ button.chosen {
   background: #ff4a32;
 }
 
+/* A wall in front of the gun: the shot will not reach the crosshair. */
+.hud-aim.blocked::after {
+  content: '×';
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: #ff4a32;
+  font: bold 24px/1 sans-serif;
+  text-shadow: 0 0 2px #000;
+}
+
 .hud-hit {
   position: fixed;
   top: calc(50% - 9px);

@@ -40,7 +40,7 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
   300 %), pitch clamped to ±80°, no smoothing, no acceleration; deltas summed and applied once per frame.
   Mouse look is 0.12° per pixel (*tune*).
 - **Settings Screen.** Opens from Tap to Start, Pause and the gear button during play: touch sensitivity,
-  Gyroscope On/Off, gyro sensitivity, Scope sensitivity, Auto Fire, sound and Button Layout, all kept on
+  Gyroscope On/Off, gyro sensitivity, First person view, Scope sensitivity, Auto Fire, sound and Button Layout, all kept on
   the phone, 100 % to start.
 - **Combat buttons** (Wave Survival). Round see-through buttons with pictures, placed as popular phone
   shooters place them. Fire (a cartridge) on the right, under the thumb, also drags the look. Scope (a
@@ -82,6 +82,23 @@ pressing jump while low only stands up. No head bob and no camera shake.
 Peek moves the head 0.6 m out to that side and tips the view 10°, stopping short of walls and trunks; tapping
 the same button again stands straight. Shots, throws and Bot sight use the head, so the body can stay behind
 cover, and a peeking player is a little harder to hit. Lying down, jumping and sprinting end it.
+
+## Camera
+
+Third person by default, as popular phone shooters have it: the player's figure stands left of the
+crosshair, seen from over the right shoulder. In Free Walk it carries no Weapon.
+
+| Value | Start |
+|---|---|
+| Shoulder point | 0.65 m right of the head, at eye height; 0.25 m higher lying down (*tune*) |
+| Camera behind the shoulder point | 2.8 m standing, 2.5 m prone, 3.1 m sprinting (*tune*) |
+
+Walls and the ground pull the camera in at once and let it back out smoothly; closer than 0.75 m it looks
+through the eyes until there is 1 m again. Peeking left moves it over the left shoulder. Through a Scope, or
+with "First person view" on, it is first person.
+
+In third person, what the crosshair covers gets hit, unless a wall within 5 m of the muzzle is in the way:
+then the shot stops on that wall, and the crosshair turns into a red ×.
 
 ## HUD
 

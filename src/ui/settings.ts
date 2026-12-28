@@ -18,6 +18,8 @@ export interface Settings {
   /** In a battle, fire by itself while a Bot is under the crosshair. */
   autoFire: boolean;
   sound: boolean;
+  /** Always look through the eyes, instead of from behind the shoulder. */
+  firstPerson: boolean;
   /** While aiming through a Scope, on top of the slowing that matches the magnification. */
   scopeSensitivity: number;
 }
@@ -29,6 +31,7 @@ export function loadSettings(): Settings {
     gyroSensitivity: 100,
     autoFire: true,
     sound: true,
+    firstPerson: false,
     scopeSensitivity: 100,
   };
   try {
@@ -40,6 +43,7 @@ export function loadSettings(): Settings {
     settings.gyroSensitivity = inside(kept.gyroSensitivity, GYRO);
     settings.autoFire = kept.autoFire !== false;
     settings.sound = kept.sound !== false;
+    settings.firstPerson = kept.firstPerson === true;
     settings.scopeSensitivity = inside(kept.scopeSensitivity, SCOPE);
   } catch {
     // No storage, or something else under the key: start from the defaults.
@@ -104,7 +108,7 @@ export function settingsRows(
     save(settings);
     changed();
   };
-  const flag = (name: string, key: 'autoFire' | 'sound') =>
+  const flag = (name: string, key: 'autoFire' | 'sound' | 'firstPerson') =>
     toggle(
       name,
       () => settings[key],
@@ -118,7 +122,12 @@ export function settingsRows(
     settings.scopeSensitivity = value;
     keep();
   });
-  const common = [scope.row, flag(strings.autoFire, 'autoFire'), flag(strings.sound, 'sound')];
+  const common = [
+    flag(strings.firstPerson, 'firstPerson'),
+    scope.row,
+    flag(strings.autoFire, 'autoFire'),
+    flag(strings.sound, 'sound'),
+  ];
   if (!touchScreen) return common;
 
   const touch = slider(strings.touchSensitivity, TOUCH, settings.touchSensitivity, (value) => {
