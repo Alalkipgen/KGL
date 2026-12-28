@@ -24,13 +24,21 @@ export function collectErrors(): string[] {
 /** Debug HUD (`?debug=1`), refreshed at 4 Hz with textContent only. */
 export function showDebugHud(
   root: HTMLElement,
-  source: { frames: FrameStats; drawn: () => Drawn; gpu: string; errors: string[] },
+  source: {
+    frames: FrameStats;
+    drawn: () => Drawn;
+    gpu: string;
+    errors: string[];
+    /** Undefined until the World Pack has loaded. */
+    world: () => { buildings: unknown[]; spawns: unknown[] } | undefined;
+  },
 ) {
   const panel = el('pre', { class: 'debug-hud' });
   root.append(panel);
   setInterval(() => {
     const { fps, p50, p95, p99 } = source.frames.summary();
     const d = source.drawn();
+    const world = source.world();
     panel.textContent = [
       `build ${__APP_COMMIT__}`,
       `fps ${fps.toFixed(0)}`,
@@ -39,6 +47,7 @@ export function showDebugHud(
       `draw calls ${d.calls}  triangles ${d.triangles}`,
       `render ${d.width}×${d.height} @ ${d.pixelRatio.toFixed(2)}`,
       `GPU ${source.gpu}`,
+      world ? `map ${world.buildings.length} buildings, ${world.spawns.length} spawns` : 'no map',
       ...source.errors,
     ].join('\n');
   }, 250);

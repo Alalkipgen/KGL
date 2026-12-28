@@ -5,12 +5,13 @@ names in [GLOSSARY.md](GLOSSARY.md).
 
 ## Where things stand
 
-- PWA Shell is on `work/scaffold-pwa`: app code, unit, browser and offline tests, CI jobs and Preview
-  Deploy. Its preview still needs the phone check.
-- Raw Map Data for the Tamu Core is verified but not yet committed: ~4,976 Microsoft Global ML Building
-  Footprints (QuadKey 132022310, no heights), ~381 OSM roads, 2 waterways including the Lokchao River,
-  19 POIs.
-- Next: World Pack on `work/tamu-world-pack`, after the PWA Shell merges.
+- PWA Shell is merged and live at https://kuki-galhang.pages.dev. Phone checks still open: back gesture,
+  offline launch, Debug HUD.
+- World Pack is on `work/tamu-world-pack`: Raw Map Data, Map Builder, World Pack, `WorldQuery` and the Map
+  Report. It waits for the owner to compare the map with openstreetmap.org before it merges.
+- Alignment Check: 0.31 % of road length runs inside footprints (target ≤ 3 %); no shift applied.
+- The Lokchao River is 88 m outside the Tamu Core, so only one stream and no river is playable.
+- Next: Render Pack on `work/tamu-render-pack`, after World Pack merges.
 
 ## Walk-Test Milestone
 
@@ -81,11 +82,15 @@ Later, after Wave Survival ships.
 
 ## Open owner decisions
 
+- Which buildings are monasteries, churches or mosques that OpenStreetMap misses (Map Report › Largest
+  buildings); each becomes a Landmark Override with `neutral`.
+- Landmark Overrides: the real names, heights and colours of Tamu Market, the hospital, school and others.
+- The hospital compound: OpenStreetMap building outlines and Microsoft footprints show different layouts;
+  which one is right.
 - Which low-end reference phone the Walk-Test uses.
 - The code licence (the packs are ODbL either way).
 - Bots per wave and the wave cap for Wave Survival.
 - The production domain (the Pages project is `kuki-galhang` for now).
-- The Cloudflare secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, needed for Preview Deploy.
 
 ## Risks
 

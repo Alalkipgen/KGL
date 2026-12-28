@@ -1,0 +1,39 @@
+{
+  "fetchedAt": "2026-12-28",
+  "box": {
+    "south": 24.1889,
+    "west": 94.2914,
+    "north": 24.2361,
+    "east": 94.3234
+  },
+  "sources": {
+    "osm": {
+      "name": "© OpenStreetMap contributors",
+      "licence": "ODbL 1.0",
+      "endpoint": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+      "query": "[out:json][timeout:120][bbox:24.1889,94.2914,24.2361,94.3234];\n(way[highway]; way[waterway]; way[natural=water]; relation[natural=water];\n nwr[amenity]; nwr[shop]; nwr[tourism]; nwr[historic]; nwr[office]; nwr[leisure]; nwr[man_made];\n nwr[building]; nwr[landuse=religious]; node[name];);\nout body geom;",
+      "timestamp": "2026-12-28T15:35:09Z",
+      "elements": 431
+    },
+    "footprints": {
+      "name": "Microsoft Global ML Building Footprints",
+      "licence": "ODbL 1.0",
+      "quadkey": "132022310",
+      "uploaded": "2026-02-23",
+      "urls": [
+        "https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Myanmar/quadkey=132022310/part-00101-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+      ],
+      "features": 7466
+    }
+  },
+  "files": {
+    "osm.json": {
+      "bytes": 203179,
+      "sha256": "376fcabd4e5e2ad3cab692f870459e6ec3a8b9fa19b376e2f132d6ff8ca668c6"
+    },
+    "footprints.geojsonl": {
+      "bytes": 1194875,
+      "sha256": "db4cdc29927c7f0bbbddd432826503689da8f2cb7e899d6cde2d198b1148e07f"
+    }
+  }
+}

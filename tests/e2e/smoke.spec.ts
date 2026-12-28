@@ -21,7 +21,29 @@ test('starts from Tap to Start and stays within budget', async ({ page }) => {
   expect(sky).not.toEqual(ground);
   await expect(page.locator('.debug-hud')).toContainText('GPU');
   await expect(page.locator('.debug-hud')).toContainText('p95');
+  await expect(page.locator('.debug-hud')).toContainText('buildings');
   expect(errors).toEqual([]);
+});
+
+test('the World Pack loads and every Spawn Point is free to stand on', async ({ page }) => {
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1`);
+  const world = await page.evaluate(() => window.__kgl!.world());
+  expect(world.buildings).toBeGreaterThan(4_000);
+  expect(world.spawns).toBeGreaterThan(500);
+  expect(world.blockedSpawns).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('a missing World Pack shows an error instead of Tap to Start', async ({ browser }) => {
+  // Without the service worker, so the request reaches the network and can be refused.
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  await page.route('**/packs/world-pack.bin', (route) => route.fulfill({ status: 404 }));
+  await page.goto(`${server.url}/?e2e=1`);
+  await expect(page.getByText('The map could not be loaded')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tap to Start' })).toBeHidden();
+  await context.close();
 });
 
 test('Back Guard pauses instead of leaving; Credits Screen opens from Pause', async ({ page }) => {

@@ -16,6 +16,8 @@ test('Offline Test: the game starts with the server gone', async ({ page }) => {
 
   await page.reload();
   await page.waitForFunction(() => window.__kgl?.ready);
+  // The World Pack came from the precache.
+  expect((await page.evaluate(() => window.__kgl!.world())).buildings).toBeGreaterThan(4_000);
   await page.getByRole('button', { name: 'Credits' }).tap();
   await expect(page.getByText('OpenStreetMap contributors')).toBeVisible();
   // A query string still opens the app: the Debug HUD must work in airplane mode.

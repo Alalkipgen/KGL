@@ -10,6 +10,8 @@ import { enterFullscreen } from './ui/fullscreen';
 import { createScreens, showError } from './ui/screens';
 import { startServiceWorker } from './ui/service-worker';
 import { strings } from './ui/strings';
+import { loadWorldPack } from './world/load';
+import type { WorldData } from './world/world-pack';
 
 const errors = collectErrors();
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
@@ -82,13 +84,24 @@ function run(view: View) {
 
   view.resize();
   view.render();
-  screens.showStart();
+  screens.showLoading();
+  let world: WorldData | undefined;
   if (new URLSearchParams(location.search).has('debug')) {
-    showDebugHud(root, { frames, drawn: view.stats, gpu: view.gpu, errors });
+    showDebugHud(root, { frames, drawn: view.stats, gpu: view.gpu, errors, world: () => world });
   }
   startServiceWorker({
     onUpdate: screens.showUpdate,
     onOfflineReady: screens.showOfflineReady,
   });
-  installTestHooks(view);
+  loadWorldPack(import.meta.env.BASE_URL).then(
+    (loaded) => {
+      world = loaded;
+      screens.showStart();
+      installTestHooks(view, loaded);
+    },
+    (error: unknown) => {
+      console.error(error);
+      screens.showFailure(strings.mapFailed);
+    },
+  );
 }

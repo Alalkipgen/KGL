@@ -11,6 +11,8 @@ export const strings = {
   update: 'Update',
   updateReady: 'A new version is ready.',
   offlineReady: 'Offline Ready',
+  loading: 'Loading map…',
+  mapFailed: 'The map could not be loaded. Check the connection and reload the page.',
   restoring: 'Graphics were interrupted. Restoring…',
   rotate: 'Rotate your phone',
   noWebgl: 'This browser cannot run 3D graphics (WebGL2). Update Chrome or Safari and try again.',

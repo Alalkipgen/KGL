@@ -14,6 +14,9 @@ line here in the same pull request as the code; replaced lines stay in git histo
   (2026-12-28)
 - **Neutral Sites.** Religious buildings appear as they are but are never a spawn, bot target, objective
   or Story Missions target. Why: respect for real places of worship in a real town. (2026-12-28)
+- **Finding Neutral Sites.** Religious OSM tags and names (English or Myanmar), the nearest building within
+  15 m of a religious point outside every footprint, and Landmark Overrides with `neutral`. No Spawn Point
+  within 25 m. Why: OpenStreetMap often maps a monastery as a bare point, or misses it. (2026-12-28)
 
 ## Workflow
 
@@ -34,6 +37,8 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Raw subset committed.** `data/raw/` holds the clipped subset and a manifest (source, date, SHA-256).
   Map Builder's `--fetch` refreshes it on request only; CI never calls Overpass. Why: reproducible builds
   without rate limits. (2026-12-28)
+- **Overpass mirrors.** `--fetch` tries three public Overpass servers, twice. Why: any one of them is often
+  busy. (2026-12-28)
 - **Packs are built, not committed.** CI runs Map Builder; packs are deterministic. Why: no binary churn
   in git history. (2026-12-28)
 - **ODbL.** The Credits Screen, available offline, credits © OpenStreetMap contributors and Microsoft
@@ -54,6 +59,9 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Unioned Collision Rings, 8 m Spatial Grid, 2.5D raycast.** Why: union removes the overlaps and
   inner edges of machine-made footprints that snag a sliding circle; grid DDA is cheap enough for every
   Bot's line of sight. (2026-12-28)
+- **16-bit Spatial Grid.** The World Pack stores edges per cell and edge indices as u16, so at most 65,535
+  ring edges. Why: with u32 the Tamu pack is about 1.1 MB, over its 1 MB budget; it has about 24,000 edges.
+  (2026-12-28)
 - **Flat world.** y = 0 everywhere; no terrain, interiors, roofs, stairs or jumping. (2026-12-28)
 - **Fixed 60 Hz Sim Loop** over plain-data actors shared by the player and Bots. (2026-12-28)
 
