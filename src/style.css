@@ -193,6 +193,39 @@ button.chosen {
   background: #a1503a;
 }
 
+/* Settings Screen rows: a name, then its control. */
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(520px, 100%);
+}
+
+.setting > span {
+  width: 160px;
+  text-align: left;
+}
+
+.setting button {
+  min-width: 96px;
+}
+
+.setting input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  accent-color: #d8775a;
+}
+
+.setting input:disabled {
+  opacity: 0.4;
+}
+
+.setting output {
+  width: 48px;
+  text-align: right;
+}
+
 /* The other place text can be selected, to copy the Bench Walk result by hand. */
 .bench-json {
   width: min(600px, 100%);

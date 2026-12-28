@@ -2,6 +2,7 @@ import './style.css';
 import { CHUNKS_PER_SIDE, chunkOf } from './geo/areas';
 import { xzToLonLat } from './geo/projection';
 import { createControls } from './input/controls';
+import { askMotion } from './input/gyro';
 import { loadCity } from './render/city';
 import { createLoop } from './render/loop';
 import { POSES, isPoseName } from './render/poses';
@@ -19,6 +20,7 @@ import { enterFullscreen } from './ui/fullscreen';
 import { createLookProbe } from './ui/look-probe';
 import { createScreens, showError } from './ui/screens';
 import { startServiceWorker } from './ui/service-worker';
+import { loadSettings, settingsRows } from './ui/settings';
 import { strings } from './ui/strings';
 import { loadWorldPack } from './world/load';
 import type { WorldData } from './world/world-pack';
@@ -72,6 +74,7 @@ function run(view: View) {
 
   const play = () => {
     if (contextLost) return;
+    if (settings.gyro) void askMotion();
     void enterFullscreen();
     guard.arm();
     playing = true;
@@ -98,7 +101,22 @@ function run(view: View) {
 
   const guard = createBackGuard(pause);
   const controls = createControls(canvas, root, pause);
-  const screens = createScreens(root, { start: play, resume: play, pause });
+  const settings = loadSettings();
+  const applySettings = () => {
+    controls.setTouch(settings.touchSensitivity / 100);
+    controls.setGyro(settings.gyro ? settings.gyroSensitivity / 100 : 0);
+  };
+  applySettings();
+  // Settings are for touch screens; the Gyroscope rows also need a motion sensor to ask.
+  const ask = 'DeviceMotionEvent' in window ? askMotion : undefined;
+  const screens = createScreens(root, {
+    start: play,
+    resume: play,
+    pause,
+    settings: matchMedia('(pointer: coarse)').matches
+      ? settingsRows(settings, applySettings, ask)
+      : undefined,
+  });
 
   document.addEventListener('keydown', (event) => event.key === 'Escape' && pause());
   document.addEventListener('visibilitychange', () => document.hidden && pause());

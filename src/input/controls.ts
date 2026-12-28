@@ -1,8 +1,10 @@
 /**
- * Touch, mouse and keyboard into one Intent. A pointer's role is fixed where it lands: the Floating
- * Joystick on the left, Look Drag on the right. Input Reset drops everything when the page loses it.
+ * Touch, mouse, keyboard and gyroscope into one Intent. A pointer's role is fixed where it lands: the
+ * Floating Joystick on the left, Look Drag on the right. Input Reset drops everything when the page
+ * loses it.
  */
 import type { Intent } from '../sim/intent';
+import { addGyro } from './gyro';
 import { readStick, STICK_RADIUS, type Stick } from './joystick';
 
 const DEGREE = Math.PI / 180;
@@ -15,6 +17,8 @@ const EDGE = 32;
 const STICK_ZONE = 0.45;
 /** Some browsers report a huge mouse jump on locking; larger steps are dropped. */
 const SPIKE = 200;
+/** Seconds: a longer pause between motion events counts as this much, so it never becomes a swing. */
+const MOTION_GAP = 0.1;
 
 const KEYS = {
   forward: ['KeyW', 'ArrowUp'],
@@ -41,8 +45,11 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
   const last = { x: 0, y: 0 };
   const stick: Stick = { right: 0, forward: 0, sprint: false };
   const held = new Set<string>();
-  let turn = 0;
-  let tilt = 0;
+  /** Look gathered since the last read. */
+  const pending = { turn: 0, tilt: 0 };
+  let touch = 1;
+  let gyro = 0;
+  let lastMotion = 0;
 
   function releaseStick() {
     stickPointer = null;
@@ -57,7 +64,22 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
     releaseStick();
     lookPointer = null;
     held.clear();
-    turn = tilt = 0;
+    pending.turn = pending.tilt = 0;
+    lastMotion = 0;
+  }
+
+  function onMotion({ rotationRate: rate, timeStamp }: DeviceMotionEvent) {
+    // The first event after a reset only starts the clock.
+    const seconds = lastMotion ? Math.min(MOTION_GAP, (timeStamp - lastMotion) / 1000) : 0;
+    lastMotion = timeStamp;
+    if (rate?.alpha == null || rate.beta == null) return;
+    addGyro(pending, rate.alpha, rate.beta, screen.orientation?.angle ?? 90, seconds, gyro);
+  }
+
+  /** The sensor is listened to only while it is used, to spare the battery. */
+  function listen() {
+    if (enabled && gyro) window.addEventListener('devicemotion', onMotion);
+    else window.removeEventListener('devicemotion', onMotion);
   }
 
   canvas.addEventListener('pointerdown', (event) => {
@@ -95,8 +117,8 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
       knob.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
       ring.classList.toggle('sprint', stick.sprint);
     } else if (event.pointerId === lookPointer) {
-      turn -= (event.clientX - last.x) * TOUCH_LOOK;
-      tilt -= (event.clientY - last.y) * TOUCH_LOOK;
+      pending.turn -= (event.clientX - last.x) * TOUCH_LOOK * touch;
+      pending.tilt -= (event.clientY - last.y) * TOUCH_LOOK * touch;
       [last.x, last.y] = [event.clientX, event.clientY];
     }
   });
@@ -117,8 +139,8 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
 
   document.addEventListener('mousemove', ({ movementX, movementY }) => {
     if (!enabled || !locked || Math.abs(movementX) > SPIKE || Math.abs(movementY) > SPIKE) return;
-    turn -= movementX * MOUSE_LOOK;
-    tilt -= movementY * MOUSE_LOOK;
+    pending.turn -= movementX * MOUSE_LOOK;
+    pending.tilt -= movementY * MOUSE_LOOK;
   });
   document.addEventListener('pointerlockchange', () => {
     const was = locked;
@@ -143,9 +165,19 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
     enable(on: boolean) {
       enabled = on;
       ring.hidden = !on;
+      listen();
       if (on) return;
       reset();
       if (locked) document.exitPointerLock();
+    },
+    /** Look Drag sensitivity: 1 is the standard turn per dp. */
+    setTouch(scale: number) {
+      touch = scale;
+    },
+    /** Gyro Look sensitivity; 0 turns it off. */
+    setGyro(scale: number) {
+      gyro = scale;
+      listen();
     },
     /** Writes this frame's Intent; the look since the last call is used up. */
     read(intent: Intent) {
@@ -161,9 +193,9 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
         intent.forward = stick.forward;
         intent.sprint = stick.sprint;
       }
-      intent.turn = turn;
-      intent.tilt = tilt;
-      turn = tilt = 0;
+      intent.turn = pending.turn;
+      intent.tilt = pending.tilt;
+      pending.turn = pending.tilt = 0;
     },
   };
 }

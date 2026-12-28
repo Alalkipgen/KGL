@@ -75,6 +75,10 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
 - Walking: keyboard, then two-finger touch through CDP `Input.dispatchTouchEvent` (joystick and look at
   once); the player moves and never enters a ring.
 - Input Reset: a cancelled touch mid-drag stops movement, and Pause drops a held key.
+- Settings Screen: a higher touch sensitivity turns the view further for the same drag, and survives a
+  reload.
+- Gyro Look: made-up `devicemotion` events turn nothing while it is off and turn the view once it is on
+  in the Settings Screen; On and the sensitivity survive a reload.
 - Context Resume: `loseContext()` shows Pause; restore and tap redraw a non-blank frame.
 - No console errors in the run.
 - FPS is never measured here: SwiftShader speed says nothing about a phone.
@@ -123,6 +127,8 @@ frames > 50 ms and > 100 ms, max draw calls and triangles, context losses, error
 **Manual checks** (same session, ticked in the issue):
 
 - [ ] Floating Joystick and Look Drag together, with no lag felt
+- [ ] Gyroscope on: the view follows the phone the right way up and down, left and right, in both
+      landscape directions
 - [ ] Pull the notification shade, press home, switch apps (×5): joystick never stuck, game resumes
 - [ ] 10 min of walking: no exit by back gesture, no stuck spot, no wall pass-through
 - [ ] Every Landmark Override recognisable; no z-fighting or missing walls seen
