@@ -38,9 +38,10 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
   ring brightens while sprinting.
 - **Look Drag.** 0.22° per dp (*tune*), pitch clamped to ±80°, no smoothing, no acceleration; deltas
   summed and applied once per frame. Mouse look is 0.12° per pixel (*tune*).
-- **Gyro Look.** Turning the phone turns the camera, added to Look Drag. Off until picked on the Tap to
-  Start or Pause screen: Off, 1×, 2×, 3× camera turn per phone turn (*tune*), kept on the phone. Rates
-  under 1.5°/s are eased off, so a resting hand does not drift. Ignored while paused.
+- **Gyro Look.** Turning the phone turns the camera, added to Look Drag. Off until turned on in the
+  Settings Screen, which opens from Tap to Start and Pause: On/Off and a sensitivity slider, 10 to 400 %
+  camera turn per phone turn (*tune*, 100 % to start), kept on the phone. Rates under 1.5°/s are eased
+  off, so a resting hand does not drift. Ignored while paused.
 - **Input Reset.** `pointercancel`, `lostpointercapture`, `blur` and `visibilitychange` clear every
   pointer and the Intent, so nothing keeps running after a notification shade, app switch or call.
 - **Desktop Controls.** WASD to move, Shift to sprint, mouse look with Pointer Lock (click to lock; Esc

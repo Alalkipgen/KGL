@@ -28,6 +28,9 @@ export const strings = {
   benchDone: 'Bench Walk done',
   copyJson: 'Copy JSON',
   copied: 'Copied',
+  settings: 'Settings',
   gyro: 'Gyroscope',
+  sensitivity: 'Sensitivity',
+  on: 'On',
   off: 'Off',
 } as const;

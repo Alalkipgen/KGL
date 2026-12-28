@@ -32,7 +32,7 @@ clear error screen, never a blank canvas.
 | `src/sim/` | Sim Loop (fixed 60 Hz), Actors, Intent, later the match loop | browser, Node |
 | `src/render/` | WebGLRenderer, camera, fog, Render Pack and Ground Raster loading, CI Poses, Pixel Cap, Frame Cap, Context Resume | browser |
 | `src/input/` | Touch and desktop events → Intent; Floating Joystick, Edge Sprint, Look Drag, Gyro Look, Input Reset | browser |
-| `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Debug HUD, Look Probe, Bench Walk, Update Prompt, Offline Ready, Credits Screen | browser |
+| `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Settings Screen, Debug HUD, Look Probe, Bench Walk, Update Prompt, Offline Ready, Credits Screen | browser |
 | `tools/map-builder/` | Raw Map Data → packs, Map Report | Node (CI) |
 
 `src/main.ts` wires the modules together; `src/test-hooks.ts` exposes `window.__kgl` for CI.

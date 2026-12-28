@@ -115,7 +115,7 @@ test('one thumb walks while the other looks, and a cancelled touch lets go', asy
   expect(errors).toEqual([]);
 });
 
-test('turning the phone turns the view once Gyroscope is on, and the choice is kept', async ({ page }) => {
+test('turning the phone turns the view once Gyroscope is on in Settings', async ({ page }) => {
   const errors = collectErrors(page);
   // A phone in landscape, its top to the left.
   const cdp = await page.context().newCDPSession(page);
@@ -142,17 +142,25 @@ test('turning the phone turns the view once Gyroscope is on, and the choice is k
   expect((await player(page)).yaw).toBe(still.yaw);
 
   await page.getByRole('button', { name: 'Pause' }).tap();
-  await page.getByRole('button', { name: 'Gyroscope: Off' }).tap();
-  await expect(page.getByRole('button', { name: 'Gyroscope: 1×' })).toBeVisible();
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  const sensitivity = page.getByRole('slider', { name: 'Sensitivity' });
+  await expect(sensitivity).toBeDisabled();
+  await page.getByRole('button', { name: 'On', exact: true }).tap();
+  await sensitivity.fill('400');
+  await page.getByRole('button', { name: 'Back' }).tap();
   await page.getByRole('button', { name: 'Resume' }).tap();
   await turnPhone();
   await step(page, 1);
   const turned = await player(page);
-  expect(turned.yaw).toBeGreaterThan(still.yaw + 0.1);
+  // Two or three 50 ms gaps at 90°/s are 9° to 14° of phone: four times that of view.
+  expect(turned.yaw).toBeGreaterThan(still.yaw + 0.5);
   expect(turned.pitch).toBeCloseTo(still.pitch, 5);
 
+  // The choice is kept for the next visit.
   await boot(page, `${server.url}/?e2e=1`);
-  await expect(page.getByRole('button', { name: 'Gyroscope: 1×' })).toBeVisible();
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  await expect(page.getByRole('button', { name: 'On', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(sensitivity).toHaveValue('400');
   expect(errors).toEqual([]);
 });
 

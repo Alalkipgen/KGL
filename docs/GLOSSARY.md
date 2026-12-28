@@ -37,6 +37,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Debug HUD | `?debug=1` overlay refreshed at 4 Hz: frame times, draw calls, triangles, render size, GPU, lat/lon, Look Probe, recent errors | `src/ui/` |
 | Look Probe | Debug HUD line naming the building in the crosshair (id, height) through `WorldQuery.raycast` | `src/ui/` |
 | Bench Walk | `?bench=1`: 90 s scripted walk on a fixed Road Graph loop, then Copy JSON | `src/ui/` |
+| Settings Screen | What the player can change, kept on the phone; opens from Tap to Start and Pause | `src/ui/` |
 
 ### Map data and Map Builder — `tools/map-builder/`, `data/`
 

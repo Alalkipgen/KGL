@@ -3,13 +3,14 @@
  * (alpha its X, beta its Y, in degrees per second), so they are turned to the screen's axes first.
  */
 
-/** Sensitivities to pick from: camera turn per phone turn. 0 is off. */
-export const GYRO_LEVELS = [0, 1, 2, 3];
 /** Slower than this, in degrees per second, is eased off, so a resting hand does not drift. */
 const STEADY = 1.5;
 const DEGREE = Math.PI / 180;
 
-/** Adds `seconds` of rotation to `out`; `angle` is how far the screen is turned from the phone's own. */
+/**
+ * Adds `seconds` of rotation to `out`: `angle` is how far the screen is turned from the phone's own,
+ * `scale` the camera turn per phone turn.
+ */
 export function addGyro(
   out: { turn: number; tilt: number },
   alpha: number,

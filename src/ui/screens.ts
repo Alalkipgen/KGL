@@ -1,27 +1,41 @@
 import threeLicense from '../../node_modules/three/LICENSE?raw';
 import workboxLicense from '../../node_modules/workbox-window/LICENSE?raw';
 import { el } from './dom';
-import type { GyroSetting } from './gyro-setting';
 import { strings } from './strings';
 
 export interface ScreenActions {
   start: () => void;
   resume: () => void;
   pause: () => void;
-  /** Present on phones and tablets only. */
-  gyro?: GyroSetting;
+  /** Rows of the Settings Screen; left out where there is nothing to set. */
+  settings?: Node[];
 }
 
-/** Loading, Tap to Start, Pause, Credits Screen, Update Prompt and the Offline Ready badge. */
+/** Loading, Tap to Start, Pause, Settings and Credits Screens, Update Prompt, Offline Ready badge. */
 export function createScreens(root: HTMLElement, actions: ScreenActions) {
   let update: (() => void) | undefined;
-  let creditsReturn: HTMLElement;
+  /** Where Back on the Settings or Credits Screen returns to. */
+  let returnTo: HTMLElement;
 
-  const credits = () => {
-    creditsReturn = start.hidden ? pause : start;
-    creditsReturn.hidden = true;
-    creditsScreen.hidden = false;
+  const open = (next: HTMLElement) => {
+    returnTo = start.hidden ? pause : start;
+    returnTo.hidden = true;
+    next.hidden = false;
   };
+  const backButton = (from: () => HTMLElement) =>
+    el('button', {
+      text: strings.back,
+      onClick: () => {
+        from().hidden = true;
+        returnTo.hidden = false;
+      },
+    });
+  const menu = () => [
+    ...(actions.settings
+      ? [el('button', { text: strings.settings, onClick: () => open(settingsScreen) })]
+      : []),
+    el('button', { text: strings.credits, onClick: () => open(creditsScreen) }),
+  ];
   const updateButton = () =>
     el(
       'div',
@@ -35,19 +49,6 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     return node;
   };
 
-  const gyroButtons: HTMLButtonElement[] = [];
-  const gyroButton = () => {
-    const { gyro } = actions;
-    if (!gyro) return [];
-    const button = el('button', {
-      text: gyro.label(),
-      onClick: () =>
-        void gyro.next().then(() => gyroButtons.forEach((each) => (each.textContent = gyro.label()))),
-    });
-    gyroButtons.push(button);
-    return [button];
-  };
-
   const startUpdate = updateButton();
   const pauseUpdate = updateButton();
   startUpdate.hidden = pauseUpdate.hidden = true;
@@ -57,21 +58,13 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     el('h1', { text: strings.title }),
     el('p', { text: strings.tagline }),
     el('button', { class: 'primary', text: strings.start, onClick: actions.start }),
-    ...gyroButton(),
-    el('button', { text: strings.credits, onClick: credits }),
+    ...menu(),
     startUpdate,
   );
   const resume = el('button', { class: 'primary', text: strings.resume, onClick: actions.resume });
   const notice = el('p', { text: strings.restoring });
   notice.hidden = true;
-  const pause = screen(
-    el('h2', { text: strings.paused }),
-    notice,
-    resume,
-    ...gyroButton(),
-    el('button', { text: strings.credits, onClick: credits }),
-    pauseUpdate,
-  );
+  const pause = screen(el('h2', { text: strings.paused }), notice, resume, ...menu(), pauseUpdate);
   const creditsScreen = screen(
     el(
       'div',
@@ -82,13 +75,12 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
       el('pre', { text: `three.js\n${threeLicense}\nWorkbox\n${workboxLicense}` }),
       el('p', { text: `${strings.build} ${__APP_COMMIT__}` }),
     ),
-    el('button', {
-      text: strings.back,
-      onClick: () => {
-        creditsScreen.hidden = true;
-        creditsReturn.hidden = false;
-      },
-    }),
+    backButton(() => creditsScreen),
+  );
+  const settingsScreen = screen(
+    el('h2', { text: strings.settings }),
+    ...(actions.settings ?? []),
+    backButton(() => settingsScreen),
   );
 
   const pauseButton = el('button', { class: 'pause-button', text: 'II', onClick: actions.pause });
@@ -96,7 +88,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   const offlineReady = el('div', { class: 'offline-ready', text: strings.offlineReady });
   pauseButton.hidden = offlineReady.hidden = true;
 
-  root.append(offlineReady, pauseButton, loading, start, pause, creditsScreen);
+  root.append(offlineReady, pauseButton, loading, start, pause, settingsScreen, creditsScreen);
 
   return {
     showLoading() {
@@ -111,12 +103,12 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
       showError(root, message);
     },
     showPlaying() {
-      start.hidden = pause.hidden = creditsScreen.hidden = true;
+      start.hidden = pause.hidden = settingsScreen.hidden = creditsScreen.hidden = true;
       pauseButton.hidden = false;
     },
     showPause() {
       pauseButton.hidden = true;
-      if (creditsScreen.hidden) pause.hidden = false;
+      if (settingsScreen.hidden && creditsScreen.hidden) pause.hidden = false;
     },
     /** Play is over for good, as after the Bench Walk: nothing left to pause. */
     showFinished() {
