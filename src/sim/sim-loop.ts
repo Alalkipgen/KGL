@@ -23,23 +23,41 @@ export interface Actor {
   /** Radians, positive upwards. */
   pitch: number;
   radius: number;
+  /** Share of walking speed, and the eye height: crouching and scoping change them. */
+  pace: number;
+  eye: number;
 }
 
 export function createSim(
   query: Pick<WorldQuery, 'moveCircle'>,
   start: { x: number; z: number; yaw: number },
+  /** Runs after each step, as Wave Survival does. */
+  after?: (intent: Intent, seconds: number) => void,
 ) {
-  const player: Actor = { x: start.x, z: start.z, yaw: start.yaw, pitch: 0, radius: PLAYER_RADIUS };
+  const player: Actor = {
+    x: start.x,
+    z: start.z,
+    yaw: start.yaw,
+    pitch: 0,
+    radius: PLAYER_RADIUS,
+    pace: 1,
+    eye: EYE_HEIGHT,
+  };
   const previous = { x: start.x, z: start.z };
   const drawn = { x: start.x, y: EYE_HEIGHT, z: start.z, yaw: start.yaw, pitch: 0 };
   let spare = 0;
 
-  function step({ right, forward, sprint }: Intent) {
+  function step(intent: Intent) {
+    move(intent);
+    after?.(intent, STEP);
+  }
+
+  function move({ right, forward, sprint }: Intent) {
     previous.x = player.x;
     previous.z = player.z;
     const length = Math.hypot(right, forward);
     if (!length) return;
-    const metres = ((sprint ? SPRINT_SPEED : WALK_SPEED) * STEP * Math.min(1, length)) / length;
+    const metres = ((sprint ? SPRINT_SPEED : WALK_SPEED) * player.pace * STEP * Math.min(1, length)) / length;
     const sin = Math.sin(player.yaw);
     const cos = Math.cos(player.yaw);
     const dx = (right * cos - forward * sin) * metres;
@@ -59,12 +77,22 @@ export function createSim(
     drawn.z = previous.z + (player.z - previous.z) * share;
     drawn.yaw = player.yaw;
     drawn.pitch = player.pitch;
+    drawn.y = player.eye;
     return drawn;
   }
 
   return {
     player,
     eye,
+    /** Puts the player somewhere else, as a new fight does. */
+    place(to: { x: number; z: number; yaw: number }) {
+      player.x = previous.x = to.x;
+      player.z = previous.z = to.z;
+      player.yaw = to.yaw;
+      player.pitch = 0;
+      player.pace = 1;
+      player.eye = EYE_HEIGHT;
+    },
     /** One frame: applies the look and as many steps as `seconds` holds. The returned eye is reused. */
     advance(seconds: number, intent: Intent) {
       look(intent);

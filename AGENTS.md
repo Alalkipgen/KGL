@@ -44,8 +44,8 @@ CI and the preview deploy are the whole test bench before the phone.
 | `src/world/` | `geo` | the Three.js scene graph (`Object3D`, `Mesh`, `Scene`, loaders, renderer), DOM; runs in Node |
 | `src/sim/` | `geo`, `world` | `Object3D` and the scene graph, DOM |
 | `src/render/` | `three`, `geo`, `world` (read), sim state (read) | writes to sim state, `input` |
-| `src/input/` | sim `Intent` types | `three`, `render` |
-| `src/ui/` | sim and render stats (read), `input` settings | scene graph changes |
+| `src/input/` | sim `Intent` types and `ACTION` bits | `three`, `render` |
+| `src/ui/` | sim state and tables (read), render stats (read), `input` settings | scene graph changes |
 | `tools/map-builder/` | `src/geo/`, `src/world/`, Node | `src/render/`, `src/ui/` |
 
 The `check` job enforces this table with `no-restricted-imports` once `src/` exists.

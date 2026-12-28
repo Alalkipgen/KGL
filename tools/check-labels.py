@@ -47,6 +47,7 @@ NOT_LABELS = [
     (r"G\d{1,3}", r"Mali|Adreno|Helio|MediaTek|Tensor|Exynos|GPU"),       # GPUs and SoCs
     (r"T\d{3}", r"Unisoc|Tiger|Spreadtrum"),                              # SoCs
     (r"P\d{2}", r"Helio|MediaTek"),                                       # SoCs
+    (r"M4|G3", r"'(?:M4|G3)'|^\s*(?:M4|G3):|(?i:weapon|rifle|scope)"),       # weapon names
 ]
 SVG_PATH = re.compile(r'\bd="[^"]*"')                                     # inline SVG path data
 
@@ -163,14 +164,15 @@ def check_branch(name):
 
 def self_test():
     text_hit = ["Gate 1 exit", "finish gate-1", "PR2a", "PR #12", "see pr 3", "PR 1–3", "T3 done", "D12",
-                "D-07", "Phase 1", "phase_2 code", "Step 2: build", "Milestone A", "§3", "KGL-12",
+                "D-07", "M4 done", "Phase 1", "phase_2 code", "Step 2: build", "Milestone A", "§3", "KGL-12",
                 "pull request 12", "(G1)", "Sprint 4", "Task 7b", "decision 9"]
     text_pass = ["Walk-Test Milestone", "World Pack", "p95 frame time", "P95 under 20 ms", "WGS84",
                  "WebGL2", "2.5D grid DDA", "Myanmar 4G CGNAT", "Mali-G52 GPU", "Galaxy S23", "Helio G85",
                  "Unisoc T606", "UTF-8 and SHA-256", "Closes #12", "move 0.1 m per step", "a step 0.2 m long",
                  "1u=1m", "S=24.1889, W=94.2914", "hFOV=95°", "World Pack format v1", "e2e job", "60Hz",
                  "2048² raster", "color #D3D3D3", '<path d="M3 2L4 5"/>', "Gate No. 2 crossing",
-                 "at most 5 steps per frame", "gateway 3", "PRs welcome", "x86", "a 3D city"]
+                 "at most 5 steps per frame", "gateway 3", "PRs welcome", "x86", "a 3D city", "name: 'M4',",
+                 "  G3: { muzzle: [0, 1] },", "rifles M4, MK416 and G3"]
     path_hit = ["docs/phase-1.md", "src/pr2/world.ts", "tools/t3-fix.py", "notes/gate_2.md", "a/step3.ts"]
     path_pass = ["src/world/WorldQuery.ts", "public/icons/pwa-512.png", "docs/GLOSSARY.md", "tests/p95.json",
                  "src/render/e2e-hooks.ts", "tools/check-labels.py", "data/raw/osm-tamu.json"]

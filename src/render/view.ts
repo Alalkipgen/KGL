@@ -15,10 +15,11 @@ import {
 import { CORE_HALF } from '../geo/areas';
 import { GROUND_COLOUR } from '../world/format';
 import type { City } from './city';
+import type { CombatView } from './combat-view';
 import { groundMaterial } from './materials';
 import type { Pose } from './poses';
 import { createSky } from './sky';
-import { pixelRatio, verticalFov } from './view-size';
+import { HORIZONTAL_FOV, pixelRatio, verticalFov } from './view-size';
 
 // Fog and sky share one colour, so the ground fades into the horizon with no hard edge.
 const SKY = 0xb8c4cc;
@@ -87,9 +88,25 @@ export function createView(canvas: HTMLCanvasElement) {
     );
     for (const mesh of chunkMeshes) mesh.visible = frustum.intersectsBox(mesh.geometry.boundingBox!);
   };
+  // The Weapon in hand is a second pass over the city, so it never sinks into a wall.
+  let combat: CombatView | undefined;
+  let zoom = 1;
+  renderer.info.autoReset = false;
   const render = () => {
     cull();
+    renderer.info.reset();
     renderer.render(scene, camera);
+    if (!combat?.viewModel.visible) return;
+    renderer.autoClear = false;
+    renderer.clearDepth();
+    renderer.render(combat.viewModel.scene, combat.viewModel.camera);
+    renderer.autoClear = true;
+  };
+  /** The vertical FOV for the screen's aspect, narrowed by a scope. */
+  const fov = () => {
+    const half = Math.tan((HORIZONTAL_FOV * Math.PI) / 360) / zoom;
+    camera.fov = verticalFov(camera.aspect, (Math.atan(half) * 360) / Math.PI);
+    camera.updateProjectionMatrix();
   };
 
   return {
@@ -114,6 +131,18 @@ export function createView(canvas: HTMLCanvasElement) {
       camera.position.set(x, y, z);
       camera.rotation.set(pitch, yaw, 0);
     },
+    /** Magnifies the world, as a scope does. */
+    setZoom(to: number) {
+      if (to === zoom) return;
+      zoom = to;
+      fov();
+    },
+    /** Adds the Bots, effects and Weapon of Wave Survival. */
+    addCombat(view: CombatView) {
+      combat = view;
+      scene.add(...view.meshes);
+      view.viewModel.resize(camera.aspect);
+    },
     /** Three.js's own draw call and triangle counters of the last frame, without a new object. */
     drawn: () => renderer.info.render,
     /** Writes the eye position and the unit view direction, for the Look Probe. */
@@ -131,8 +160,8 @@ export function createView(canvas: HTMLCanvasElement) {
       renderer.setPixelRatio(pixelRatio(width, height, window.devicePixelRatio));
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
-      camera.fov = verticalFov(camera.aspect);
-      camera.updateProjectionMatrix();
+      fov();
+      combat?.viewModel.resize(camera.aspect);
     },
     stats(): RenderStats {
       return {

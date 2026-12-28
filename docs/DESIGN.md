@@ -39,15 +39,25 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
 - **Look Drag.** 0.22° per dp (*tune*), scaled by the touch sensitivity in the Settings Screen (10 to
   300 %), pitch clamped to ±80°, no smoothing, no acceleration; deltas summed and applied once per frame.
   Mouse look is 0.12° per pixel (*tune*).
-- **Settings Screen.** Opens from Tap to Start and Pause on touch screens: touch sensitivity, Gyroscope
-  On/Off and gyro sensitivity, all kept on the phone, 100 % to start.
+- **Settings Screen.** Opens from Tap to Start, Pause and the gear button during play: touch sensitivity,
+  Gyroscope On/Off, gyro sensitivity, Scope sensitivity, Auto Fire, sound and Button Layout, all kept on
+  the phone, 100 % to start.
+- **Combat buttons** (Wave Survival). Fire on the right, under the thumb, also drags the look; round it
+  Aim, the Scope chip, crouch, reload, throw, next throwable, medkit, Shield Wall and Airstrike. A finger
+  on Fire gives the look to a new drag, so claw grips can hold Fire and aim. Left Fire sits under the left
+  forefinger when on.
+- **Button Layout.** "Customize buttons" in the Settings Screen: drag any button or the Minimap, set size
+  (60–180 %) and opacity (20–100 %), hide all but Fire, or start from a 2, 3 or 4 finger grip. The editor
+  panel drags out of the way. Kept on the phone.
 - **Gyro Look.** Turning the phone turns the camera, added to Look Drag. Off until turned on; gyro
   sensitivity is 10 to 400 % camera turn per phone turn (*tune*). Rates under 1.5°/s are eased
   off, so a resting hand does not drift. Ignored while paused.
 - **Input Reset.** `pointercancel`, `lostpointercapture`, `blur` and `visibilitychange` clear every
   pointer and the Intent, so nothing keeps running after a notification shade, app switch or call.
 - **Desktop Controls.** WASD to move, Shift to sprint, mouse look with Pointer Lock (click to lock; Esc
-  releases and opens Pause). Single mouse deltas above 200 px are dropped as spikes.
+  releases and opens Pause). Single mouse deltas above 200 px are dropped as spikes. In Wave Survival: left
+  button fires, right button or Q aims, digits and wheel pick Weapons, R reload, G throw, T next
+  throwable, E next Scope, C crouch, F medkit, V Shield Wall, B Airstrike, X previous Weapon.
 
 ## Movement
 
@@ -58,7 +68,7 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
 | Walk speed | 3.5 m/s (*tune*) |
 | Sprint speed | 6.0 m/s (*tune*) |
 
-No head bob and no camera shake.
+Crouching lowers the eye to 1.15 m; crouching, aiming and healing slow the walk. No head bob and no camera shake.
 
 ## HUD
 
@@ -70,8 +80,9 @@ No head bob and no camera shake.
   only).
 - **Bench Walk** (`?bench=1`). A full-screen countdown, then the 90 s walk with only a progress bar; at the
   end a result card: which run it was (cold, 5 min, 10 min) and **Copy JSON**.
-- **Combat HUD** (Combat Milestone). Health and wave top left, ammo and Fire bottom right inside the Look
-  Drag zone, Minimap top right below Pause. Nothing over the joystick zone.
+- **Combat HUD** (Wave Survival). Minimap top left, wave and score top middle, armour, health and Weapon
+  bottom middle, buttons on the right. Tapping the Weapon opens the picker; the Scope chip opens the Scopes.
+  Hit marks, a red arc toward whoever hit, and an Enemy Airstrike warning with red rings on the ground.
 
 ## Visual style
 
@@ -89,7 +100,7 @@ Low-poly, flat-shaded Tamu in hazy daylight; readable at 350 m, cheap to draw.
   pops.
 - **Sky.** A blue gradient with still heaped clouds and two ridges of blue-grey hills, higher to the west,
   fading into the fog colour at the horizon. Edges are antialiased.
-- **Plants and poles**, from the owner's street photos: big shade trees with broad crowns along the
+- **Plants and poles**, from the owner's street photos, as leaf cards from the Leaf Atlas: big shade trees with broad crowns along the
   streets, trees, bananas, bamboo and toddy palms in yards and groves, and concrete utility poles with
   sagging wires. Looks only: they are not in the World Pack, so they do not block the player or a shot.
 - **Buildings.** 1 storey under 80 m², 1–2 storeys under 250 m², 2–3 above, picked by the stable hash;
@@ -119,9 +130,9 @@ Low-poly, flat-shaded Tamu in hazy daylight; readable at 350 m, cheap to draw.
 
 ## Audio
 
-- None in the Walk-Test Milestone.
-- Combat Milestone: one `AudioContext`, resumed inside the Tap to Start tap; short bundled sounds in the
-  precache; suspended when the page is hidden. The iPhone mute switch silences Web Audio; that is accepted.
+- None in Free Walk.
+- Wave Survival: one `AudioContext`, unlocked by a tap; sounds synthesised in code, quieter and panned with
+  distance; suspended when the page is hidden. The iPhone mute switch silences Web Audio; that is accepted.
 
 ## Accessibility
 

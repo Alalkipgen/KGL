@@ -29,10 +29,10 @@ clear error screen, never a blank canvas.
 |---|---|---|
 | `src/geo/` | Local projection and inverse, map areas, `signedAreaXZ`, winding and segment helpers | browser, Node, Map Builder |
 | `src/world/` | World Pack format, reader and loader; `WorldQuery`: `moveCircle`, `raycast`, `isBlocked`, `spawns` | browser, Node |
-| `src/sim/` | Sim Loop (fixed 60 Hz), Actors, Intent, later the match loop | browser, Node |
-| `src/render/` | WebGLRenderer, camera, fog, Render Pack and Ground Raster loading, CI Poses, Pixel Cap, Frame Cap, Context Resume | browser |
+| `src/sim/` | Sim Loop (fixed 60 Hz), Actors, Intent, Wave Survival: Weapons, Bots and their paths | browser, Node |
+| `src/render/` | WebGLRenderer, camera, fog, Render Pack and Ground Raster loading, Leaf Atlas, Combat View, Viewmodel, CI Poses, Pixel Cap, Frame Cap, Context Resume | browser |
 | `src/input/` | Touch and desktop events → Intent; Floating Joystick, Edge Sprint, Look Drag, Gyro Look, Input Reset | browser |
-| `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Settings Screen, Debug HUD, Look Probe, Bench Walk, Update Prompt, Offline Ready, Credits Screen | browser |
+| `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Settings Screen, Combat HUD, Button Layout, Scope Overlay, Minimap, Game Sound, Debug HUD, Look Probe, Bench Walk, Update Prompt, Offline Ready, Credits Screen | browser |
 | `tools/map-builder/` | Raw Map Data → packs, Map Report | Node (CI) |
 
 `src/main.ts` wires the modules together; `src/test-hooks.ts` exposes `window.__kgl` for CI.
@@ -42,7 +42,8 @@ clear error screen, never a blank canvas.
 1. `input` turns pointer, key and motion events since the last frame into one Intent. In a Bench Walk the steering
    in `src/sim/route.ts` writes it instead, along a loop found once on the Road Graph.
 2. `sim` applies the look, then runs as many fixed 60 Hz steps as the elapsed time needs (at most 5; extra
-   time is dropped). Movement goes through `WorldQuery.moveCircle`.
+   time is dropped). Movement goes through `WorldQuery.moveCircle`; in Wave Survival each step then runs
+   the fight and collects events for the Combat View, Game Sound and Combat HUD.
 3. `sim` hands `render` the eye between the last two steps; `render` draws it behind the Frame Cap.
 4. `ui` refreshes the Debug HUD at 4 Hz with `textContent` only.
 
@@ -113,6 +114,14 @@ Little-endian; every section starts on a 4-byte boundary.
 Actors stand on flat ground with eyes at ~1.7 m and every building is ≥ 3 m tall, so line of sight
 between actors is decided in 2D. Heights matter only for shots aimed upward.
 
+## Wave Survival
+
+`src/sim/combat.ts` holds the whole fight as plain data in fixed pools (Bots, projectiles, zones, walls,
+pickups), so a step allocates nothing and runs in Node; a seeded random makes a fight replayable in tests.
+`src/sim/nav.ts` gives every Road Graph node its distance to the player (Dijkstra, every 0.5 s); a Bot walks
+to the closer neighbour until it sees the player, then fights. Sight and shots use `WorldQuery.raycast`;
+smoke and Shield Walls also block them.
+
 ## Render Pack (`render-pack.glb`) and Ground Raster
 
 - One GLB with up to 64 chunk nodes `chunk-c-r` (empty squares have none), one primitive each: `POSITION` f32 world metres, `COLOR_0`
@@ -121,14 +130,15 @@ between actors is decided in 2D. Heights matter only for shots aimed upward.
   (`SURFACE` in `src/world/format.ts`). A chunk past 65,535 vertices is split into two primitives.
 - A points node `props-c-r` per chunk with props: `POSITION` (x, 0, z) and `_PROP`, four bytes each (`PROP`
   in `src/world/format.ts`). The loader builds them from a few templates and merges them into the chunk
-  meshes, with u32 indices and no extra draw call.
+  meshes, with u32 indices and no extra draw call. Leaves are cards with a second UV into the Leaf Atlas,
+  cut out in the same shader.
 - One shared material, `MeshBasicMaterial` with vertex colours and a surface shader added with
   `onBeforeCompile`; Baked Lighting supplies all shading. No lights, no shadow maps.
 - `ground.webp`: 2048² over the Tamu Core (~1 m per pixel), sRGB, mipmaps, anisotropy up to 8, on one
   ground mesh made at runtime. A plain ground-coloured surround runs from the core edge out past the fog.
   Both get grain from their shader. The sky is one box drawn at the far plane after the city.
-- Draw calls: at most 14 chunks in any view from a road + ground + surround + sky = 17, leaving room for
-  the Combat Milestone within 25. Triangles from any road node are at most 113k at the 904 × 406 phone
+- Draw calls: at most 14 chunks in any view from a road + ground + surround + sky = 17; Wave Survival adds at
+  most 6 (Bots, effects, Viewmodel), within 25. Triangles from any road node are at most 113k at the 904 × 406 phone
   aspect. Chunks behind the camera are hidden by a box test as well as Three.js's sphere test, which is
   loose for wide, flat chunks.
 - The loader checks the `glTF` and `WEBP` magic and the byte lengths in `packs.json`; a bad pack shows the
