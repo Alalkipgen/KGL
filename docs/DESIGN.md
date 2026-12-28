@@ -36,11 +36,13 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
   with a mouse.
 - **Edge Sprint.** Sprint while the knob is ≥ 90 % out and within 45° of forward; stop below 80 %. The
   ring brightens while sprinting.
-- **Look Drag.** 0.22° per dp (*tune*), pitch clamped to ±80°, no smoothing, no acceleration; deltas
-  summed and applied once per frame. Mouse look is 0.12° per pixel (*tune*).
-- **Gyro Look.** Turning the phone turns the camera, added to Look Drag. Off until turned on in the
-  Settings Screen, which opens from Tap to Start and Pause: On/Off and a sensitivity slider, 10 to 400 %
-  camera turn per phone turn (*tune*, 100 % to start), kept on the phone. Rates under 1.5°/s are eased
+- **Look Drag.** 0.22° per dp (*tune*), scaled by the touch sensitivity in the Settings Screen (10 to
+  300 %), pitch clamped to ±80°, no smoothing, no acceleration; deltas summed and applied once per frame.
+  Mouse look is 0.12° per pixel (*tune*).
+- **Settings Screen.** Opens from Tap to Start and Pause on touch screens: touch sensitivity, Gyroscope
+  On/Off and gyro sensitivity, all kept on the phone, 100 % to start.
+- **Gyro Look.** Turning the phone turns the camera, added to Look Drag. Off until turned on; gyro
+  sensitivity is 10 to 400 % camera turn per phone turn (*tune*). Rates under 1.5°/s are eased
   off, so a resting hand does not drift. Ignored while paused.
 - **Input Reset.** `pointercancel`, `lostpointercapture`, `blur` and `visibilitychange` clear every
   pointer and the Intent, so nothing keeps running after a notification shade, app switch or call.

@@ -115,6 +115,30 @@ test('one thumb walks while the other looks, and a cancelled touch lets go', asy
   expect(errors).toEqual([]);
 });
 
+test('the touch sensitivity sets how far a thumb turns the view, and is kept', async ({ page }) => {
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1`);
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  await page.getByRole('slider', { name: 'Touch sensitivity' }).fill('200');
+  await page.getByRole('button', { name: 'Back' }).tap();
+  await page.getByRole('button', { name: 'Tap to Start' }).tap();
+  const still = await player(page);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
+  await touch('touchStart', [600, 200]);
+  await touch('touchMove', [700, 200]);
+  await touch('touchEnd');
+  await step(page, 1);
+  // 100 dp at twice 0.22° per dp, to the right.
+  expect((await player(page)).yaw).toBeCloseTo(still.yaw - (44 * Math.PI) / 180, 2);
+
+  await boot(page, `${server.url}/?e2e=1`);
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  await expect(page.getByRole('slider', { name: 'Touch sensitivity' })).toHaveValue('200');
+  expect(errors).toEqual([]);
+});
+
 test('turning the phone turns the view once Gyroscope is on in Settings', async ({ page }) => {
   const errors = collectErrors(page);
   // A phone in landscape, its top to the left.
@@ -143,7 +167,7 @@ test('turning the phone turns the view once Gyroscope is on in Settings', async 
 
   await page.getByRole('button', { name: 'Pause' }).tap();
   await page.getByRole('button', { name: 'Settings' }).tap();
-  const sensitivity = page.getByRole('slider', { name: 'Sensitivity' });
+  const sensitivity = page.getByRole('slider', { name: 'Gyro sensitivity' });
   await expect(sensitivity).toBeDisabled();
   await page.getByRole('button', { name: 'On', exact: true }).tap();
   await sensitivity.fill('400');

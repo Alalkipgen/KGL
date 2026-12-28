@@ -47,6 +47,7 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
   const held = new Set<string>();
   /** Look gathered since the last read. */
   const pending = { turn: 0, tilt: 0 };
+  let touch = 1;
   let gyro = 0;
   let lastMotion = 0;
 
@@ -116,8 +117,8 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
       knob.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
       ring.classList.toggle('sprint', stick.sprint);
     } else if (event.pointerId === lookPointer) {
-      pending.turn -= (event.clientX - last.x) * TOUCH_LOOK;
-      pending.tilt -= (event.clientY - last.y) * TOUCH_LOOK;
+      pending.turn -= (event.clientX - last.x) * TOUCH_LOOK * touch;
+      pending.tilt -= (event.clientY - last.y) * TOUCH_LOOK * touch;
       [last.x, last.y] = [event.clientX, event.clientY];
     }
   });
@@ -168,6 +169,10 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
       if (on) return;
       reset();
       if (locked) document.exitPointerLock();
+    },
+    /** Look Drag sensitivity: 1 is the standard turn per dp. */
+    setTouch(scale: number) {
+      touch = scale;
     },
     /** Gyro Look sensitivity; 0 turns it off. */
     setGyro(scale: number) {

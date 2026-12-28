@@ -198,11 +198,11 @@ button.chosen {
   display: flex;
   align-items: center;
   gap: 12px;
-  width: min(440px, 100%);
+  width: min(520px, 100%);
 }
 
 .setting > span {
-  width: 110px;
+  width: 160px;
   text-align: left;
 }
 

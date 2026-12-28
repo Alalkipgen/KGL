@@ -29,8 +29,9 @@ export const strings = {
   copyJson: 'Copy JSON',
   copied: 'Copied',
   settings: 'Settings',
+  touchSensitivity: 'Touch sensitivity',
   gyro: 'Gyroscope',
-  sensitivity: 'Sensitivity',
+  gyroSensitivity: 'Gyro sensitivity',
   on: 'On',
   off: 'Off',
 } as const;

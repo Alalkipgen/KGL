@@ -102,15 +102,20 @@ function run(view: View) {
   const guard = createBackGuard(pause);
   const controls = createControls(canvas, root, pause);
   const settings = loadSettings();
-  const applySettings = () => controls.setGyro(settings.gyro ? settings.gyroSensitivity / 100 : 0);
+  const applySettings = () => {
+    controls.setTouch(settings.touchSensitivity / 100);
+    controls.setGyro(settings.gyro ? settings.gyroSensitivity / 100 : 0);
+  };
   applySettings();
-  // Gyro Look is offered where there is a finger to tap it and a motion sensor to ask.
-  const hasGyro = 'DeviceMotionEvent' in window && matchMedia('(pointer: coarse)').matches;
+  // Settings are for touch screens; the Gyroscope rows also need a motion sensor to ask.
+  const ask = 'DeviceMotionEvent' in window ? askMotion : undefined;
   const screens = createScreens(root, {
     start: play,
     resume: play,
     pause,
-    settings: hasGyro ? settingsRows(settings, askMotion, applySettings) : undefined,
+    settings: matchMedia('(pointer: coarse)').matches
+      ? settingsRows(settings, applySettings, ask)
+      : undefined,
   });
 
   document.addEventListener('keydown', (event) => event.key === 'Escape' && pause());

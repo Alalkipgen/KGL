@@ -75,6 +75,8 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
 - Walking: keyboard, then two-finger touch through CDP `Input.dispatchTouchEvent` (joystick and look at
   once); the player moves and never enters a ring.
 - Input Reset: a cancelled touch mid-drag stops movement, and Pause drops a held key.
+- Settings Screen: a higher touch sensitivity turns the view further for the same drag, and survives a
+  reload.
 - Gyro Look: made-up `devicemotion` events turn nothing while it is off and turn the view once it is on
   in the Settings Screen; On and the sensitivity survive a reload.
 - Context Resume: `loseContext()` shows Pause; restore and tap redraw a non-blank frame.
