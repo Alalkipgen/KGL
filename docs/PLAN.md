@@ -18,7 +18,8 @@ names in [GLOSSARY.md](GLOSSARY.md).
   Bench Walk. Trees and poles do not block the player yet.
 - Cold Bench Walk on a Redmi Note 13 Pro (Adreno 710), build 2585538: 60 fps, frame p95 16.8 ms, no long
   frames, 0.7 s to load, at most 10 draw calls. One view on the loop drew 204,604 triangles, above 200k.
-- Gyro Look is on `work/gyro-look`, waiting for its phone check.
+- Gyro Look is merged, with a Settings Screen for Gyroscope On/Off and sensitivity.
+- Later: open the Settings Screen from a button during play too, and add a Look Drag sensitivity to it.
 - Next: the Walk-Test: the run after 10 min of walking, the manual checks and a low-end phone.
 
 ## Walk-Test Milestone
