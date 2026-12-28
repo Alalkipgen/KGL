@@ -15,6 +15,10 @@ const MAX_DEVIATION = 1e-3;
 const MAX_IOU = 0.3;
 const STOREY = 3;
 
+export type RoofShape = 'gable' | 'hip' | 'flat' | 'stupa';
+
+export type WallStyle = 'market' | 'hospital';
+
 export interface Footprint {
   ring: Ring;
   x: number;
@@ -25,6 +29,9 @@ export interface Footprint {
   neutral: boolean;
   /** Set by a Landmark Override, for the Render Pack. */
   color: string | null;
+  roof?: RoofShape;
+  roofColor?: string;
+  style?: WallStyle;
 }
 
 export interface FootprintStats {

@@ -7,8 +7,12 @@ const DIST = 'dist';
 const PRECACHE_LIMIT = 7_000_000;
 const FILE_LIMIT = 8 * 1024 * 1024;
 const JS_GZIP_LIMIT = 300_000;
-const WORLD_PACK_LIMIT = 1_000_000;
-const PACKS = ['packs/world-pack.bin', 'packs/packs.json'];
+const PACK_LIMITS = [
+  ['packs/world-pack.bin', 'World Pack', 1_000_000],
+  ['packs/render-pack.glb', 'Render Pack', 3_000_000],
+  ['packs/ground.webp', 'Ground Raster', 1_500_000],
+];
+const PACKS = [...PACK_LIMITS.map(([file]) => file), 'packs/packs.json'];
 // Served from the network only: the service worker itself, the 404 page and CI screenshots.
 const NOT_PRECACHED = [/^sw\.js$/, /^workbox-[\w-]+\.js$/, /^404\.html$/, /^ci\//];
 
@@ -33,13 +37,16 @@ for (const pack of PACKS) {
 }
 
 const total = [...precached].reduce((sum, file) => sum + size(file), 0);
-const worldPack = existsSync(join(DIST, PACKS[0])) ? size(PACKS[0]) : 0;
+const packs = PACK_LIMITS.map(([file, name, limit]) => {
+  const bytes = existsSync(join(DIST, file)) ? size(file) : 0;
+  return { name, bytes, limit };
+});
 const script = files
   .filter((file) => file.endsWith('.js'))
   .reduce((sum, file) => sum + gzipSync(readFileSync(join(DIST, file))).length, 0);
 if (total > PRECACHE_LIMIT) problems.push('precache is over budget');
 if (script > JS_GZIP_LIMIT) problems.push('JavaScript is over budget');
-if (worldPack > WORLD_PACK_LIMIT) problems.push('World Pack is over budget');
+for (const { name, bytes, limit } of packs) if (bytes > limit) problems.push(`${name} is over budget`);
 
 const kb = (bytes) => `${(bytes / 1000).toFixed(1)} KB`;
 const report = [
@@ -47,7 +54,7 @@ const report = [
   '|---|---|---|',
   `| Precache total (${precached.size} files) | ${kb(total)} | ${kb(PRECACHE_LIMIT)} |`,
   `| JavaScript, gzip | ${kb(script)} | ${kb(JS_GZIP_LIMIT)} |`,
-  `| World Pack | ${kb(worldPack)} | ${kb(WORLD_PACK_LIMIT)} |`,
+  ...packs.map(({ name, bytes, limit }) => `| ${name} | ${kb(bytes)} | ${kb(limit)} |`),
   ...problems.map((problem) => `\n- **Fail:** ${problem}`),
 ].join('\n');
 console.log(report);

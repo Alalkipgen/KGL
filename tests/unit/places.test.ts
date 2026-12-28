@@ -105,13 +105,16 @@ describe('Landmark Overrides', () => {
   it('reads entries and refuses mistakes', () => {
     expect(parseLandmarks('{"overrides": []}')).toEqual([]);
     const one = { name: 'Bank', lat: 24.2, lon: 94.3, height: 9, color: '#aabbcc' };
-    const compound = { name: 'Market', outline: 'way/1', maxStoreys: 1 };
+    const compound = { name: 'Market', outline: 'way/1', maxStoreys: 1, roof: 'gable', style: 'market' };
     for (const ok of [one, compound]) expect(parse(ok)).toEqual([ok]);
     for (const bad of [
       { ...one, name: '' },
       { ...one, lat: 'north' },
       { ...one, height: 2 },
       { ...one, color: 'red' },
+      { ...one, roofColor: 'red' },
+      { ...one, roof: 'dome' },
+      { ...one, style: 'shop' },
       { ...one, heigth: 9 },
       { ...compound, lat: 24.2 },
       { ...compound, outline: 'market' },

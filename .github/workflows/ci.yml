@@ -1,13 +1,15 @@
 name: CI
 
 # Build the packs once, build dist/ once, test that dist/, deploy that dist/. Jobs are described in
-# docs/TESTING.md; update-snapshots arrives with the features it tests.
+# docs/TESTING.md.
 on:
   push:
     branches: ['**']
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, edited]
+  # Run by hand on a branch to refresh the CI Pose baselines.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -78,11 +80,10 @@ jobs:
       - run: npm ci
       - name: Build the World Pack and the Map Report from data/raw/
         run: npm run map
-      - name: The same Raw Map Data builds the same World Pack
+      - name: The same Raw Map Data builds the same packs
         run: |
           npm run map -- --out "$RUNNER_TEMP/packs" --report "$RUNNER_TEMP/report"
-          cmp public/packs/world-pack.bin "$RUNNER_TEMP/packs/world-pack.bin"
-          cmp public/packs/packs.json "$RUNNER_TEMP/packs/packs.json"
+          diff -r public/packs "$RUNNER_TEMP/packs"
       - name: Map Report in the job summary
         run: cat map-report/map-report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
@@ -160,6 +161,13 @@ jobs:
           path: dist
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      # The screenshots and differences, to see why a CI Pose changed.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-results
+          path: test-results
+          if-no-files-found: ignore
 
   offline:
     name: offline
@@ -179,6 +187,35 @@ jobs:
           path: dist
       - run: npx playwright install --with-deps chromium
       - run: npm run offline
+
+  update-snapshots:
+    name: update-snapshots
+    needs: build
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test smoke -g "CI Pose" --update-snapshots
+      - name: Commit the new baselines to the branch
+        run: |
+          git add tests/e2e/baselines
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
+            commit -m "Refresh the CI Pose baselines"
+          git push
 
   deploy:
     name: deploy

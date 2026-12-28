@@ -59,7 +59,8 @@ No head bob and no camera shake.
   the city.
 - **Debug HUD** (`?debug=1`). Top left, monospace 12 dp on a 60 % black panel, refreshed at 4 Hz: fps,
   frame time p50/p95/p99, long frames > 50 ms, draw calls, triangles, render size and pixel ratio, GPU
-  string, lat/lon, chunk, Look Probe, the last 5 errors (kept in memory only).
+  string, lat/lon, chunk, Look Probe (with a dot at the screen centre), the last 5 errors (kept in memory
+  only).
 - **Bench Walk** (`?bench=1`). A full-screen countdown, then the 90 s walk with only a progress bar; at the
   end a result card with **Copy JSON**.
 - **Combat HUD** (Combat Milestone). Health and wave top left, ammo and Fire bottom right inside the Look
@@ -77,20 +78,24 @@ Low-poly, flat-shaded Tamu in hazy daylight; readable at 350 m, cheap to draw.
 - **Buildings.** 1 storey under 80 m², 1–2 storeys under 250 m², 2–3 above, picked by the stable hash;
   3.0 m per storey plus 0.1–0.4 m jitter. Walls from a palette of cream, white, pale yellow, pale green
   and timber brown.
-- **Tamu roofs.** Corrugated metal dominates: zinc grey, rust red, faded blue and green. Near-rectangular
-  footprints up to 150 m² get a gable or hip roof fitted to their oriented box (rise 1.2–2.0 m by hash);
-  larger or irregular footprints get a flat roof with a 0.3 m parapet.
+- **Tamu roofs.** Corrugated metal dominates: rust red and zinc grey, some faded blue and green.
+  Near-rectangular footprints up to 150 m², or up to 14 m wide, get a gable or hip roof fitted to their
+  oriented box (rise 1.2–2.0 m by hash, more on very wide halls); larger or irregular footprints get a flat
+  roof with a 0.3 m parapet. A Landmark Override can set the roof shape and colour.
 - **Landmarks.** Landmark Overrides set height and colour for buildings and compounds the owner names
   (market, hospital, school, pagoda). A pagoda or other religious building keeps its look but stays a
   Neutral Site.
 - **Tamu Market**, from the owner's photos: long one-storey wooden sheds with tall gabled roofs of grey and
   rust corrugated metal, pale mint walls, red-brown posts, green awnings and tarpaulins, sunshades in the
   lanes; an entrance gate of green pillars with gold ornament under a white lattice sign reading
-  မြို့နယ်စည်ပင်သာယာဈေး တမူးမြို့. **Hospital**, from news photos: one storey, cream walls, maroon trim,
-  white window grilles, dark roof. Photos are references only and are not kept in the repository.
-- **Ground Raster.** Ground dry olive green; primary roads dark asphalt, secondary and tertiary grey,
-  residential and service roads laterite red-brown, tracks and paths dusty tan, water muddy olive. Road
-  widths by class: 8, 7, 6, 4.5, 3 and 2 m.
+  မြို့နယ်စည်ပင်သာယာဈေး တမူးမြို့. Drawn so far: gable roofs, red-brown posts, open stall fronts with
+  counters and green or blue awnings; the gate and sunshades are not. **Hospital**, from news photos: one
+  storey, cream walls, maroon trim, white window grilles, dark roof. **Golden pagoda**: a red-brown base
+  and an eight-sided gold stupa. Photos are references only and are not kept in the repository.
+- **Ground Raster.** Ground dry olive green with soft darker and lighter patches, packed earth around
+  buildings; primary roads dark asphalt, secondary and tertiary grey, residential and service roads
+  laterite red-brown, tracks and paths dusty tan, water muddy olive. Road widths by class: 8, 7, 6, 4.5,
+  3 and 2 m.
 - **Colour space.** Palettes are authored in sRGB and converted to linear by Map Builder; the Ground Raster
   texture is tagged sRGB.
 

@@ -31,6 +31,8 @@ export type SiteKind = (typeof SITE_KINDS)[number];
 
 export const ROAD_CLASSES = ['primary', 'secondary', 'tertiary', 'residential', 'service', 'path'] as const;
 export type RoadClass = (typeof ROAD_CLASSES)[number];
+/** Ground colour in sRGB, shared by the Ground Raster and the ground beyond the Tamu Core. */
+export const GROUND_COLOUR = '#7d7f4b';
 /** Road widths in metres, by class (DESIGN.md › Visual style). */
 export const ROAD_WIDTHS: Record<RoadClass, number> = {
   primary: 8,

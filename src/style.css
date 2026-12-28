@@ -109,6 +109,20 @@ pre {
   text-shadow: 0 0 3px #000, 0 0 3px #000;
 }
 
+.crosshair {
+  position: fixed;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 2px #000;
+  pointer-events: none;
+}
+
 .debug-hud {
   position: fixed;
   z-index: 2;

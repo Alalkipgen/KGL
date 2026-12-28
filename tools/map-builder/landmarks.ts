@@ -1,7 +1,7 @@
 /** Landmark Overrides (data/landmarks.json): hand-set heights and colours for places the owner names. */
 import { lonLatToXZ } from '../../src/geo/projection.ts';
 import { pointInRing } from '../../src/geo/rings.ts';
-import { roofJitter, storeyHeight, type Footprint } from './footprints.ts';
+import { roofJitter, storeyHeight, type Footprint, type RoofShape, type WallStyle } from './footprints.ts';
 import type { Place } from './places.ts';
 
 export interface LandmarkOverride {
@@ -15,6 +15,11 @@ export interface LandmarkOverride {
   /** Taller buildings are lowered to this many storeys. */
   maxStoreys?: number;
   color?: string;
+  /** Overrides the roof picked from the footprint shape; a stupa is drawn inside the footprint. */
+  roof?: RoofShape;
+  roofColor?: string;
+  /** Wall details: market posts and awnings, or hospital trim and windows. */
+  style?: WallStyle;
   /** Where the values come from. */
   source?: string;
 }
@@ -29,7 +34,22 @@ export interface AppliedLandmark {
   heights: [number, number];
 }
 
-const KEYS = ['name', 'lat', 'lon', 'outline', 'height', 'maxStoreys', 'color', 'source'];
+const KEYS = [
+  'name',
+  'lat',
+  'lon',
+  'outline',
+  'height',
+  'maxStoreys',
+  'color',
+  'roof',
+  'roofColor',
+  'style',
+  'source',
+];
+const ROOFS: RoofShape[] = ['gable', 'hip', 'flat', 'stupa'];
+const STYLES: WallStyle[] = ['market', 'hospital'];
+const COLOUR = /^#[0-9a-f]{6}$/i;
 
 export function parseLandmarks(text: string): LandmarkOverride[] {
   const { overrides } = JSON.parse(text) as { overrides?: unknown };
@@ -40,7 +60,7 @@ export function parseLandmarks(text: string): LandmarkOverride[] {
     const unknown = Object.keys(entry ?? {}).filter((key) => !KEYS.includes(key));
     if (unknown.length) throw bad(`unknown field ${unknown.join(', ')}`);
     if (typeof entry?.name !== 'string' || !entry.name) throw bad('needs a name');
-    const { lat, lon, outline, height, maxStoreys, color } = entry;
+    const { lat, lon, outline, height, maxStoreys, color, roof, roofColor, style } = entry;
     if (outline === undefined) {
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw bad('needs lat and lon, or an outline');
     } else if (!/^(way|relation)\/\d+$/.test(outline) || lat !== undefined || lon !== undefined) {
@@ -50,7 +70,12 @@ export function parseLandmarks(text: string): LandmarkOverride[] {
     if (maxStoreys !== undefined && !(Number.isInteger(maxStoreys) && maxStoreys >= 1)) {
       throw bad('maxStoreys must be a whole number from 1');
     }
-    if (color !== undefined && !/^#[0-9a-f]{6}$/i.test(color)) throw bad('color must look like #aabbcc');
+    for (const value of [color, roofColor]) {
+      if (value !== undefined && !COLOUR.test(value)) throw bad('colours must look like #aabbcc');
+    }
+    if (roof !== undefined && !ROOFS.includes(roof)) throw bad(`roof must be one of ${ROOFS.join(', ')}`);
+    if (style !== undefined && !STYLES.includes(style))
+      throw bad(`style must be one of ${STYLES.join(', ')}`);
     return entry;
   });
 }
@@ -96,6 +121,9 @@ export function applyLandmarks(
         footprint.height = Math.min(footprint.height, storeyHeight(override.maxStoreys, id));
       }
       footprint.color = override.color ?? footprint.color;
+      footprint.roof = override.roof ?? footprint.roof;
+      footprint.roofColor = override.roofColor ?? footprint.roofColor;
+      footprint.style = override.style ?? footprint.style;
     }
     const heights = matches.map((f) => f.height);
     return {

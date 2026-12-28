@@ -7,8 +7,7 @@ together: **build `dist/` once, test that `dist/`, deploy that `dist/`.** Names 
 ## CI jobs
 
 Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` only for pull requests and
-`main`. `update-snapshots` arrives with the Render Pack. `check` and `build` wait for `map` and use its
-packs.
+`main`, `update-snapshots` only when run by hand. `check` and `build` wait for `map` and use its packs.
 
 | Job | Proves | Arrives with |
 |---|---|---|
@@ -19,7 +18,7 @@ packs.
 | `e2e` | Playwright on SwiftShader WebGL: boot, CI Poses, budgets, walking, Input Reset, Context Resume | PWA Shell |
 | `offline` | Offline Test: the game boots with the server gone | PWA Shell |
 | `deploy` | Preview Deploy of the tested `dist/`; production from `main` | PWA Shell |
-| `update-snapshots` | Manual (`workflow_dispatch`): refreshes CI Pose baselines and commits them to the PR branch | Render Pack |
+| `update-snapshots` | Manual (`workflow_dispatch` on a branch): refreshes CI Pose baselines and commits them to it | Render Pack |
 
 ### `check`
 
@@ -60,14 +59,16 @@ packs.
   the test first asserts WebGL2. Viewport 915 × 412 at device scale 1, `hasTouch`.
 - Test hooks exist only with `?e2e=1`, in the same build that ships: `window.__kgl.ready`, `setPose(name)`,
   `stats()` (draw calls, triangles, render size), `probe()` (draw and read a sky and a ground pixel),
-  `loseContext()`, `restoreContext()`, `world()` (World Pack counts and blocked Spawn Points); `setPose(name)` arrives with Render Pack, `step(n)` (advance the
-  Sim Loop) with Walk Controls.
-- Now: Tap to Start, budgets, Pixel Cap on a high-density screen, Back Guard, Esc, Credits Screen,
-  Context Resume, the World Pack loading with every Spawn Point free, and the error screen when the pack
-  is missing.
+  `loseContext()`, `restoreContext()`, `world()` (World Pack counts and blocked Spawn Points); `step(n)`
+  (advance the Sim Loop) arrives with Walk Controls.
+- Now: Tap to Start, budgets, CI Poses, the Look Probe line, Pixel Cap on a high-density screen, Back
+  Guard, Esc, Credits Screen, Context Resume, the World Pack loading with every Spawn Point free, and the
+  error screen when a pack is missing.
 - **CI Poses**: spawn on a road; long market street view to fog end; narrow alley; Tamu Core edge
   looking out; oblique view 60 m above the centre (catches inside-out roofs). At each: screenshot diff
-  against `tests/e2e/baselines/` with a small tolerance, draw calls ≤ 25, triangles ≤ 200k.
+  against `tests/e2e/baselines/` with a small tolerance, draw calls ≤ 25, triangles ≤ 200k. On failure
+  the `e2e-results` artefact holds the new screenshots and differences; when the change is wanted, run
+  `update-snapshots` on the branch.
 - Walking: keyboard, then two-finger touch through CDP `Input.dispatchTouchEvent` (joystick and look at
   once); the player moves and never enters a ring.
 - Input Reset: a `pointercancel` mid-drag stops movement.

@@ -31,10 +31,13 @@ export function showDebugHud(
     errors: string[];
     /** Undefined until the World Pack has loaded. */
     world: () => { buildings: unknown[]; spawns: unknown[] } | undefined;
+    /** The Look Probe line, once the World Pack has loaded. */
+    look: () => string | undefined;
   },
 ) {
   const panel = el('pre', { class: 'debug-hud' });
-  root.append(panel);
+  // The Look Probe names what is under this dot.
+  root.append(el('div', { class: 'crosshair' }), panel);
   setInterval(() => {
     const { fps, p50, p95, p99 } = source.frames.summary();
     const d = source.drawn();
@@ -48,6 +51,7 @@ export function showDebugHud(
       `render ${d.width}×${d.height} @ ${d.pixelRatio.toFixed(2)}`,
       `GPU ${source.gpu}`,
       world ? `map ${world.buildings.length} buildings, ${world.spawns.length} spawns` : 'no map',
+      source.look() ?? 'look: —',
       ...source.errors,
     ].join('\n');
   }, 250);
