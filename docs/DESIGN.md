@@ -31,12 +31,13 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
 - **Pointer routing.** A pointer's role is fixed at `pointerdown` by where it lands and kept until `pointerup`
   or `pointercancel`, wherever it moves. Each role holds one `pointerId`; `setPointerCapture` on start.
   In the Combat Milestone a pointer that starts on Fire also drives Look Drag.
-- **Floating Joystick.** Appears under the thumb; radius 60 dp; radial dead zone 12 %; output linear past
-  the dead zone. Base ring and knob at 40 % opacity, 80 % while held.
+- **Floating Joystick.** Rests bottom left as a hint and moves under the thumb; radius 60 dp; radial dead
+  zone 12 %; output linear past the dead zone. Base ring and knob at 40 % opacity, 80 % while held. Hidden
+  with a mouse.
 - **Edge Sprint.** Sprint while the knob is ≥ 90 % out and within 45° of forward; stop below 80 %. The
   ring brightens while sprinting.
 - **Look Drag.** 0.22° per dp (*tune*), pitch clamped to ±80°, no smoothing, no acceleration; deltas
-  summed and applied once per frame.
+  summed and applied once per frame. Mouse look is 0.12° per pixel (*tune*).
 - **Input Reset.** `pointercancel`, `lostpointercapture`, `blur` and `visibilitychange` clear every
   pointer and the Intent, so nothing keeps running after a notification shade, app switch or call.
 - **Desktop Controls.** WASD to move, Shift to sprint, mouse look with Pointer Lock (click to lock; Esc
@@ -62,7 +63,7 @@ No head bob and no camera shake.
   string, lat/lon, chunk, Look Probe (with a dot at the screen centre), the last 5 errors (kept in memory
   only).
 - **Bench Walk** (`?bench=1`). A full-screen countdown, then the 90 s walk with only a progress bar; at the
-  end a result card with **Copy JSON**.
+  end a result card: which run it was (cold, 5 min, 10 min) and **Copy JSON**.
 - **Combat HUD** (Combat Milestone). Health and wave top left, ammo and Fire bottom right inside the Look
   Drag zone, Minimap top right below Pause. Nothing over the joystick zone.
 

@@ -82,7 +82,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Actor | Plain-data position, heading, velocity and radius; the player and Bots alike | `src/sim/` |
 | Intent | One frame of wanted action: move, look, sprint (fire later) | `src/sim/` |
 | Walk Controls | First-person move and look on touch and desktop, sliding along Collision Rings | `work/player-controls-collision` |
-| Floating Joystick | Left-zone stick that appears under the thumb, ≥ 32 dp from screen edges | `src/input/` |
+| Floating Joystick | Left-zone stick that moves under the thumb, ≥ 32 dp from screen edges | `src/input/` |
 | Edge Sprint | Pushing the Floating Joystick to its rim sprints | `src/input/` |
 | Look Drag | Right-zone drag turns the camera | `src/input/` |
 | Input Reset | Clears pointers and Intent on `pointercancel`, `lostpointercapture`, `blur`, `visibilitychange` | `src/input/` |

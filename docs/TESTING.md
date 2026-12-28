@@ -28,6 +28,8 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
   plus one random seed printed in the log. Fails on a position inside a ring, a non-finite value or a
   move longer than asked. A failure prints the seed and the move to replay it. Locally, run `npm run map`
   first.
+- Sim Loop speeds, step limit and wall sliding, the Floating Joystick curve, and the Bench Walk loop: on a
+  made-up street grid, then 90 s through the real World Pack without ever entering a wall.
 - Map Builder rules on small hand-made maps: footprint cleaning, alignment, unions and gap bridges, water
   corridors, Road Graph, Spawn Points, Neutral Sites, Landmark Overrides, World Pack round trip and
   refusals, prop placement, deterministic output.
@@ -59,11 +61,12 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
   the test first asserts WebGL2. Viewport 915 × 412 at device scale 1, `hasTouch`.
 - Test hooks exist only with `?e2e=1`, in the same build that ships: `window.__kgl.ready`, `setPose(name)`,
   `stats()` (draw calls, triangles, render size), `probe()` (draw and read a sky and a ground pixel),
-  `loseContext()`, `restoreContext()`, `world()` (World Pack counts and blocked Spawn Points); `step(n)`
-  (advance the Sim Loop) arrives with Walk Controls.
-- Now: Tap to Start, budgets, CI Poses, the Look Probe line, Pixel Cap on a high-density screen, Back
-  Guard, Esc, Credits Screen, Context Resume, the World Pack loading with every Spawn Point free, and the
-  error screen when a pack is missing.
+  `loseContext()`, `restoreContext()`, `world()` (World Pack counts and blocked Spawn Points),
+  `player()` (position, look, and whether it is inside a wall) and `step(n)` (exactly `n` Sim Loop steps
+  with what is held). `?bench=1&benchSeconds=2` shortens the Bench Walk, only with `?e2e=1`.
+- Also: Tap to Start, budgets, the Look Probe line, Pixel Cap on a high-density screen, Back Guard, Esc,
+  Credits Screen, the World Pack loading with every Spawn Point free, the error screen when a pack is
+  missing, and the Bench Walk down to its result card.
 - **CI Poses**: spawn on a road; long market street view to fog end; narrow alley; Tamu Core edge
   looking out; oblique view 60 m above the centre (catches inside-out roofs). At each: screenshot diff
   against `tests/e2e/baselines/` with a small tolerance, draw calls ≤ 25, triangles ≤ 200k. On failure
@@ -71,7 +74,7 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
   `update-snapshots` on the branch.
 - Walking: keyboard, then two-finger touch through CDP `Input.dispatchTouchEvent` (joystick and look at
   once); the player moves and never enters a ring.
-- Input Reset: a `pointercancel` mid-drag stops movement.
+- Input Reset: a cancelled touch mid-drag stops movement, and Pause drops a held key.
 - Context Resume: `loseContext()` shows Pause; restore and tap redraw a non-blank frame.
 - No console errors in the run.
 - FPS is never measured here: SwiftShader speed says nothing about a phone.

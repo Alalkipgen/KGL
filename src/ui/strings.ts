@@ -25,4 +25,7 @@ export const strings = {
   ].join(' '),
   software: 'Open-source software',
   build: 'Build',
+  benchDone: 'Bench Walk done',
+  copyJson: 'Copy JSON',
+  copied: 'Copied',
 } as const;

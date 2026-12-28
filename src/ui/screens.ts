@@ -100,6 +100,10 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
       pauseButton.hidden = true;
       if (creditsScreen.hidden) pause.hidden = false;
     },
+    /** Play is over for good, as after the Bench Walk: nothing left to pause. */
+    showFinished() {
+      pauseButton.hidden = true;
+    },
     showContextLost(lost: boolean) {
       notice.hidden = !lost;
       resume.disabled = lost;
@@ -115,5 +119,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
 }
 
 export function showError(root: HTMLElement, message: string) {
-  root.append(el('section', { class: 'screen' }, el('h2', { text: strings.title }), el('p', { text: message })));
+  root.append(
+    el('section', { class: 'screen' }, el('h2', { text: strings.title }), el('p', { text: message })),
+  );
 }

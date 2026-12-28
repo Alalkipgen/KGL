@@ -1,10 +1,17 @@
 import './style.css';
+import { CHUNKS_PER_SIDE, chunkOf } from './geo/areas';
+import { xzToLonLat } from './geo/projection';
+import { createControls } from './input/controls';
 import { loadCity } from './render/city';
 import { createLoop } from './render/loop';
 import { POSES, isPoseName } from './render/poses';
 import { createView, type View } from './render/view';
+import { clearIntent, createIntent } from './sim/intent';
+import { createAutoWalk, planRoute } from './sim/route';
+import { createSim, type Sim } from './sim/sim-loop';
 import { installTestHooks } from './test-hooks';
 import { createBackGuard } from './ui/back-guard';
+import { createBench } from './ui/bench';
 import { collectErrors, showDebugHud } from './ui/debug-hud';
 import { el } from './ui/dom';
 import { FrameStats } from './ui/frame-stats';
@@ -15,9 +22,9 @@ import { startServiceWorker } from './ui/service-worker';
 import { strings } from './ui/strings';
 import { loadWorldPack } from './world/load';
 import type { WorldData } from './world/world-pack';
+import { createWorldQuery } from './world/world-query';
 
-/** Until Walk Controls arrive the camera looks around from a Spawn Point, in radians per second. */
-const LOOK_AROUND = 0.14;
+const BENCH_SECONDS = 90;
 
 const errors = collectErrors();
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
@@ -35,13 +42,30 @@ if (view) run(view);
 
 function run(view: View) {
   const params = new URLSearchParams(location.search);
-  const pose = params.get('pose');
+  const poseName = params.get('pose');
+  // `?pose=<name>` holds the camera on a CI Pose.
+  const held = isPoseName(poseName) ? POSES[poseName] : undefined;
   const frames = new FrameStats();
+  const intent = createIntent();
+  let sim: Sim | undefined;
+  let bench: ReturnType<typeof createBench> | undefined;
+  let autoWalk: ReturnType<typeof createAutoWalk> | undefined;
+
   const loop = createLoop((elapsed) => {
     if (elapsed) frames.add(elapsed);
-    // `?pose=<name>` holds one of the CI Poses still.
-    if (!isPoseName(pose)) view.turn((Math.min(elapsed, 100) / 1000) * LOOK_AROUND);
+    if (!sim) return;
+    if (bench) {
+      const phase = bench.frame(elapsed);
+      if (phase === 'done') return finishBench();
+      if (phase === 'walking') autoWalk?.(sim.player, elapsed / 1000, intent);
+      else clearIntent(intent);
+    } else {
+      controls.read(intent);
+    }
+    const eye = sim.advance(elapsed / 1000, intent);
+    if (!held) view.setPose(eye);
     view.render();
+    bench?.drawn(view.drawn().calls, view.drawn().triangles);
   });
   let playing = false;
   let contextLost = false;
@@ -52,16 +76,28 @@ function run(view: View) {
     guard.arm();
     playing = true;
     screens.showPlaying();
+    if (bench) bench.start();
+    else controls.enable(true);
     loop.start();
+  };
+  const stop = () => {
+    playing = false;
+    loop.stop();
+    controls.enable(false);
   };
   const pause = () => {
     if (!playing) return;
-    playing = false;
-    loop.stop();
+    stop();
     screens.showPause();
+  };
+  const finishBench = () => {
+    stop();
+    screens.showFinished();
+    bench?.finish();
   };
 
   const guard = createBackGuard(pause);
+  const controls = createControls(canvas, root, pause);
   const screens = createScreens(root, { start: play, resume: play, pause });
 
   document.addEventListener('keydown', (event) => event.key === 'Escape' && pause());
@@ -73,6 +109,7 @@ function run(view: View) {
   view.onContextChange(
     () => {
       contextLost = true;
+      bench?.contextLost();
       pause();
       screens.showContextLost(true);
     },
@@ -98,12 +135,21 @@ function run(view: View) {
   let world: WorldData | undefined;
   let look: (() => string) | undefined;
   if (params.has('debug')) {
+    const sight = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 };
     showDebugHud(root, {
       frames,
       drawn: view.stats,
       gpu: view.gpu,
       errors,
       world: () => world,
+      at: () => {
+        if (!world) return;
+        const { x, z } = view.aim(sight);
+        const [lon, lat] = xzToLonLat(x, z);
+        const chunk = chunkOf(x, z);
+        const name = `${chunk % CHUNKS_PER_SIDE}-${Math.floor(chunk / CHUNKS_PER_SIDE)}`;
+        return `at ${lat.toFixed(5)}, ${lon.toFixed(5)} · chunk ${name}`;
+      },
       look: () => look?.(),
     });
   }
@@ -117,10 +163,33 @@ function run(view: View) {
       world = loaded;
       look = createLookProbe(loaded, view.aim);
       view.setCity(city);
-      view.setPose(POSES[isPoseName(pose) ? pose : 'spawn']);
+      // Play starts at the Spawn Point beside Tamu Market.
+      const away = (s: { x: number; z: number }) => Math.hypot(s.x - POSES.spawn.x, s.z - POSES.spawn.z);
+      const start = loaded.spawns.reduce((best, spawn) => (away(spawn) < away(best) ? spawn : best));
+      const query = createWorldQuery(loaded);
+      sim = createSim(query, { x: start.x, z: start.z, yaw: start.heading });
+      view.setPose(held ?? sim.eye());
       view.render();
+      if (params.has('bench')) {
+        // Only the tests may shorten the Bench Walk.
+        const short = params.has('e2e') ? Number(params.get('benchSeconds')) : 0;
+        autoWalk = createAutoWalk(loaded.roads, planRoute(loaded.roads, start.node));
+        bench = createBench(root, short || BENCH_SECONDS, {
+          gpu: view.gpu,
+          errors,
+          loadMs: performance.now(),
+          renderSize: () => [view.stats().width, view.stats().height],
+        });
+      }
       screens.showStart();
-      installTestHooks(view, loaded);
+      installTestHooks(view, loaded, {
+        player: sim.player,
+        step: (steps) => {
+          controls.read(intent);
+          view.setPose(sim!.run(steps, intent));
+          view.render();
+        },
+      });
     },
     (error: unknown) => {
       console.error(error);

@@ -114,10 +114,8 @@ export function createView(canvas: HTMLCanvasElement) {
       camera.position.set(x, y, z);
       camera.rotation.set(pitch, yaw, 0);
     },
-    /** Turns on the spot, in radians; positive turns left. */
-    turn(angle: number) {
-      camera.rotation.y += angle;
-    },
+    /** Three.js's own draw call and triangle counters of the last frame, without a new object. */
+    drawn: () => renderer.info.render,
     /** Writes the eye position and the unit view direction, for the Look Probe. */
     aim(out: { x: number; y: number; z: number; dx: number; dy: number; dz: number }) {
       camera.getWorldDirection(forward);

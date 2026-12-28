@@ -11,11 +11,15 @@ names in [GLOSSARY.md](GLOSSARY.md).
   picker.
 - Alignment Check: 0.31 % of road length runs inside footprints (target ≤ 3 %); no shift applied.
 - The Lokchao River is 88 m outside the Tamu Core, so only one stream and no river is playable.
-- Render Pack is on `work/tamu-render-pack`, waiting for its phone check: walls, roofs, Baked Lighting,
-  Ground Raster, fog, Look Probe, CI Poses, market stalls, hospital trim, the golden pagoda, surface detail,
-  sky, trees, utility poles and shadows. Until Walk Controls the camera looks around from a Spawn Point
-  beside Tamu Market; `?pose=spawn`, `market`, `alley`, `edge` or `above` holds a CI Pose.
-- Next: Walk Controls on `work/player-controls-collision`.
+- Render Pack is merged: walls, roofs, Baked Lighting, Ground Raster, fog, Look Probe, CI Poses, market
+  stalls, hospital trim, the golden pagoda, surface detail, sky, trees, utility poles and shadows.
+  `?pose=spawn`, `market`, `alley`, `edge` or `above` holds a CI Pose.
+- Walk Controls are merged: walking from a Spawn Point beside Tamu Market, touch and desktop controls,
+  Bench Walk. Trees and poles do not block the player yet.
+- Cold Bench Walk on a Redmi Note 13 Pro (Adreno 710), build 2585538: 60 fps, frame p95 16.8 ms, no long
+  frames, 0.7 s to load, at most 10 draw calls. One view on the loop drew 204,604 triangles, above 200k.
+- Next: Gyro Look, then the Walk-Test: the run after 10 min of walking, the manual checks and a low-end
+  phone.
 
 ## Walk-Test Milestone
 

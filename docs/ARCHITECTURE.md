@@ -39,10 +39,11 @@ clear error screen, never a blank canvas.
 
 ### One frame
 
-1. `input` turns pointer and key events since the last frame into one Intent.
-2. `sim` runs as many fixed 60 Hz steps as the elapsed time needs (at most 5; extra time is dropped).
-   Movement goes through `WorldQuery.moveCircle`.
-3. `render` interpolates between the last two sim states, draws, and respects the Frame Cap.
+1. `input` turns pointer and key events since the last frame into one Intent. In a Bench Walk the steering
+   in `src/sim/route.ts` writes it instead, along a loop found once on the Road Graph.
+2. `sim` applies the look, then runs as many fixed 60 Hz steps as the elapsed time needs (at most 5; extra
+   time is dropped). Movement goes through `WorldQuery.moveCircle`.
+3. `sim` hands `render` the eye between the last two steps; `render` draws it behind the Frame Cap.
 4. `ui` refreshes the Debug HUD at 4 Hz with `textContent` only.
 
 ## Coordinates and winding
