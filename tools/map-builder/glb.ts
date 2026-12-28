@@ -1,7 +1,12 @@
-/** Writes the Render Pack: one node per chunk, one unlit material, positions and linear vertex colours. */
+/**
+ * Writes the Render Pack: one mesh node per chunk with one unlit material, positions and linear vertex
+ * colours, and one points node per chunk with its props.
+ */
 import { Document, Extension, NodeIO, type WriterContext } from '@gltf-transform/core';
-import { CHUNKS_PER_SIDE } from '../../src/geo/areas.ts';
+import { chunkOf, CHUNKS_PER_SIDE } from '../../src/geo/areas.ts';
+import { PROP } from '../../src/world/format.ts';
 import type { Chunk } from './mesh.ts';
+import type { Prop } from './props.ts';
 
 const UNLIT = 'KHR_materials_unlit';
 
@@ -18,7 +23,21 @@ class Unlit extends Extension {
   }
 }
 
-export async function encodeRenderPack(chunks: readonly Chunk[]): Promise<Uint8Array> {
+const chunkName = (prefix: string, chunk: number) =>
+  `${prefix}-${chunk % CHUNKS_PER_SIDE}-${Math.floor(chunk / CHUNKS_PER_SIDE)}`;
+
+/** The four bytes of a prop, as PROP describes them. */
+export function propBytes({ kind, scale, tint, wire }: Prop): number[] {
+  if (kind !== PROP.pole) return [kind, Math.round(scale * 100), tint, 0];
+  if (!wire) return [kind, 0, 0, 0];
+  const turn = Math.round((wire.angle / (Math.PI * 2)) * 65536) & 0xffff;
+  return [kind, Math.round(wire.length * 4), turn >> 8, turn & 0xff];
+}
+
+export async function encodeRenderPack(
+  chunks: readonly Chunk[],
+  props: readonly Prop[] = [],
+): Promise<Uint8Array> {
   const document = new Document();
   document.createExtension(Unlit);
   const buffer = document.createBuffer();
@@ -26,7 +45,7 @@ export async function encodeRenderPack(chunks: readonly Chunk[]): Promise<Uint8A
   const scene = document.createScene();
   const accessor = () => document.createAccessor().setBuffer(buffer);
   for (const { chunk, parts } of chunks) {
-    const name = `chunk-${chunk % CHUNKS_PER_SIDE}-${Math.floor(chunk / CHUNKS_PER_SIDE)}`;
+    const name = chunkName('chunk', chunk);
     const mesh = document.createMesh(name);
     for (const part of parts) {
       mesh.addPrimitive(
@@ -36,12 +55,39 @@ export async function encodeRenderPack(chunks: readonly Chunk[]): Promise<Uint8A
           .setAttribute('POSITION', accessor().setType('VEC3').setArray(new Float32Array(part.positions)))
           .setAttribute(
             'COLOR_0',
-            accessor().setType('VEC3').setNormalized(true).setArray(new Uint8Array(part.colours)),
+            // The 4th byte carries the surface code; the vertex is padded to 4 bytes either way.
+            accessor().setType('VEC4').setNormalized(true).setArray(new Uint8Array(part.colours)),
           )
           .setIndices(accessor().setType('SCALAR').setArray(new Uint16Array(part.indices))),
       );
     }
     scene.addChild(document.createNode(name).setMesh(mesh));
+  }
+  const groups = new Map<number, Prop[]>();
+  for (const prop of props) {
+    const chunk = chunkOf(prop.x, prop.z);
+    const group = groups.get(chunk) ?? [];
+    groups.set(chunk, group);
+    group.push(prop);
+  }
+  for (const [chunk, group] of [...groups].sort((a, b) => a[0] - b[0])) {
+    const name = chunkName('props', chunk);
+    const points = document
+      .createPrimitive()
+      .setMode(0)
+      .setAttribute(
+        'POSITION',
+        accessor()
+          .setType('VEC3')
+          .setArray(new Float32Array(group.flatMap(({ x, z }) => [x, 0, z]))),
+      )
+      .setAttribute(
+        '_PROP',
+        accessor()
+          .setType('VEC4')
+          .setArray(new Uint8Array(group.flatMap(propBytes))),
+      );
+    scene.addChild(document.createNode(name).setMesh(document.createMesh(name).addPrimitive(points)));
   }
   return new NodeIO().registerExtensions([Unlit]).writeBinary(document);
 }

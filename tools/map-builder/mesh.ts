@@ -3,12 +3,26 @@
  * vertex colours. Walls face outward and roofs face up (ARCHITECTURE.md › Coordinates and winding).
  */
 import earcut from 'earcut';
-import { chunkOf } from '../../src/geo/areas.ts';
+import { chunkOf, inCore } from '../../src/geo/areas.ts';
+import { distanceToSegment } from '../../src/geo/segments.ts';
 import type { Point } from '../../src/geo/projection.ts';
 import { orientRing, roofNormalY, wallNormal } from '../../src/geo/rings.ts';
-import { decorate } from './details.ts';
+import { MAX_BAYS, SURFACE, surfaceCode } from '../../src/world/format.ts';
+import { decorate, door } from './details.ts';
 import type { Footprint } from './footprints.ts';
-import { linear, roofColour, STUPA_BASE, STUPA_TERRACE, WALL_COLOURS, type Rgb } from './palette.ts';
+import { along } from './props.ts';
+import type { RoadWay } from './roads.ts';
+import { boxOf, createSpatialHash } from './shapes.ts';
+import {
+  DETAILS,
+  linear,
+  roofColour,
+  STUPA_BASE,
+  STUPA_TERRACE,
+  TIMBER,
+  WALL_COLOURS,
+  type Rgb,
+} from './palette.ts';
 import { orientedBox, roofPlan, type RoofPlan } from './roofs.ts';
 
 /** Walls start below the ground, so no seam shows. */
@@ -19,8 +33,20 @@ const AO_HEIGHT = 2.5;
 const AO_GROUND = 0.6;
 /** Walls up to this height get one row of triangles; taller ones a second row at AO_HEIGHT. */
 const ONE_ROW = 3.6;
+/** Metres of paint and metres from dash to dash on the main road. */
+const DASH = 3;
+const DASH_STEP = 9;
+/** A wall this far from every road has no street to face. */
+const ROAD_REACH = 30;
 /** u16 indices; 65,535 itself restarts a primitive in WebGL 2. */
 export const MAX_VERTICES = 65_535;
+
+/** Metres of wall per window bay. */
+export const BAY = 3;
+const PLAIN = surfaceCode(SURFACE.plain);
+/** Warm light on the sun side and cool shade on the far side. */
+const WARM: Rgb = [1.04, 1, 0.94];
+const COOL: Rgb = [0.93, 0.97, 1.06];
 
 /** Sun high in the south-east: 0.95 on a wall facing it, 0.70 on the far side. */
 export function wallShade(nx: number, nz: number): number {
@@ -34,7 +60,7 @@ export function ambientShade(y: number): number {
 export class Mesh {
   /** x, y, z per vertex, in metres. */
   positions: number[] = [];
-  /** r, g, b per vertex, linear, 0–255. */
+  /** r, g, b per vertex, linear, 0–255, and the surface code. */
   colours: number[] = [];
   indices: number[] = [];
 
@@ -42,9 +68,10 @@ export class Mesh {
     return this.positions.length / 3;
   }
 
-  vertex([x, z]: Point, y: number, [r, g, b]: Rgb, shade = 1): number {
+  vertex([x, z]: Point, y: number, [r, g, b]: Rgb, shade = 1, code = PLAIN): number {
     this.positions.push(x, y, z);
-    this.colours.push(Math.round(r * shade * 255), Math.round(g * shade * 255), Math.round(b * shade * 255));
+    const byte = (value: number) => Math.round(Math.min(1, value * shade) * 255);
+    this.colours.push(byte(r), byte(g), byte(b), code);
     return this.vertices - 1;
   }
 
@@ -67,16 +94,34 @@ export class Mesh {
   }
 }
 
-/** Walls around a ring up to `top`; returns the two top vertices of every edge. */
-function walls(out: Mesh, ring: readonly Point[], top: number, colour: Rgb, parapet = false) {
+const tinted = ([r, g, b]: Rgb, shade: number): Rgb => {
+  const [x, y, z] = shade > 0.825 ? WARM : COOL;
+  return [r * x, g * y, b * z];
+};
+
+/** Walls around a ring up to `top`. */
+function walls(
+  out: Mesh,
+  ring: readonly Point[],
+  top: number,
+  colour: Rgb,
+  surface: number = SURFACE.plain,
+  parapet = false,
+) {
   const rows = top <= ONE_ROW ? [WALL_BASE, top] : [WALL_BASE, AO_HEIGHT, top];
-  return ring.map((a, i) => {
+  ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length];
     const shade = wallShade(...wallNormal(b[0] - a[0], b[1] - a[1]));
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const bays = length < 1.8 ? 0 : Math.min(MAX_BAYS, Math.max(1, Math.round(length / BAY)));
+    const paint = tinted(colour, shade);
     let below: [number, number] | null = null;
     for (const y of rows) {
       const light = shade * ambientShade(y);
-      const row: [number, number] = [out.vertex(a, y, colour, light), out.vertex(b, y, colour, light)];
+      const row: [number, number] = [
+        out.vertex(a, y, paint, light, surfaceCode(surface)),
+        out.vertex(b, y, paint, light, surfaceCode(surface, bays)),
+      ];
       if (below) {
         out.triangle(below[0], below[1], row[1]);
         out.triangle(below[0], row[1], row[0]);
@@ -88,7 +133,6 @@ function walls(out: Mesh, ring: readonly Point[], top: number, colour: Rgb, para
       }
       below = row;
     }
-    return below!;
   });
 }
 
@@ -107,14 +151,7 @@ function flatRoof(out: Mesh, ring: readonly Point[], y: number, colour: Rgb) {
 const lerp = ([ax, az]: Point, [bx, bz]: Point, t: number): Point => [ax + (bx - ax) * t, az + (bz - az) * t];
 
 /** A gable or hip roof over four eave corners; gable ends are wall triangles up to the ridge. */
-function pitchedRoof(
-  out: Mesh,
-  plan: RoofPlan,
-  height: number,
-  colour: Rgb,
-  wall: Rgb,
-  tops: [number, number][],
-) {
+function pitchedRoof(out: Mesh, plan: RoofPlan, height: number, colour: Rgb, wall: Rgb, surface: number) {
   const [c0, c1, c2, c3] = plan.corners!;
   let ridgeA = lerp(c1, c2, 0.5);
   let ridgeB = lerp(c3, c0, 0.5);
@@ -128,9 +165,13 @@ function pitchedRoof(
     [ridgeA, ridgeB] = [lerp(ridgeA, ridgeB, t), lerp(ridgeB, ridgeA, t)];
   }
   const top = height + plan.rise;
-  const [e0, e1, e2, e3] = [c0, c1, c2, c3].map((c) => out.vertex(c, height, colour));
-  const a = out.vertex(ridgeA, top, colour);
-  const b = out.vertex(ridgeB, top, colour);
+  // Bays along the eaves, so the shader can corrugate the sheets down the slope.
+  const n = Math.min(MAX_BAYS, Math.max(1, Math.round(Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) / BAY)));
+  const metal = (p: Point, y: number, bay: number) =>
+    out.vertex(p, y, colour, 1, surfaceCode(SURFACE.metal, bay));
+  const [e0, e1, e2, e3] = [c0, c1, c2, c3].map((c, i) => metal(c, height, i === 1 || i === 2 ? n : 0));
+  const a = metal(ridgeA, top, n);
+  const b = metal(ridgeB, top, 0);
   out.roof(e0, e1, a);
   out.roof(e0, a, b);
   out.roof(e2, e3, b);
@@ -140,17 +181,15 @@ function pitchedRoof(
     out.roof(e3, e0, b);
     return;
   }
-  for (const [from, to, apex, index] of [
-    [c1, c2, ridgeA, 1],
-    [c3, c0, ridgeB, 3],
-  ] as const) {
+  for (const [from, to, apex] of [
+    [c1, c2, ridgeA],
+    [c3, c0, ridgeB],
+  ]) {
     const shade = wallShade(...wallNormal(to[0] - from[0], to[1] - from[1]));
-    // On the footprint's own walls the gable end reuses their top vertices.
-    const [start, end] =
-      plan.offset === null
-        ? [out.vertex(from, height, wall, shade), out.vertex(to, height, wall, shade)]
-        : tops[(plan.offset + index) % 4];
-    out.triangle(start, end, out.vertex(apex, top, wall, shade));
+    const paint = tinted(wall, shade);
+    // Bay 0 all over: the wall's surface without windows.
+    const corner = (p: Point, y: number) => out.vertex(p, y, paint, shade, surfaceCode(surface));
+    out.triangle(corner(from, height), corner(to, height), corner(apex, top));
   }
 }
 
@@ -200,20 +239,74 @@ function stupa(out: Mesh, { ring, x, z, height }: Footprint, gold: Rgb) {
   }
 }
 
-export function building(out: Mesh, footprint: Footprint) {
+/** Planks on timber and market walls, windows in two styles elsewhere; the hospital has its own. */
+function wallSurface({ id, style }: Footprint, colour: string): number {
+  if (style === 'market') return SURFACE.planks;
+  if (style === 'hospital') return SURFACE.plain;
+  if (colour === TIMBER) return SURFACE.timber;
+  return (id >>> 7) % 3 === 0 ? SURFACE.shuttered : SURFACE.painted;
+}
+
+/** Metres to the nearest road centre line, or Infinity past ROAD_REACH. */
+function roadDistance(ways: readonly RoadWay[]): (point: Point) => number {
+  const roads = createSpatialHash<[Point, Point]>(32);
+  for (const { points } of ways) {
+    for (let i = 0; i + 1 < points.length; i++) {
+      roads.insert(boxOf([points[i], points[i + 1]], ROAD_REACH), [points[i], points[i + 1]]);
+    }
+  }
+  return (point) => {
+    let best = Infinity;
+    for (const [a, b] of roads.query(boxOf([point]))) {
+      best = Math.min(best, distanceToSegment(point[0], point[1], a[0], a[1], b[0], b[1]));
+    }
+    return best <= ROAD_REACH ? best : Infinity;
+  };
+}
+
+export function building(out: Mesh, footprint: Footprint, distanceToRoad = roadDistance([])) {
   const { ring, id, height, color, roofColor } = footprint;
-  const wall = linear(color ?? WALL_COLOURS[(id >>> 3) % WALL_COLOURS.length]);
+  const paint = color ?? WALL_COLOURS[(id >>> 3) % WALL_COLOURS.length];
+  const wall = linear(paint);
   const cover = linear(roofColor ?? roofColour(id));
   const plan = roofPlan(footprint);
   if (plan.shape === 'stupa') return stupa(out, footprint, wall);
+  const surface = wallSurface(footprint, paint);
   decorate(out, footprint);
+  door(out, footprint, distanceToRoad);
   if (plan.shape === 'flat') {
-    walls(out, ring, height + PARAPET, wall, true);
+    walls(out, ring, height + PARAPET, wall, surface, true);
     flatRoof(out, ring, height, cover);
     return;
   }
-  const tops = walls(out, ring, height, wall);
-  pitchedRoof(out, plan, height, cover, wall, tops);
+  walls(out, ring, height, wall, surface);
+  pitchedRoof(out, plan, height, cover, wall, surface);
+}
+
+/** Dashed centre lines on the main road, raised just above the ground. */
+function markings(ways: readonly RoadWay[], meshFor: (x: number, z: number) => Mesh) {
+  const paint = linear(DETAILS.roadPaint);
+  for (const { roadClass, points } of ways) {
+    if (roadClass !== 'primary') continue;
+    for (const {
+      at: [x, z],
+      way: [dx, dz],
+    } of along(points, DASH_STEP)) {
+      if (!inCore(x, z)) continue;
+      const out = new Mesh();
+      const corner = (s: number, side: number) =>
+        out.vertex([x + dx * s - dz * side, z + dz * s + dx * side], 0.02, paint);
+      const [p, q, r, t] = [
+        corner(-DASH / 2, -0.07),
+        corner(DASH / 2, -0.07),
+        corner(DASH / 2, 0.07),
+        corner(-DASH / 2, 0.07),
+      ];
+      out.roof(p, r, q);
+      out.roof(p, t, r);
+      meshFor(x, z).append(out);
+    }
+  }
 }
 
 export interface Chunk {
@@ -224,16 +317,22 @@ export interface Chunk {
 }
 
 /** Buildings grouped by the chunk of their footprint centre, never clipped. */
-export function buildChunks(footprints: readonly Footprint[]): Chunk[] {
+export function buildChunks(footprints: readonly Footprint[], ways: readonly RoadWay[] = []): Chunk[] {
   const chunks = new Map<number, Mesh[]>();
-  for (const footprint of footprints) {
-    const mesh = new Mesh();
-    building(mesh, footprint);
-    const chunk = chunkOf(footprint.x, footprint.z);
+  const distanceToRoad = roadDistance(ways);
+  /** The part of the chunk of (x, z) with room for `vertices` more. */
+  const partFor = (x: number, z: number, vertices: number): Mesh => {
+    const chunk = chunkOf(x, z);
     const parts = chunks.get(chunk) ?? [new Mesh()];
     chunks.set(chunk, parts);
-    if (parts.at(-1)!.vertices + mesh.vertices > MAX_VERTICES) parts.push(new Mesh());
-    parts.at(-1)!.append(mesh);
+    if (parts.at(-1)!.vertices + vertices > MAX_VERTICES) parts.push(new Mesh());
+    return parts.at(-1)!;
+  };
+  for (const footprint of footprints) {
+    const mesh = new Mesh();
+    building(mesh, footprint, distanceToRoad);
+    partFor(footprint.x, footprint.z, mesh.vertices).append(mesh);
   }
+  markings(ways, (x, z) => partFor(x, z, 4));
   return [...chunks].sort((a, b) => a[0] - b[0]).map(([chunk, parts]) => ({ chunk, parts }));
 }

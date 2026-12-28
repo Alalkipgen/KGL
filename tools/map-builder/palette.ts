@@ -1,7 +1,8 @@
 /** Colours of the Render Pack and Ground Raster, authored in sRGB (DESIGN.md › Visual style). */
 import { GROUND_COLOUR, type RoadClass } from '../../src/world/format.ts';
 
-export const WALL_COLOURS = ['#e8dcc0', '#ecebe6', '#e9d99a', '#c5d6b4', '#8a6a4a'];
+export const TIMBER = '#8a6a4a';
+export const WALL_COLOURS = ['#e8dcc0', '#ecebe6', '#e9d99a', '#c5d6b4', TIMBER];
 /** Corrugated metal and its share in percent: rust red dominates, then zinc grey. */
 const ROOF_COLOURS: [string, number][] = [
   ['#9c5440', 40],
@@ -21,6 +22,9 @@ export const DETAILS = {
   trim: '#7a2c2c',
   grille: '#f0efe9',
   glass: '#2f3b45',
+  doors: ['#6d4a30', '#5a3f2b', '#44655a', '#4f6073'],
+  shopAwnings: ['#3f7a56', '#3d6b8f', '#8e5a40', '#9ea3a2', '#2f6b4c'],
+  roadPaint: '#d9d6c8',
 };
 
 export const RASTER = {
@@ -28,13 +32,16 @@ export const RASTER = {
   patches: ['#8a8955', '#707443'],
   yard: '#9c8a60',
   water: '#6e6b45',
+  shadow: '#1d2416',
+  verge: '#5f7a34',
+  shoulder: '#a47a55',
   roads: {
-    primary: '#46464a',
-    secondary: '#77767a',
-    tertiary: '#77767a',
-    residential: '#a5644a',
-    service: '#a5644a',
-    path: '#b09a6e',
+    primary: '#66646a',
+    secondary: '#77746f',
+    tertiary: '#7c7870',
+    residential: '#8c857a',
+    service: '#9b8c74',
+    path: '#ab936c',
   } satisfies Record<RoadClass, string>,
 };
 

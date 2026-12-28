@@ -2,17 +2,18 @@
 import { CHUNKS_PER_SIDE, inCore } from '../../src/geo/areas.ts';
 import { xzToLonLat } from '../../src/geo/projection.ts';
 import { pointInRing, type Ring } from '../../src/geo/rings.ts';
-import { EDGE_WATER, ROAD_CLASSES } from '../../src/world/format.ts';
+import { EDGE_WATER, ROAD_CLASSES, PROP } from '../../src/world/format.ts';
 import type { Shift } from './align.ts';
 import type { Footprint } from './footprints.ts';
 import type { Chunk } from './mesh.ts';
+import type { Prop } from './props.ts';
 import type { Build } from './pipeline.ts';
 import type { RawManifest } from './raw.ts';
 import { lengthByClass } from './roads.ts';
 import { roofPlan } from './roofs.ts';
 
 export const WORLD_PACK_BUDGET = 1_000_000;
-export const RENDER_PACK_BUDGET = 3_000_000;
+export const RENDER_PACK_BUDGET = 4_000_000;
 export const GROUND_RASTER_BUDGET = 1_500_000;
 const TARGET = 3;
 
@@ -138,11 +139,15 @@ interface PackEntry {
 
 export interface RenderOutput {
   chunks: readonly Chunk[];
+  props: readonly Prop[];
   renderPack: PackEntry;
   groundRaster: PackEntry;
 }
 
-function renderSection(build: Build, { chunks, renderPack, groundRaster }: RenderOutput): string[] {
+function renderSection(build: Build, { chunks, props, renderPack, groundRaster }: RenderOutput): string[] {
+  const kinds = Object.entries(PROP).map(
+    ([name, kind]) => `${n(props.filter((prop) => prop.kind === kind).length)} ${name}`,
+  );
   const parts = chunks.flatMap((chunk) => chunk.parts);
   const triangles = parts.reduce((sum, part) => sum + part.indices.length / 3, 0);
   const largest = Math.max(...parts.map((part) => part.vertices));
@@ -155,6 +160,7 @@ function renderSection(build: Build, { chunks, renderPack, groundRaster }: Rende
     '### Render Pack and Ground Raster',
     `- \`render-pack.glb\`: ${n(renderPack.bytes)} bytes of ${n(RENDER_PACK_BUDGET)}; ${chunks.length} chunks, ${n(triangles)} triangles, at most ${n(largest)} vertices in one primitive`,
     `- Roofs: ${[...roofs].map(([shape, count]) => `${n(count)} ${shape}`).join(', ')}`,
+    `- Props: ${n(props.length)} (${kinds.join(', ')}); ${n(props.filter((prop) => prop.wire?.length).length)} wire spans`,
     `- \`ground.webp\`: ${n(groundRaster.bytes)} bytes of ${n(GROUND_RASTER_BUDGET)}`,
   ];
 }

@@ -72,9 +72,19 @@ Low-poly, flat-shaded Tamu in hazy daylight; readable at 350 m, cheap to draw.
 
 - **Lighting.** No real-time lights. Baked Lighting writes into vertex colours: sun high in the south-east;
   walls shaded by facing (sun side 0.95, far side 0.70, between them interpolated), roofs 1.0, fake AO
-  darkening each wall from 0.6 at the ground to 1.0 at 2.5 m.
-- **Fog.** Linear, 120 m → 350 m, colour = sky = pale haze blue-grey. Camera far = fog end, so nothing
+  darkening each wall from 0.6 at the ground to 1.0 at 2.5 m. Warm light on sun-side walls, cool on the
+  others. Buildings and plants cast soft shadows to the north-west, painted into the Ground Raster.
+- **Surface detail.** Drawn by the shader, with no textures: windows, either glass behind a white grille
+  or two louvred shutters, some open; plank boards on market sheds and timber houses; corrugation, sheet
+  joints and rust on metal roofs; uneven paint, rain streaks and mud at the foot of walls. Each house has
+  one door facing its street, and some street fronts a corrugated shop awning.
+- **Fog.** Linear, 120 m → 350 m, colour = horizon = pale haze blue-grey. Camera far = fog end, so nothing
   pops.
+- **Sky.** A blue gradient with still heaped clouds and two ridges of blue-grey hills, higher to the west,
+  fading into the fog colour at the horizon. Edges are antialiased.
+- **Plants and poles**, from the owner's street photos: big shade trees with broad crowns along the
+  streets, trees, bananas, bamboo and toddy palms in yards and groves, and concrete utility poles with
+  sagging wires. Looks only: they are not in the World Pack, so they do not block the player or a shot.
 - **Buildings.** 1 storey under 80 m², 1–2 storeys under 250 m², 2–3 above, picked by the stable hash;
   3.0 m per storey plus 0.1–0.4 m jitter. Walls from a palette of cream, white, pale yellow, pale green
   and timber brown.
@@ -93,9 +103,10 @@ Low-poly, flat-shaded Tamu in hazy daylight; readable at 350 m, cheap to draw.
   storey, cream walls, maroon trim, white window grilles, dark roof. **Golden pagoda**: a red-brown base
   and an eight-sided gold stupa. Photos are references only and are not kept in the repository.
 - **Ground Raster.** Ground dry olive green with soft darker and lighter patches, packed earth around
-  buildings; primary roads dark asphalt, secondary and tertiary grey, residential and service roads
-  laterite red-brown, tracks and paths dusty tan, water muddy olive. Road widths by class: 8, 7, 6, 4.5,
-  3 and 2 m.
+  buildings; roads grey asphalt, lighter on smaller streets, with red-earth shoulders and grass verges;
+  service roads dusty grey-brown, tracks and paths dusty tan, water muddy olive. Road widths by class: 8,
+  7, 6, 4.5, 3 and 2 m. The primary road has a white dashed centre line. The shader adds earth and grass
+  grain.
 - **Colour space.** Palettes are authored in sRGB and converted to linear by Map Builder; the Ground Raster
   texture is tagged sRGB.
 

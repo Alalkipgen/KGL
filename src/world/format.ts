@@ -33,6 +33,29 @@ export const ROAD_CLASSES = ['primary', 'secondary', 'tertiary', 'residential', 
 export type RoadClass = (typeof ROAD_CLASSES)[number];
 /** Ground colour in sRGB, shared by the Ground Raster and the ground beyond the Tamu Core. */
 export const GROUND_COLOUR = '#7d7f4b';
+/**
+ * Surface codes in the Render Pack's vertex alpha, for the render shader: the surface times SURFACE_SPAN,
+ * plus 1 + the bay coordinate along a wall (0 at one end, the bay count at the other), so windows need no UVs.
+ */
+export const SURFACE = {
+  painted: 0,
+  shuttered: 1,
+  timber: 2,
+  planks: 3,
+  metal: 4,
+  door: 5,
+  foliage: 6,
+  plain: 7,
+} as const;
+export const SURFACE_SPAN = 32;
+export const MAX_BAYS = SURFACE_SPAN - 2;
+export const surfaceCode = (surface: number, bay = 0) => surface * SURFACE_SPAN + 1 + bay;
+/**
+ * Props in the Render Pack: points the game turns into plants and utility poles. Each carries four bytes:
+ * the kind, then scale × 100 and tint for a plant, or for a pole the wire length in quarter metres (0 for
+ * none) and the heading to the next pole as 16 bits of a turn.
+ */
+export const PROP = { tree: 0, banana: 1, bamboo: 2, palm: 3, shade: 4, pole: 5 } as const;
 /** Road widths in metres, by class (DESIGN.md › Visual style). */
 export const ROAD_WIDTHS: Record<RoadClass, number> = {
   primary: 8,

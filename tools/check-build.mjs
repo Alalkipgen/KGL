@@ -9,7 +9,7 @@ const FILE_LIMIT = 8 * 1024 * 1024;
 const JS_GZIP_LIMIT = 300_000;
 const PACK_LIMITS = [
   ['packs/world-pack.bin', 'World Pack', 1_000_000],
-  ['packs/render-pack.glb', 'Render Pack', 3_000_000],
+  ['packs/render-pack.glb', 'Render Pack', 4_000_000],
   ['packs/ground.webp', 'Ground Raster', 1_500_000],
 ];
 const PACKS = [...PACK_LIMITS.map(([file]) => file), 'packs/packs.json'];

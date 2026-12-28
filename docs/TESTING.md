@@ -30,7 +30,7 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
   first.
 - Map Builder rules on small hand-made maps: footprint cleaning, alignment, unions and gap bridges, water
   corridors, Road Graph, Spawn Points, Neutral Sites, Landmark Overrides, World Pack round trip and
-  refusals, deterministic output.
+  refusals, prop placement, deterministic output.
 
 ### `map`
 

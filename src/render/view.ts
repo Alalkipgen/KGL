@@ -3,8 +3,9 @@ import {
   Color,
   Float32BufferAttribute,
   Fog,
+  Frustum,
+  Matrix4,
   Mesh,
-  MeshBasicMaterial,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
@@ -14,7 +15,9 @@ import {
 import { CORE_HALF } from '../geo/areas';
 import { GROUND_COLOUR } from '../world/format';
 import type { City } from './city';
+import { groundMaterial } from './materials';
 import type { Pose } from './poses';
+import { createSky } from './sky';
 import { pixelRatio, verticalFov } from './view-size';
 
 // Fog and sky share one colour, so the ground fades into the horizon with no hard edge.
@@ -55,24 +58,39 @@ function surround(): Mesh {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setIndex(strips.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k)));
-  return new Mesh(geometry, new MeshBasicMaterial({ color: GROUND_COLOUR }));
+  return new Mesh(geometry, groundMaterial({ color: GROUND_COLOUR }));
 }
 
 /** The Three.js side of the game: the city under fog and sky. Throws without WebGL2. */
 export function createView(canvas: HTMLCanvasElement) {
-  const renderer = new WebGLRenderer({ canvas, powerPreference: 'high-performance' });
+  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const scene = new Scene();
   scene.background = new Color(SKY);
   scene.fog = new Fog(SKY, FOG_START, FOG_END);
   const camera = new PerspectiveCamera(60, 1, NEAR, FOG_END);
   camera.rotation.order = 'YXZ';
   const forward = new Vector3();
+  const chunkMeshes: Mesh[] = [];
+  const frustum = new Frustum();
+  const clip = new Matrix4();
 
   const gl = renderer.getContext();
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   const gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
 
-  const render = () => renderer.render(scene, camera);
+  // Chunks are wide and flat, so their bounding spheres reach far behind the camera. A box test on top
+  // of Three.js's sphere test drops those.
+  const cull = () => {
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(
+      clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    for (const mesh of chunkMeshes) mesh.visible = frustum.intersectsBox(mesh.geometry.boundingBox!);
+  };
+  const render = () => {
+    cull();
+    renderer.render(scene, camera);
+  };
 
   return {
     gpu,
@@ -80,8 +98,13 @@ export function createView(canvas: HTMLCanvasElement) {
     /** Adds the chunks and the ground. The geometry and the image stay in memory for Context Resume. */
     setCity({ chunks, ground }: City) {
       ground.anisotropy = Math.min(MAX_ANISOTROPY, renderer.capabilities.getMaxAnisotropy());
-      const floor = new Mesh(flat(CORE_HALF), new MeshBasicMaterial({ map: ground }));
-      scene.add(chunks, floor, surround());
+      const floor = new Mesh(flat(CORE_HALF), groundMaterial({ map: ground }));
+      chunks.traverse((object) => {
+        if (!(object instanceof Mesh)) return;
+        object.geometry.computeBoundingBox();
+        chunkMeshes.push(object);
+      });
+      scene.add(chunks, floor, surround(), createSky(SKY));
       scene.traverse((object) => {
         object.updateMatrix();
         object.matrixAutoUpdate = false;

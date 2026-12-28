@@ -15,8 +15,6 @@ export interface RoofPlan {
   shape: RoofShape;
   /** Eave corners of a gable or hip roof in ring order; the first side is a long one. */
   corners: Quad | null;
-  /** When the corners are the ring's own points, the ring index of the first one. */
-  offset: number | null;
   rise: number;
 }
 
@@ -59,10 +57,9 @@ export function roofPlan({ ring, id, roof }: Footprint): RoofPlan {
   const pitched = rectangular && (area <= PITCHED_AREA || box.short <= PITCHED_WIDTH);
   let shape: RoofShape = roof ?? (pitched ? ((id >>> 21) % 4 === 0 ? 'hip' : 'gable') : 'flat');
   if ((shape === 'gable' || shape === 'hip') && !rectangular) shape = 'flat';
-  if (shape === 'flat' || shape === 'stupa') return { shape, corners: null, offset: null, rise: 0 };
+  if (shape === 'flat' || shape === 'stupa') return { shape, corners: null, rise: 0 };
 
-  const own = ring.length === 4;
-  const corners = own ? (ring as Quad) : box.corners;
+  const corners = ring.length === 4 ? (ring as Quad) : box.corners;
   const start =
     side(corners[0], corners[1]) + side(corners[2], corners[3]) >= side(corners[1], corners[2]) * 2;
   const from = start ? 0 : 1;
@@ -70,5 +67,5 @@ export function roofPlan({ ring, id, roof }: Footprint): RoofPlan {
   // 1.2–2.0 m by id; very wide halls rise higher, very narrow sheds stay low.
   const byId = 1.2 + (((id >>> 16) % 101) / 100) * 0.8;
   const rise = Math.min(Math.max(byId, Math.min(4, box.short * 0.1)), Math.max(0.5, box.short * 0.35));
-  return { shape, corners: turned, offset: own ? from : null, rise };
+  return { shape, corners: turned, rise };
 }
