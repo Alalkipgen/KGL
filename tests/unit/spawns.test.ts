@@ -74,17 +74,17 @@ describe('placeSpawns', () => {
     return { graph, query, ...placeSpawns(graph, query.isBlocked, region.inLargest, near) };
   };
 
-  it('spaces clear spawns about 40 m apart and covers every chunk with a road', () => {
-    const { spawns, perChunk, query } = run();
+  it('spaces clear spawns about 40 m apart and covers every square with a road', () => {
+    const { spawns, perSquare, query } = run();
     for (const spawn of spawns) {
       expect(query.isBlocked(spawn.x, spawn.z, 1.5)).toBe(false);
       expect(spawn.x > 302 && spawn.x < 398 && Math.abs(spawn.z) < 28).toBe(false);
     }
     const close = spawns.filter((a) => spawns.some((b) => a !== b && Math.hypot(a.x - b.x, a.z - b.z) < 40));
-    // Only chunk coverage may break the spacing.
+    // Only square coverage may break the spacing.
     expect(close.length).toBeLessThanOrEqual(2);
-    expect(perChunk.reduce((sum, value) => sum + value, 0)).toBe(spawns.length);
-    expect(perChunk[12]).toBeGreaterThan(0);
+    expect(perSquare.reduce((sum, value) => sum + value, 0)).toBe(spawns.length);
+    expect(perSquare[12]).toBeGreaterThan(0);
   });
 
   it('faces along the road towards the centre', () => {
@@ -103,7 +103,7 @@ describe('placeSpawns', () => {
     expect(spawns.every((s) => Math.abs(s.x) >= 100)).toBe(true);
   });
 
-  it('fails when a chunk with a road has no valid Spawn Point', () => {
-    expect(() => run((x, z) => x < 0 && z > 0)).toThrow(/chunk 8|chunk 12/);
+  it('fails when a square with a road has no valid Spawn Point', () => {
+    expect(() => run((x, z) => x < 0 && z > 0)).toThrow(/square 8|square 12/);
   });
 });

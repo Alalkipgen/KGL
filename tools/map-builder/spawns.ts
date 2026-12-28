@@ -1,5 +1,5 @@
 /** Spawn Points: clear Road Graph nodes in the largest walkable region, away from Neutral Sites. */
-import { CORE_HALF, CHUNKS_PER_SIDE, chunkOf } from '../../src/geo/areas.ts';
+import { CORE_HALF, cellOf } from '../../src/geo/areas.ts';
 import { closestParam } from '../../src/geo/segments.ts';
 import { EDGE_BOUNDS } from '../../src/world/format.ts';
 import type { CollisionData, Spawn } from '../../src/world/world-pack.ts';
@@ -112,13 +112,18 @@ export function walkableRegions(blocked: Uint8Array) {
   return { inLargest, regions: sizes.length - 1, share: free ? sizes[largest] / free : 0 };
 }
 
+/** Every square of this size with a road gets a spawn, whatever size the Render Pack chunks are. */
+export const COVER_SIZE = 500;
+export const COVERS_PER_SIDE = (CORE_HALF * 2) / COVER_SIZE;
+const squareOf = (x: number, z: number) => cellOf(x, z, COVER_SIZE);
+
 export interface SpawnResult {
   spawns: Spawn[];
-  perChunk: number[];
+  perSquare: number[];
 }
 
 /**
- * Picks spawns about 40 m apart, then makes sure every chunk with a road has one. Heading follows
+ * Picks spawns about 40 m apart, then makes sure every 500 m square with a road has one. Heading follows
  * the clear road edge that looks most towards the town centre.
  */
 export function placeSpawns(
@@ -128,10 +133,10 @@ export function placeSpawns(
   nearNeutral: (x: number, z: number) => boolean,
 ): SpawnResult {
   const clear: number[][] = graph.nodes.map(() => []);
-  const chunksWithRoad = new Set<number>();
+  const squaresWithRoad = new Set<number>();
   for (const { a, b, blocked } of graph.edges) {
-    chunksWithRoad.add(
-      chunkOf((graph.nodes[a].x + graph.nodes[b].x) / 2, (graph.nodes[a].z + graph.nodes[b].z) / 2),
+    squaresWithRoad.add(
+      squareOf((graph.nodes[a].x + graph.nodes[b].x) / 2, (graph.nodes[a].z + graph.nodes[b].z) / 2),
     );
     if (blocked) continue;
     clear[a].push(b);
@@ -146,10 +151,10 @@ export function placeSpawns(
     .sort((a, b) => a.id - b.id);
 
   const chosen: typeof candidates = [];
-  const perChunk = new Array<number>(CHUNKS_PER_SIDE ** 2).fill(0);
+  const perSquare = new Array<number>(COVERS_PER_SIDE ** 2).fill(0);
   const take = (candidate: (typeof candidates)[number]) => {
     chosen.push(candidate);
-    perChunk[chunkOf(candidate.x, candidate.z)]++;
+    perSquare[squareOf(candidate.x, candidate.z)]++;
   };
   for (const candidate of candidates) {
     if (chosen.every((other) => Math.hypot(other.x - candidate.x, other.z - candidate.z) >= SPAWN_SPACING)) {
@@ -157,14 +162,14 @@ export function placeSpawns(
     }
   }
   const missing: number[] = [];
-  for (const chunk of [...chunksWithRoad].sort((a, b) => a - b)) {
-    if (perChunk[chunk]) continue;
-    const candidate = candidates.find((c) => chunkOf(c.x, c.z) === chunk);
+  for (const square of [...squaresWithRoad].sort((a, b) => a - b)) {
+    if (perSquare[square]) continue;
+    const candidate = candidates.find((c) => squareOf(c.x, c.z) === square);
     if (candidate) take(candidate);
-    else missing.push(chunk);
+    else missing.push(square);
   }
   if (missing.length) {
-    throw new Error(`No valid Spawn Point in chunk ${missing.join(', ')}, which has a road`);
+    throw new Error(`No valid Spawn Point in 500 m square ${missing.join(', ')}, which has a road`);
   }
 
   const spawns = chosen.map(({ x, z, index }) => {
@@ -178,5 +183,5 @@ export function placeSpawns(
     const heading = Math.atan2(x - graph.nodes[ahead].x, z - graph.nodes[ahead].z);
     return { x, z, heading, node: index };
   });
-  return { spawns, perChunk };
+  return { spawns, perSquare };
 }

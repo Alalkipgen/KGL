@@ -66,7 +66,7 @@ clear error screen, never a blank canvas.
 
 - **Precision.** Map Builder computes in float64; packs store metres in Float32 (±1000 m → sub-millimetre).
   lat/lon never go into a Float32.
-- **Tamu Core** is x, z ∈ [−1000, 1000). Chunk column = ⌊(x + 1000) ÷ 500⌋, row = ⌊(z + 1000) ÷ 500⌋, 4 × 4.
+- **Tamu Core** is x, z ∈ [−1000, 1000). Chunk column = ⌊(x + 1000) ÷ 250⌋, row = ⌊(z + 1000) ÷ 250⌋, 8 × 8.
   A building belongs to the chunk of its footprint centroid and is never clipped.
 - **Winding.** `signedAreaXZ = ½ Σ (xᵢ·zᵢ₊₁ − xᵢ₊₁·zᵢ)`. Outer rings are `< 0` (counter-clockwise seen from
   above with North up); holes are `> 0`. Because −Z is North, this sign is the opposite of the same ring in
@@ -115,7 +115,7 @@ between actors is decided in 2D. Heights matter only for shots aimed upward.
 
 ## Render Pack (`render-pack.glb`) and Ground Raster
 
-- One GLB with 16 chunk nodes `chunk-c-r`, one primitive each: `POSITION` f32 world metres, `COLOR_0`
+- One GLB with up to 64 chunk nodes `chunk-c-r` (empty squares have none), one primitive each: `POSITION` f32 world metres, `COLOR_0`
   normalised u8 RGBA, u16 indices. RGB is **linear** colour (Map Builder converts the sRGB palette); alpha
   is a surface code, with the bay coordinate along a wall, so windows and boards need no UVs
   (`SURFACE` in `src/world/format.ts`). A chunk past 65,535 vertices is split into two primitives.
@@ -127,9 +127,10 @@ between actors is decided in 2D. Heights matter only for shots aimed upward.
 - `ground.webp`: 2048² over the Tamu Core (~1 m per pixel), sRGB, mipmaps, anisotropy up to 8, on one
   ground mesh made at runtime. A plain ground-coloured surround runs from the core edge out past the fog.
   Both get grain from their shader. The sky is one box drawn at the far plane after the city.
-- Draw calls: 16 chunks + ground + surround + sky = 19, leaving room for the Combat Milestone within 25.
-  Chunks behind the camera are hidden by a box test as well as Three.js's sphere test, which is loose for
-  wide, flat chunks.
+- Draw calls: at most 14 chunks in any view from a road + ground + surround + sky = 17, leaving room for
+  the Combat Milestone within 25. Triangles from any road node are at most 113k at the 904 × 406 phone
+  aspect. Chunks behind the camera are hidden by a box test as well as Three.js's sphere test, which is
+  loose for wide, flat chunks.
 - The loader checks the `glTF` and `WEBP` magic and the byte lengths in `packs.json`; a bad pack shows the
   map error screen. Three.js keeps the geometry and the image for Context Resume.
 - CI Poses live in `src/render/poses.ts`; `?pose=<name>` holds one on a phone.

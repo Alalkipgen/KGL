@@ -1,5 +1,5 @@
 /** The Map Report: what the Map Builder kept, changed and placed, with links to check it. */
-import { CHUNKS_PER_SIDE, inCore } from '../../src/geo/areas.ts';
+import { inCore } from '../../src/geo/areas.ts';
 import { xzToLonLat } from '../../src/geo/projection.ts';
 import { pointInRing, type Ring } from '../../src/geo/rings.ts';
 import { EDGE_WATER, ROAD_CLASSES, PROP } from '../../src/world/format.ts';
@@ -8,6 +8,7 @@ import type { Footprint } from './footprints.ts';
 import type { Chunk } from './mesh.ts';
 import type { Prop } from './props.ts';
 import type { Build } from './pipeline.ts';
+import { COVERS_PER_SIDE } from './spawns.ts';
 import type { RawManifest } from './raw.ts';
 import { lengthByClass } from './roads.ts';
 import { roofPlan } from './roofs.ts';
@@ -117,13 +118,13 @@ function collisionSection(build: Build): string[] {
 }
 
 function spawnSection(build: Build): string[] {
-  const rows = Array.from({ length: CHUNKS_PER_SIDE }, (_, row) => [
+  const rows = Array.from({ length: COVERS_PER_SIDE }, (_, row) => [
     ['North', '', '', 'South'][row] ?? '',
-    ...build.spawnsPerChunk.slice(row * CHUNKS_PER_SIDE, (row + 1) * CHUNKS_PER_SIDE),
+    ...build.spawnsPerSquare.slice(row * COVERS_PER_SIDE, (row + 1) * COVERS_PER_SIDE),
   ]);
   return [
     '### Spawn Points',
-    `${n(build.world.spawns.length)} in all, about 40 m apart. Per 500 m chunk (a 0 means the chunk has no road):`,
+    `${n(build.world.spawns.length)} in all, about 40 m apart. Per 500 m square (a 0 means the square has no road):`,
     '',
     table(['', 'West', '', '', 'East'], rows),
   ];

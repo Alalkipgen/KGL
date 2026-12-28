@@ -15,6 +15,8 @@ const EYE = 1.7;
 export const POSES = {
   /** A Spawn Point beside Tamu Market. */
   spawn: { x: 162.7, y: EYE, z: 195, yaw: 1.46, pitch: 0 },
+  /** The most triangles of the Bench Walk: across the market quarter from beside the Spawn Point. */
+  busy: { x: 157, y: EYE, z: 239.6, yaw: 4.66, pitch: 0 },
   /** A long street through the market quarter, out into the fog. */
   market: { x: 203.6, y: EYE, z: 271.5, yaw: 3.23, pitch: 0 },
   /** Walls within 1.3 m on both sides. */

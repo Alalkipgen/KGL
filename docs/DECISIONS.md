@@ -87,9 +87,11 @@ line here in the same pull request as the code; replaced lines stay in git histo
   about 3.7 MB; the precache stays under 7 MB. (2026-12-28)
 - **Ground Raster.** Ground, roads and water are one 2048² image, not road meshes. Why: no z-fighting at
   junctions or with the ground, one draw call, and the Minimap for free. (2026-12-28)
-- **16 chunks of 500 m, all loaded at start.** Why: the whole Tamu Core is a few MB; chunks exist for
-  frustum culling and u16 indices, not streaming. A box test hides the chunks behind the camera that the
-  bounding-sphere test keeps. (2026-12-28)
+- **Chunks of 250 m, all loaded at start.** Why: the whole Tamu Core is a few MB; chunks exist for
+  frustum culling and u16 indices, not streaming. 500 m chunks drew up to 235k triangles in one view (204k
+  in a Bench Walk), over the 200k budget; 250 m chunks draw at most 113k for 6 more draw calls and 47 KB
+  more pack. Props stay as detailed. A box test hides the chunks behind the camera that the
+  bounding-sphere test keeps. Spawn Point coverage stays per 500 m square. (2026-12-28)
 - **Camera.** Horizontal FOV 95°, near 0.2 m, far = fog end. Why: no fisheye on 20:9 screens, depth
   precision for distant roofs, and a near plane inside the 0.4 m player radius. (2026-12-28)
 - **Pixel Cap ~1 MP, Frame Cap 60 fps,** set on start, resize and rotation only; no dynamic resolution.

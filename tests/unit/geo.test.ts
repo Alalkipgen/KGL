@@ -129,12 +129,12 @@ describe('segments', () => {
 });
 
 describe('areas', () => {
-  it('splits the Tamu Core into 4 × 4 chunks', () => {
+  it('splits the Tamu Core into 8 × 8 chunks', () => {
     expect(inCore(-1000, -1000)).toBe(true);
     expect(inCore(1000, 0)).toBe(false);
     expect(chunkOf(-999, -999)).toBe(0);
-    expect(chunkOf(999, -999)).toBe(3);
-    expect(chunkOf(-999, 999)).toBe(12);
-    expect(chunkOf(0, 0)).toBe(10);
+    expect(chunkOf(999, -999)).toBe(7);
+    expect(chunkOf(-999, 999)).toBe(56);
+    expect(chunkOf(0, 0)).toBe(36);
   });
 });
