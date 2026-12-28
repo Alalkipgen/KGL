@@ -312,6 +312,15 @@ test('a battle sends Bots in, and the player fires, changes Scope and goes back 
   await page.getByRole('button', { name: 'Jump' }).tap();
   await step(page, 1);
   await expect(page.getByRole('button', { name: 'Prone' })).not.toHaveClass(/chosen/);
+  // Once the jump has landed, Peek leans out and tapping again stands straight.
+  await step(page, 60);
+  const peekLeft = page.getByRole('button', { name: 'Peek left' });
+  await peekLeft.tap();
+  await step(page, 30);
+  await expect(peekLeft).toHaveClass(/chosen/);
+  await peekLeft.tap();
+  await step(page, 30);
+  await expect(peekLeft).not.toHaveClass(/chosen/);
 
   await page.getByRole('button', { name: 'Scope', exact: true }).tap();
   await step(page, 30);

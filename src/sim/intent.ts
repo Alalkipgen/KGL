@@ -12,6 +12,8 @@ export const ACTION = {
   sight: 512,
   jump: 1024,
   prone: 2048,
+  peekLeft: 4096,
+  peekRight: 8192,
 } as const;
 
 /** What the player wants this frame: touch, mouse, keyboard and the Bench Walk all write one. */

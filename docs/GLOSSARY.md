@@ -42,6 +42,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Combat HUD | Health and armour, ammo, wave and score, crosshair, hit and damage marks, kill feed, Weapon picker and the action buttons | `src/ui/` |
 | Weapon Slots | The two Weapons at the bottom of the Combat HUD: tap to switch; a pick from the picker fills the one in use | `src/ui/` |
 | Button Layout | Editor that moves, resizes, fades or hides Combat HUD buttons, with two, three and four finger grips; kept on the phone | `src/ui/` |
+| Peek | Leaning the head out left or right, from behind cover; shots and Bot sight start at the head | `src/sim/` |
 | Left Fire | Second Fire button for the left forefinger, off until a grip or the editor turns it on | `src/ui/` |
 | Scope Overlay | Lens and reticle drawn over the view for each Scope | `src/ui/` |
 | Game Sound | Combat sounds synthesised with WebAudio, quieter and panned by distance | `src/ui/` |
@@ -61,7 +62,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 
 | Name | What it does | Where |
 |---|---|---|
-| World Pack | Versioned binary: Collision Rings, Spatial Grid, Road Graph, Spawn Points, Neutral Sites, POIs | `world-pack.bin` |
+| World Pack | Versioned binary: Collision Rings, trunks, Spatial Grid, Road Graph, Spawn Points, Neutral Sites, POIs | `world-pack.bin` |
 | Collision Rings | Union of building footprints, plus water and Tamu Core bounds; every edge keeps a height, kind and building id | World Pack |
 | Spatial Grid | 8 m cells over the Tamu Core; CSR arrays of edge indices | World Pack |
 | Road Graph | OSM road junction graph with lengths, classes and clearance-checked edges | World Pack |
@@ -78,7 +79,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Combat View | Bots, tracers, blasts, zones and walls, drawn in a few batched draw calls | `src/render/` |
 | Viewmodel | The Weapon and hands in front of the eye, drawn in a second pass | `src/render/` |
 | Surface Code | Vertex alpha naming a surface and the bay along a wall, read by the surface shader | `src/world/format.ts` |
-| Prop | A tree, plant or utility pole; drawn only, never collided with | `src/render/` |
+| Prop | A tree, plant or utility pole; its trunk or post blocks the player and shots, its leaves and wires do not | `src/render/`, World Pack |
 | Ground Raster | 2048² image of ground, roads and water on one ground mesh | `ground.webp` |
 | Baked Lighting | Sun and facing shade plus fake AO, written into vertex colours by Map Builder | Map Builder |
 | Pixel Cap | Render size held near 1 MP; set on start, resize and rotation only | `src/render/` |

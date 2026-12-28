@@ -27,6 +27,7 @@ function sample(): WorldData {
       roadClass: Uint8Array.of(3),
       blocked: Uint8Array.of(1),
     },
+    trunks: Float32Array.of(1.5, -7.25, 0.34, 3.8, -990.5, 990.25, 0.15, 8),
     spawns: [{ x: 1.5, z: -7.25, heading: -1.5, node: 1 }],
     buildings: [{ id: 42, height: 3.25, x: 5, z: 5, neutral: true }],
     sites: [
@@ -92,7 +93,7 @@ describe('loadWorldPack', () => {
     ['has another length', { ...files, '/packs/world-pack.bin': bytes.slice(4) }, /bytes, not/],
     [
       'comes with another format',
-      { ...files, '/packs/packs.json': JSON.stringify({ ...manifest, format: 2 }) },
+      { ...files, '/packs/packs.json': JSON.stringify({ ...manifest, format: FORMAT_VERSION + 1 }) },
       /does not describe/,
     ],
   ])('stops when the pack %s', async (_, broken, message) => {

@@ -1,10 +1,10 @@
 /** World Pack layout, shared by Map Builder (writer) and the reader (ARCHITECTURE.md). */
 export const MAGIC = 'KGLW';
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 /** Magic, version, flags, origin, metres per degree and bounds; the section table follows. */
 export const HEADER_BYTES = 56;
 export const SECTION_ENTRY_BYTES = 12;
-export const SECTIONS = ['RING', 'GRID', 'ROAD', 'SPWN', 'BLDG', 'SITE', 'STRS'] as const;
+export const SECTIONS = ['RING', 'GRID', 'ROAD', 'SPWN', 'BLDG', 'SITE', 'STRS', 'TRNK'] as const;
 export type SectionId = (typeof SECTIONS)[number];
 
 export const EDGE_BUILDING = 1;
@@ -12,6 +12,11 @@ export const EDGE_WATER = 2;
 export const EDGE_BOUNDS = 3;
 /** Edge height of the Tamu Core bounds: no ray passes over them. */
 export const BOUNDS_HEIGHT = 1000;
+/** A ray hit on a tree trunk or utility pole, which the World Pack keeps as circles, not edges. */
+export const HIT_TRUNK = 4;
+/** A TRNK record: x and z as i16 in 1/TRUNK_UNIT m, then radius in cm and height in dm as u8. */
+export const TRUNK_BYTES = 6;
+export const TRUNK_UNIT = 32;
 
 export const SITE_KINDS = [
   'other',

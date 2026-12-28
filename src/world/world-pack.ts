@@ -9,6 +9,8 @@ import {
   SECTIONS,
   SECTION_ENTRY_BYTES,
   SITE_KINDS,
+  TRUNK_BYTES,
+  TRUNK_UNIT,
   type SectionId,
   type SiteKind,
 } from './format.ts';
@@ -54,9 +56,12 @@ export interface CollisionData {
     offsets: Uint32Array;
     edges: Uint16Array;
   };
+  /** x, z, radius and height of every tree trunk and utility pole. */
+  trunks?: Float32Array;
 }
 
 export interface WorldData extends CollisionData {
+  trunks: Float32Array;
   roads: {
     x: Float32Array;
     z: Float32Array;
@@ -183,6 +188,14 @@ export function parseWorldPack(buffer: ArrayBuffer): WorldData {
     return decoder.decode(new Uint8Array(buffer, bytesStart + from, to - from));
   });
 
+  const i16 = (offset: number) => view.getInt16(offset, true);
+  const trunks = records('TRNK', TRUNK_BYTES, (o) => [
+    i16(o) / TRUNK_UNIT,
+    i16(o + 2) / TRUNK_UNIT,
+    view.getUint8(o + 4) / 100,
+    view.getUint8(o + 5) / 10,
+  ]);
+
   return {
     bounds: { minX: f32(40), minZ: f32(44), maxX: f32(48), maxZ: f32(52) },
     vertices,
@@ -192,6 +205,7 @@ export function parseWorldPack(buffer: ArrayBuffer): WorldData {
     edgeKind,
     rings,
     grid: { cell, cols, rows, offsets, edges },
+    trunks: Float32Array.from(trunks.flat()),
     roads,
     spawns: records('SPWN', 16, (o) => ({
       x: f32(o),

@@ -443,6 +443,34 @@ button.chosen {
   display: block;
 }
 
+/* Peek sits on the left, above the joystick. */
+.hud-peek-left {
+  left: var(--l);
+  bottom: calc(var(--b) + 168px);
+}
+
+.hud-peek-right {
+  left: calc(var(--l) + 58px);
+  bottom: calc(var(--b) + 168px);
+}
+
+/* On short screens the Minimap reaches down there, so Peek moves beside it. */
+@media (max-height: 380px) {
+  .hud-peek-left,
+  .hud-peek-right {
+    top: calc(var(--t) + 96px);
+    bottom: auto;
+  }
+
+  .hud-peek-left {
+    left: calc(var(--l) + 120px);
+  }
+
+  .hud-peek-right {
+    left: calc(var(--l) + 178px);
+  }
+}
+
 .hud-jump {
   right: var(--r);
   bottom: calc(var(--b) + 52px);

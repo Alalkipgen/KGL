@@ -78,7 +78,14 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **16-bit Spatial Grid.** The World Pack stores edges per cell and edge indices as u16, so at most 65,535
   ring edges. Why: with u32 the Tamu pack is about 1.1 MB, over its 1 MB budget; it has about 24,000 edges.
   (2026-12-28)
-- **Flat world.** y = 0 everywhere; no terrain, interiors, roofs, stairs or jumping. (2026-12-28)
+- **Flat world.** y = 0 everywhere; no terrain, interiors, roofs or stairs, and a jump is a hop in place
+  over nothing. (2026-12-28)
+- **Trunks as circles.** Trees, plants and poles block the player and stop shots and sight, kept in the World
+  Pack as 6-byte circles of their own rather than as Collision Rings. Why: thousands of small rings would
+  overflow the 16-bit Spatial Grid and the pack budget; circles add about 40 KB. Leaves and wires stay
+  see-through to the game. (2026-12-28)
+- **Peek moves the head, not the body.** Shots, throws and Bot sight start at the head; movement and blasts
+  use the body. Why: peeking round a corner is only worth it if the body stays in cover. (2026-12-28)
 - **Fixed 60 Hz Sim Loop** over plain-data actors shared by the player and Bots. (2026-12-28)
 
 ## Rendering
@@ -89,7 +96,7 @@ line here in the same pull request as the code; replaced lines stay in git histo
   keyed by a surface code in vertex alpha; shadows are painted into the Ground Raster. MSAA is on. Why: the
   city looks far more real with no textures, no shadow maps and a few kilobytes of code. (2026-12-28)
 - **Props expanded at load.** The Render Pack holds 16 bytes per tree, plant or pole; the game builds the
-  geometry from templates and merges it into the chunk meshes. Props have no collision. Why: thousands of
+  geometry from templates and merges it into the chunk meshes. Why: thousands of
   trees as stored geometry would blow the pack budget, and merging keeps the draw calls. (2026-12-28)
 - **Render Pack ≤ 4 MB,** up from 3 MB. Why: doors, shop awnings, gable ends and road paint bring it to
   about 3.7 MB; the precache stays under 7 MB. (2026-12-28)

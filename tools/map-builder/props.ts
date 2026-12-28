@@ -1,7 +1,7 @@
 /**
  * Props of the Tamu Core: trees, bananas, bamboo and palms on a jittered grid, thicker in yards and in
- * groves, big shade trees and utility poles with their wires along the streets. Looks only: the World Pack
- * does not hold them, so they neither block the player nor a ray.
+ * groves, big shade trees and utility poles with their wires along the streets. The Render Pack draws
+ * them; the World Pack keeps their trunks, which block the player, shots and sight.
  */
 import { CORE_HALF } from '../../src/geo/areas.ts';
 import type { Point } from '../../src/geo/projection.ts';
@@ -38,6 +38,16 @@ const SPAWN_CLEARANCE = 3;
 const MARKET_CLEARANCE = 2;
 /** Metres a trunk keeps from walls at scale 1, by PROP code, so leaves do not poke through. */
 export const PLANT_CLEARANCE = [1.5, 1.8, 2, 1.2, 2.6, 0.6];
+/** Trunk or post radius and height in metres at scale 1, by PROP code, as the game's templates draw them. */
+const TRUNK: readonly (readonly [number, number])[] = [
+  [0.22, 3],
+  [0.14, 1.8],
+  // A bamboo clump's stems stand in a ring.
+  [0.4, 3.5],
+  [0.24, 6.4],
+  [0.34, 3.8],
+  [0.15, 8],
+];
 /** Roads with shade trees and poles beside them. */
 const STREETS: readonly RoadClass[] = ['primary', 'secondary', 'tertiary', 'residential'];
 /** Metres between shade tree places along each side of a street, and the share that have one. */
@@ -95,6 +105,13 @@ export interface PropInput {
   water: Pick<Water, 'area'>;
   places: readonly Place[];
   spawns: readonly { x: number; z: number }[];
+}
+
+/** x, z, radius and height of each prop's trunk, for the World Pack. */
+export function trunksOf(props: readonly Prop[]): Float32Array {
+  return Float32Array.from(
+    props.flatMap(({ x, z, kind, scale }) => [x, z, TRUNK[kind][0] * scale, TRUNK[kind][1] * scale]),
+  );
 }
 
 /** Points `step` metres apart along a line, each with the unit direction of the line there. */

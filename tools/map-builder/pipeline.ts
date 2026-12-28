@@ -10,6 +10,7 @@ import { applyLandmarks, type AppliedLandmark, type LandmarkOverride } from './l
 import { neutralSitePlaces, type NeutralSite } from './neutral-sites.ts';
 import { flagNeutral, nearNeutral, osmPlaces, type NeutralMatch, type Place } from './places.ts';
 import type { OsmElement } from './raw.ts';
+import { placeProps, trunksOf, type Prop } from './props.ts';
 import { buildRoadGraph, markBlocked, roadWays, type RoadGraph, type RoadWay } from './roads.ts';
 import { blockedCells, placeSpawns, walkableRegions } from './spawns.ts';
 import { buildWater, type Water } from './water.ts';
@@ -37,6 +38,7 @@ export interface Build {
   landmarks: AppliedLandmark[];
   spawnsPerSquare: number[];
   walkable: { regions: number; share: number };
+  props: Prop[];
 }
 
 export function buildWorld(
@@ -74,6 +76,8 @@ export function buildWorld(
     nearNeutral(x, z, footprints, places),
   );
 
+  const props = placeProps({ footprints, ways, water, places, spawns });
+
   const column = <T>(list: readonly T[], value: (item: T) => number) => list.map(value);
   const world: WorldData = {
     ...shell,
@@ -87,6 +91,7 @@ export function buildWorld(
       roadClass: Uint8Array.from(column(graph.edges, (e) => ROAD_CLASSES.indexOf(e.roadClass))),
       blocked: Uint8Array.from(column(graph.edges, (e) => (e.blocked ? 1 : 0))),
     },
+    trunks: trunksOf(props),
     spawns,
     buildings: footprints.map(({ id, height, x, z, neutral }) => ({ id, height, x, z, neutral })),
     sites: places.map((p) => ({ x: p.x, z: p.z, kind: p.kind, neutral: p.neutral !== null, name: p.name })),
@@ -108,5 +113,6 @@ export function buildWorld(
     landmarks,
     spawnsPerSquare: perSquare,
     walkable: { regions: region.regions, share: region.share },
+    props,
   };
 }

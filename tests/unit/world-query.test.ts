@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EDGE_BOUNDS, EDGE_BUILDING } from '../../src/world/format.ts';
+import { EDGE_BOUNDS, EDGE_BUILDING, HIT_TRUNK } from '../../src/world/format.ts';
+import { createWorldQuery } from '../../src/world/world-query.ts';
 import { box, footprint, worldOf } from './support.ts';
 
 const R = 0.4;
@@ -113,5 +114,41 @@ describe('raycast', () => {
     expect(query.raycast(2000, 1.7, 0, -1, 0, 0, 100)).toBeNull();
     expect(query.raycast(0, 1.7, 0, 0, 1, 0, 100)).toBeNull();
     expect(query.raycast(0, 1.7, 0, 0, 0, 0, 100)).toBeNull();
+  });
+});
+
+describe('tree trunks and poles', () => {
+  // A 3 m tree beside an 8 m pole that stands on a cell corner.
+  const { data } = worldOf([footprint(box(10, -5, 20, 5), 3.2, 1)]);
+  const trunks = createWorldQuery({ ...data, trunks: Float32Array.of(5, 0, 0.3, 3, -8, 8, 0.15, 8) });
+
+  it('stop a walk into them and let it slide past', () => {
+    const head = trunks.moveCircle({ x: 0, z: 0 }, 9, 0, R);
+    expect(head.x).toBeCloseTo(5 - 0.3 - R, 2);
+    const glance = trunks.moveCircle({ x: 3, z: 0.3 }, 5, 0, R);
+    expect(glance.x).toBeGreaterThan(6);
+    expect(Math.hypot(glance.x - 5, glance.z)).toBeGreaterThanOrEqual(0.3 + R - 0.011);
+  });
+
+  it('are blocked places, in every cell they touch', () => {
+    expect(trunks.isBlocked(5.5, 0, R)).toBe(true);
+    expect(trunks.isBlocked(5.8, 0, R)).toBe(false);
+    for (const [dx, dz] of [
+      [0.5, 0.1],
+      [-0.5, 0.1],
+      [0.1, 0.5],
+      [0.1, -0.5],
+    ])
+      expect(trunks.isBlocked(-8 + dx, 8 + dz, R)).toBe(true);
+  });
+
+  it('stop rays below their top and let higher ones over', () => {
+    const hit = trunks.raycast(0, 1.7, 0, 1, 0, 0, 100)!;
+    expect(hit.distance).toBeCloseTo(4.7);
+    expect([hit.nx, hit.nz]).toEqual([expect.closeTo(-1), expect.closeTo(0)]);
+    expect(hit).toMatchObject({ kind: HIT_TRUNK, building: 0 });
+    // Aimed over the 3 m tree, the house behind it is below the ray too.
+    expect(trunks.raycast(0, 1.7, 0, 1, 0.4, 0, 100)).toBeNull();
+    expect(trunks.raycast(-8, 7, 0, 0, 0, 1, 100)!.kind).toBe(HIT_TRUNK);
   });
 });

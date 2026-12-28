@@ -48,7 +48,8 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
   the fitted Scope and changes it. Jump, crouch and prone run along the bottom right corner; reload,
   Shield Wall and Airstrike ring Fire. The two Weapon Slots sit bottom middle, with the medkit to their
   left, the backpack that opens the picker beside them, and the throwable with its change tab to their
-  right; counts show in each button's corner. A finger on Fire gives the look to a new drag, so claw grips
+  right; counts show in each button's corner. The two Peek buttons sit on the left above the joystick, or
+  beside the Minimap on short screens. A finger on Fire gives the look to a new drag, so claw grips
   can hold Fire and aim. Left Fire sits under the left forefinger when on. All pictures are our own
   drawings.
 - **Button Layout.** "Customize buttons" in the Settings Screen: drag any button or the Minimap, set size
@@ -62,7 +63,8 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
 - **Desktop Controls.** WASD to move, Shift to sprint, mouse look with Pointer Lock (click to lock; Esc
   releases and opens Pause). Single mouse deltas above 200 px are dropped as spikes. In Wave Survival: left
   button fires, right button or Q aims, digits and wheel pick Weapons, R reload, G throw, T next
-  throwable, E next Scope, Space jump, C crouch, Z prone, F medkit, V Shield Wall, B Airstrike, X previous Weapon.
+  throwable, E next Scope, Space jump, C crouch, Z prone, H and J peek left and right, F medkit, V Shield Wall,
+  B Airstrike, X previous Weapon.
 
 ## Movement
 
@@ -76,6 +78,10 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
 Crouching lowers the eye to 1.15 m and lying prone to 0.45 m; crouching, prone, aiming and healing slow the
 walk, and crouching and prone steady the aim and make the player harder to hit. A jump rises about 0.6 m;
 pressing jump while low only stands up. No head bob and no camera shake.
+
+Peek moves the head 0.6 m out to that side and tips the view 10°, stopping short of walls and trunks; tapping
+the same button again stands straight. Shots, throws and Bot sight use the head, so the body can stay behind
+cover, and a peeking player is a little harder to hit. Lying down, jumping and sprinting end it.
 
 ## HUD
 
@@ -111,7 +117,8 @@ Low-poly, flat-shaded Tamu in hazy daylight; readable at 350 m, cheap to draw.
   fading into the fog colour at the horizon. Edges are antialiased.
 - **Plants and poles**, from the owner's street photos, as leaf cards from the Leaf Atlas: big shade trees with broad crowns along the
   streets, trees, bananas, bamboo and toddy palms in yards and groves, and concrete utility poles with
-  sagging wires. Looks only: they are not in the World Pack, so they do not block the player or a shot.
+  sagging wires. Trunks and poles block the player and stop shots, sight and grenades; leaves and wires do
+  not.
 - **Buildings.** 1 storey under 80 m², 1–2 storeys under 250 m², 2–3 above, picked by the stable hash;
   3.0 m per storey plus 0.1–0.4 m jitter. Walls from a palette of cream, white, pale yellow, pale green
   and timber brown.

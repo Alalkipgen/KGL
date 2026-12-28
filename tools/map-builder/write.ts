@@ -8,6 +8,8 @@ import {
   SECTIONS,
   SECTION_ENTRY_BYTES,
   SITE_KINDS,
+  TRUNK_BYTES,
+  TRUNK_UNIT,
   type SectionId,
 } from '../../src/world/format.ts';
 import type { WorldData } from '../../src/world/world-pack.ts';
@@ -23,6 +25,7 @@ function section(length: number) {
     bytes,
     u8: (value: number) => (view.setUint8(at, value), (at += 1), writer),
     u16: (value: number) => (view.setUint16(at, value, true), (at += 2), writer),
+    i16: (value: number) => (view.setInt16(at, value, true), (at += 2), writer),
     u32: (value: number) => (view.setUint32(at, value, true), (at += 4), writer),
     f32: (value: number) => (view.setFloat32(at, value, true), (at += 4), writer),
     f64: (value: number) => (view.setFloat64(at, value, true), (at += 8), writer),
@@ -37,7 +40,7 @@ function section(length: number) {
 }
 
 export function encodeWorldPack(world: Omit<WorldData, 'next'>): Uint8Array<ArrayBuffer> {
-  const { vertices, rings, grid, roads, spawns, buildings, sites, bounds } = world;
+  const { vertices, rings, grid, roads, spawns, buildings, sites, bounds, trunks } = world;
   const count = vertices.length / 2;
 
   const ring = section(8 + count * 16 + align(count) + rings.length * 12)
@@ -112,6 +115,15 @@ export function encodeWorldPack(world: Omit<WorldData, 'next'>): Uint8Array<Arra
   for (const value of encoded) table.u32((offset += value.length));
   for (const value of encoded) table.raw(value);
 
+  const trunk = section((trunks.length / 4) * TRUNK_BYTES);
+  for (let i = 0; i < trunks.length; i += 4) {
+    const [x, z] = [Math.round(trunks[i] * TRUNK_UNIT), Math.round(trunks[i + 1] * TRUNK_UNIT)];
+    const [radius, height] = [Math.round(trunks[i + 2] * 100), Math.round(trunks[i + 3] * 10)];
+    if (Math.max(Math.abs(x), Math.abs(z)) > 0x7fff || radius > 0xff || height > 0xff)
+      throw new Error('A trunk does not fit its record');
+    trunk.i16(x).i16(z).u8(radius).u8(height);
+  }
+
   const parts: Record<SectionId, Uint8Array> = {
     RING: ring.bytes,
     GRID: cells.bytes,
@@ -120,6 +132,7 @@ export function encodeWorldPack(world: Omit<WorldData, 'next'>): Uint8Array<Arra
     BLDG: building.bytes,
     SITE: site.bytes,
     STRS: table.bytes,
+    TRNK: trunk.bytes,
   };
   const start = align(HEADER_BYTES + 4 + SECTIONS.length * SECTION_ENTRY_BYTES);
   const total = SECTIONS.reduce((sum, id) => sum + align(parts[id].length), start);

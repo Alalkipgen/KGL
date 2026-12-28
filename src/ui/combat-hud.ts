@@ -118,6 +118,8 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
   const crouch = action('crouch', ICON.crouch, strings.crouch, ACTION.crouch);
   const prone = action('prone', ICON.prone, strings.prone, ACTION.prone);
   const jump = action('jump', ICON.jump, strings.jump, ACTION.jump);
+  const peekLeft = action('peek-left', ICON.peekLeft, strings.peekLeft, ACTION.peekLeft);
+  const peekRight = action('peek-right', ICON.peekRight, strings.peekRight, ACTION.peekRight);
   const reload = action('reload', ICON.reload, strings.reload, ACTION.reload);
   const throwOne = action('throw', ICON.Frag, strings.throwIt, ACTION.throw);
   const throwArt = art(throwOne.querySelector('span')!);
@@ -184,6 +186,8 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     crouch,
     prone,
     jump,
+    peekLeft,
+    peekRight,
     reload,
     throwOne,
     nextThrow,
@@ -207,6 +211,8 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     crouch,
     prone,
     jump,
+    peekLeft,
+    peekRight,
     reload,
     throw: throwOne,
     next: nextThrow,
@@ -385,6 +391,8 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       scoped.classList.toggle('chosen', state.scoped);
       crouch.classList.toggle('chosen', state.crouched);
       prone.classList.toggle('chosen', state.prone);
+      peekLeft.classList.toggle('chosen', state.lean < 0);
+      peekRight.classList.toggle('chosen', state.lean > 0);
       if (!picker.hidden) {
         choices.forEach(({ choice, ammo }, i) => {
           choice.classList.toggle('chosen', i === state.weapon);

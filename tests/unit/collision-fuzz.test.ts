@@ -54,6 +54,10 @@ describe('Collision Fuzz', () => {
       clearance = Math.min(clearance, Math.hypot(x - (ax + (bx - ax) * t), z - (az + (bz - az) * t)));
       crossed ||= segmentsCross(fromX, fromZ, x, z, ax, az, bx, bz);
     }
+    const { trunks } = world;
+    for (let t = 0; t < trunks.length; t += 4) {
+      clearance = Math.min(clearance, Math.hypot(x - trunks[t], z - trunks[t + 1]) - trunks[t + 2]);
+    }
     return { clearance, winding, crossed };
   }
 

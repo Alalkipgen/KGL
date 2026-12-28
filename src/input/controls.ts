@@ -42,6 +42,8 @@ const ACTIONS: Record<string, number> = {
   KeyB: ACTION.strike,
   KeyX: ACTION.swap,
   KeyE: ACTION.sight,
+  KeyH: ACTION.peekLeft,
+  KeyJ: ACTION.peekRight,
 };
 const DIGIT = /^Digit([0-9])$/;
 
