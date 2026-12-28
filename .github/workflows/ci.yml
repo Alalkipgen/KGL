@@ -1,7 +1,7 @@
 name: CI
 
-# Only the Label Check exists while the repository holds docs. Each later job (check, map, build, e2e,
-# offline, deploy) arrives with the feature it tests; docs/TESTING.md describes them.
+# Build dist/ once, test that dist/, deploy that dist/. Jobs are described in docs/TESTING.md; map and
+# update-snapshots arrive with the features they test.
 on:
   push:
     branches: ['**']
@@ -15,6 +15,10 @@ permissions:
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  # The branch commit, not the pull request's merge commit, so a phone report names a real commit.
+  KGL_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   labels:
@@ -60,3 +64,158 @@ jobs:
         run: |
           printf '%s\n\n%s\n' "$PR_TITLE" "$PR_BODY" \
             | python3 tools/check-labels.py --commits "$BASE..$HEAD" --branch "$BRANCH" --text -
+
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Precache assertions and size budgets
+        run: npm run check-build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+
+  e2e:
+    name: e2e
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+
+  offline:
+    name: offline
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - run: npx playwright install --with-deps chromium
+      - run: npm run offline
+
+  deploy:
+    name: deploy
+    needs: [labels, check, build, e2e, offline]
+    # A preview for every pull request; production from main.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'kuki-galhang' }}
+      BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - name: Look for the Cloudflare secrets
+        id: cloudflare
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            MESSAGE="Preview Deploy skipped: add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID under Settings > Secrets and variables > Actions."
+            echo "::warning::$MESSAGE"
+            echo "$MESSAGE" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.cloudflare.outputs.ready
+      - uses: actions/setup-node@v7
+        if: steps.cloudflare.outputs.ready
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        if: steps.cloudflare.outputs.ready
+      - uses: actions/download-artifact@v8
+        if: steps.cloudflare.outputs.ready
+        with:
+          name: dist
+          path: dist
+
+      - name: Deploy the tested dist/
+        if: steps.cloudflare.outputs.ready
+        id: pages
+        env:
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
+        run: |
+          # Fails harmlessly once the project exists.
+          npx wrangler pages project create "$PROJECT" --production-branch=main || true
+          npx wrangler pages deploy dist --project-name="$PROJECT" --branch="$BRANCH" \
+            --commit-hash="$KGL_COMMIT" --commit-dirty=true
+          # The branch alias stays the same across pushes, so the phone keeps one installed app.
+          URL=$(jq -r 'select(.type == "pages-deploy-detailed") | .alias // .url' "$WRANGLER_OUTPUT_FILE_PATH")
+          test -n "$URL"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "Deployed to $URL" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: The deployed site serves the app and a real 404
+        if: steps.cloudflare.outputs.ready
+        env:
+          URL: ${{ steps.pages.outputs.url }}
+        run: |
+          curl -fsS --retry 10 --retry-delay 3 --retry-all-errors -o /dev/null "$URL/"
+          STATUS=$(curl -s -o /dev/null -w '%{http_code}' "$URL/missing-pack.bin")
+          test "$STATUS" = 404
+
+      - name: Put the preview URL on the pull request
+        if: steps.cloudflare.outputs.ready && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.pages.outputs.url }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          BODY=$(printf '<!-- preview -->\nPreview of `%s`: %s\n\nOpen it on the phone; add `?debug=1` for the Debug HUD.' "${KGL_COMMIT::7}" "$URL")
+          COMMENTS="repos/$GITHUB_REPOSITORY/issues"
+          ID=$(gh api "$COMMENTS/$NUMBER/comments" --paginate -q '.[] | select(.body | startswith("<!-- preview -->")) | .id' | head -n 1)
+          if [ -n "$ID" ]; then
+            gh api -X PATCH "$COMMENTS/comments/$ID" -f body="$BODY" > /dev/null
+          else
+            gh api "$COMMENTS/$NUMBER/comments" -f body="$BODY" > /dev/null
+          fi

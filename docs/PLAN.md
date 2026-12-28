@@ -5,11 +5,12 @@ names in [GLOSSARY.md](GLOSSARY.md).
 
 ## Where things stand
 
-- The repository holds the foundation docs, the Label Check and its CI job. No app code yet.
+- PWA Shell is on `work/scaffold-pwa`: app code, unit, browser and offline tests, CI jobs and Preview
+  Deploy. Its preview still needs the phone check.
 - Raw Map Data for the Tamu Core is verified but not yet committed: ~4,976 Microsoft Global ML Building
   Footprints (QuadKey 132022310, no heights), ~381 OSM roads, 2 waterways including the Lokchao River,
   19 POIs.
-- Next: PWA Shell on `work/scaffold-pwa`.
+- Next: World Pack on `work/tamu-world-pack`, after the PWA Shell merges.
 
 ## Walk-Test Milestone
 
@@ -83,7 +84,8 @@ Later, after Wave Survival ships.
 - Which low-end reference phone the Walk-Test uses.
 - The code licence (the packs are ODbL either way).
 - Bots per wave and the wave cap for Wave Survival.
-- The Cloudflare Pages project name and production domain.
+- The production domain (the Pages project is `kuki-galhang` for now).
+- The Cloudflare secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, needed for Preview Deploy.
 
 ## Risks
 
