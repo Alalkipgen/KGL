@@ -35,6 +35,8 @@ clear error screen, never a blank canvas.
 | `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Debug HUD, Bench Walk, Update Prompt, Offline Ready, Credits Screen | browser |
 | `tools/map-builder/` | Raw Map Data → packs, Map Report | Node (CI) |
 
+`src/main.ts` wires the modules together; `src/test-hooks.ts` exposes `window.__kgl` for CI.
+
 ### One frame
 
 1. `input` turns pointer and key events since the last frame into one Intent.
@@ -157,7 +159,11 @@ Two runs on the same Raw Map Data produce byte-identical packs; the `map` job ch
 
 - `vite-plugin-pwa` with `registerType: 'prompt'`, `cleanupOutdatedCaches: true`,
   `globPatterns: ['**/*.{js,css,html,svg,png,webp,glb,bin,json,woff2}']`,
-  `maximumFileSizeToCacheInBytes: 8 * 1024 * 1024`, `globIgnores: ['ci/**']`.
+  `maximumFileSizeToCacheInBytes: 8 * 1024 * 1024`, `globIgnores: ['404.html', 'ci/**']`,
+  `clientsClaim: true`, `navigateFallbackDenylist: [/^\/ci\//]`. Other navigations, such as `/?debug=1`,
+  open `index.html` offline.
+- Update Prompt: Update sends skip-waiting and reloads that page on `controllerchange`; no other page or
+  tab reloads on its own.
 - Manifest: `name` Kuki Galhang, `short_name` KGL, `display: fullscreen`, `orientation: landscape`, icons
   192 and 512 plus maskable.
 - `public/404.html` turns off Cloudflare Pages' single-page fallback.
