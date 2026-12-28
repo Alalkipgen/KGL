@@ -73,7 +73,15 @@ describe('Neutral Sites', () => {
   ]);
   const matches = flagNeutral(footprints, places);
 
-  it('flags the footprint under a node, the nearest one beside it, and all in an area', () => {
+  it('flags every footprint within 25 m of a point, and those in an area', () => {
+    const near = footprint(box(0, 30, 10, 40), 3, 5);
+    const away = footprint(box(0, 40, 10, 50), 3, 6);
+    const [compound] = flagNeutral([near, away], osmPlaces([osmNode(1, [5, 6], { amenity: 'monastery' })]));
+    expect(compound.buildings).toEqual([5]);
+    expect(away.neutral).toBe(false);
+  });
+
+  it('flags the footprint under a node, one beside a node, and all in an area', () => {
     expect(matches.map((m) => m.buildings)).toEqual([[1], [2], [3]]);
     expect(footprints.map((f) => f.neutral)).toEqual([true, true, true, false]);
   });
@@ -92,34 +100,60 @@ describe('Landmark Overrides', () => {
     const [lon, lat] = xzToLonLat(x, z);
     return { lat, lon };
   };
+  const parse = (entry: object) => parseLandmarks(JSON.stringify({ overrides: [entry] }));
 
   it('reads entries and refuses mistakes', () => {
     expect(parseLandmarks('{"overrides": []}')).toEqual([]);
-    const ok = { name: 'Market', lat: 24.2, lon: 94.3, height: 9, color: '#aabbcc', neutral: false };
-    expect(parseLandmarks(JSON.stringify({ overrides: [ok] }))).toEqual([ok]);
+    const one = { name: 'Bank', lat: 24.2, lon: 94.3, height: 9, color: '#aabbcc' };
+    const compound = { name: 'Market', outline: 'way/1', maxStoreys: 1 };
+    for (const ok of [one, compound]) expect(parse(ok)).toEqual([ok]);
     for (const bad of [
-      { ...ok, name: '' },
-      { ...ok, lat: 'north' },
-      { ...ok, height: 2 },
-      { ...ok, color: 'red' },
-      { ...ok, neutral: 'yes' },
-      { ...ok, heigth: 9 },
+      { ...one, name: '' },
+      { ...one, lat: 'north' },
+      { ...one, height: 2 },
+      { ...one, color: 'red' },
+      { ...one, heigth: 9 },
+      { ...compound, lat: 24.2 },
+      { ...compound, outline: 'market' },
+      { ...compound, maxStoreys: 0 },
     ]) {
-      expect(() => parseLandmarks(JSON.stringify({ overrides: [bad] }))).toThrow(/Landmark Override/);
+      expect(() => parse(bad)).toThrow(/Landmark Override/);
     }
     expect(() => parseLandmarks('{}')).toThrow(/overrides/);
   });
 
   it('applies to the one footprint under the point', () => {
     const house = footprint(box(0, 0, 10, 10), 3.2, 11);
-    const [applied] = applyLandmarks([house], [{ name: 'Shrine', ...at(5, 5), height: 12, neutral: true }]);
-    expect(applied).toEqual({ name: 'Shrine', id: 11, height: 12, neutral: true });
-    expect(house).toMatchObject({ height: 12, neutral: true });
+    const [applied] = applyLandmarks([house], [{ name: 'Tower', ...at(5, 5), height: 12 }], []);
+    expect(applied).toMatchObject({ name: 'Tower', ids: [11], heights: [12, 12] });
+    expect(house.height).toBe(12);
   });
 
-  it('fails when the point is under no footprint or under two', () => {
+  it('applies to every footprint in an outline, and a single building inside wins', () => {
+    const tall = footprint(box(0, 0, 10, 10), 9.2, 1);
+    const low = footprint(box(20, 0, 30, 10), 3.2, 2);
+    const outside = footprint(box(100, 0, 110, 10), 9.2, 3);
+    const places = osmPlaces([
+      osmWay(7, [...box(-5, -5, 40, 20), box(-5, -5, 40, 20)[0]], { amenity: 'school' }),
+    ]);
+    const [compound] = applyLandmarks(
+      [tall, low, outside],
+      [
+        { name: 'Hall', ...at(25, 5), height: 8 },
+        { name: 'School', outline: 'way/7', maxStoreys: 2, color: '#112233' },
+      ],
+      places,
+    );
+    expect(compound.ids).toEqual([1, 2]);
+    expect(Math.floor(tall.height / 3)).toBe(2);
+    expect(low).toMatchObject({ height: 8, color: '#112233' });
+    expect(outside).toMatchObject({ height: 9.2, color: null });
+  });
+
+  it('fails when the point is under no footprint or under two, or the outline is unknown', () => {
     const houses = [footprint(box(0, 0, 10, 10)), footprint(box(5, 5, 15, 15))];
-    expect(() => applyLandmarks(houses, [{ name: 'Nothing', ...at(50, 50) }])).toThrow(/matches 0/);
-    expect(() => applyLandmarks(houses, [{ name: 'Both', ...at(7, 7) }])).toThrow(/matches 2/);
+    expect(() => applyLandmarks(houses, [{ name: 'Nothing', ...at(50, 50) }], [])).toThrow(/matches 0/);
+    expect(() => applyLandmarks(houses, [{ name: 'Both', ...at(7, 7) }], [])).toThrow(/matches 2/);
+    expect(() => applyLandmarks(houses, [{ name: 'Gone', outline: 'way/9' }], [])).toThrow(/no outline/);
   });
 });

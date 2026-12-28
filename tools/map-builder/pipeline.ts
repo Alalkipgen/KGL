@@ -53,8 +53,8 @@ export function buildWorld(
   const footprints = prepared.footprints.map((f) =>
     shiftFootprint(f, alignment.applied.x, alignment.applied.z),
   );
-  const landmarks = applyLandmarks(footprints, overrides);
   const places = [...osmPlaces(input.osm), ...neutralSitePlaces(neutralSites)];
+  const landmarks = applyLandmarks(footprints, overrides, places);
   const neutral = flagNeutral(footprints, places);
   const references = osmReferences(
     input.osm,

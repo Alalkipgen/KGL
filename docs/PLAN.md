@@ -82,11 +82,9 @@ Later, after Wave Survival ships.
 
 ## Open owner decisions
 
-- Which places of worship are still missing (monasteries, pagodas, churches, temples, mosques). Adding
-  them to OpenStreetMap is best; otherwise each goes into `data/neutral-sites.json`, or a Landmark Override
-  with `neutral` when the building itself is known.
-- Whether a Neutral Site should protect every building near it, not only the closest one.
-- Landmark Overrides: the real names, heights and colours of Tamu Market, the hospital, school and others.
+- Locations of the places of worship listed as `unplaced` in `data/neutral-sites.json`: the owner picks
+  them in `pick.html`, or they are added to OpenStreetMap.
+- Which school compound is which, and the looks of banks and other landmarks.
 - The hospital compound: OpenStreetMap building outlines and Microsoft footprints show different layouts;
   which one is right.
 - Which low-end reference phone the Walk-Test uses.

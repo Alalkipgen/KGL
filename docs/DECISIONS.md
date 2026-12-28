@@ -14,9 +14,10 @@ line here in the same pull request as the code; replaced lines stay in git histo
   (2026-12-28)
 - **Neutral Sites.** Religious buildings appear as they are but are never a spawn, bot target, objective
   or Story Missions target. Why: respect for real places of worship in a real town. (2026-12-28)
-- **Finding Neutral Sites.** Religious OSM tags and names (English or Myanmar), the nearest building within
-  15 m of a religious point outside every footprint, and Landmark Overrides with `neutral`. No Spawn Point
-  within 25 m. Why: OpenStreetMap often maps a monastery as a bare point, or misses it. (2026-12-28)
+- **Finding Neutral Sites.** Religious OSM tags and names (English or Myanmar) and the hand list. A point
+  protects its compound, every building within 25 m; no Spawn Point within 25 m of any of them. Why:
+  OpenStreetMap often maps a monastery as a bare point, or misses it, and a compound has several buildings.
+  (2026-12-28)
 
 ## Workflow
 
@@ -29,6 +30,9 @@ line here in the same pull request as the code; replaced lines stay in git histo
 
 ## Map data and licensing
 
+- **Heights the owner knows.** Market and hospital buildings are one storey (the market with tall pitched
+  roofs), school buildings at most two. Why: the area-based guess made big sheds and halls too tall.
+  (2026-12-28)
 - **Area.** Tamu Core, 2 × 2 km centred on 24.2157, 94.3041, playable; Raw Map Data clipped to the Tamu
   City Box (S 24.1889, W 94.2914, N 24.2361, E 94.3234). (2026-12-28)
 - **Sources.** OpenStreetMap roads, waterways and POIs; Microsoft Global ML Building Footprints, QuadKey

@@ -91,10 +91,10 @@ export function mapSvg(build: Build, view: View, title: string): string {
     if (d) parts.push(`<path d="${d}" fill="${fill}" stroke="${line}" stroke-width="${stroke}"/>`);
   }
   const neutral = new Set(build.footprints.filter((f) => f.neutral).map((f) => f.id));
-  const named = new Set(build.landmarks.map((l) => l.id));
+  const named = new Set(build.landmarks.flatMap((l) => l.ids));
   for (const [ids, fill] of [
-    [neutral, '#8e4fb5'],
     [named, '#2f6fd0'],
+    [neutral, '#8e4fb5'],
   ] as const) {
     const d = build.footprints
       .filter((f) => ids.has(f.id))
@@ -170,10 +170,10 @@ export function mapSvg(build: Build, view: View, title: string): string {
     const label = place.name || (place.neutral ? 'Religious site' : '');
     if (label && latin(label)) parts.push(text(place.x, place.z - 8 / scale, label, colour));
   }
+  const placeNames = new Set(build.places.map((place) => place.name));
   for (const landmark of build.landmarks) {
-    const footprint = build.footprints.find((f) => f.id === landmark.id)!;
-    if (visible(footprint.x, footprint.z) && latin(landmark.name)) {
-      parts.push(text(footprint.x, footprint.z, landmark.name, '#0b3f8f', 17));
+    if (visible(landmark.x, landmark.z) && latin(landmark.name) && !placeNames.has(landmark.name)) {
+      parts.push(text(landmark.x, landmark.z, landmark.name, '#0b3f8f', 17));
     }
   }
 

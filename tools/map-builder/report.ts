@@ -158,10 +158,13 @@ function landmarkSection(build: Build): string[] {
     '### Landmark Overrides',
     build.landmarks.length
       ? table(
-          ['Name', 'Height', 'Neutral'],
-          build.landmarks.map((l) => [l.name, `${n(l.height, 1)} m`, l.neutral ? 'yes' : '']),
+          ['Name', 'Buildings', 'Height'],
+          build.landmarks.map((l) => {
+            const [low, high] = l.heights.map((height) => n(height, 1));
+            return [l.name, l.ids.length, low === high ? `${low} m` : `${low}–${high} m`];
+          }),
         )
-      : 'None yet. Each one in `data/landmarks.json` must land on exactly one building.',
+      : 'None yet. Each one in `data/landmarks.json` names one building or one outline.',
     '',
     'Named places with a building (candidates):',
     table(['Name', 'Building', 'lat, lon to use', 'OSM'], candidates),
@@ -175,6 +178,7 @@ export function mapReport(
   build: Build,
   manifest: RawManifest,
   pack: { bytes: number; sha256: string },
+  unplaced: readonly string[] = [],
 ): string {
   const stats = build.footprintStats;
   const storeys = [1, 2, 3].map((s) => build.footprints.filter((f) => Math.floor(f.height / 3) === s).length);
@@ -200,6 +204,11 @@ export function mapReport(
     '',
     '### Neutral Sites',
     `${build.neutral.length} religious places in the Tamu Core, ${neutralBuildings} buildings flagged; no Spawn Point within 25 m.`,
+    ...(unplaced.length
+      ? [
+          `**Not protected yet**, because nothing says where they are (pick them in \`pick.html\`): ${unplaced.join(', ')}.`,
+        ]
+      : []),
     table(
       ['Place', 'Why', 'Buildings', 'Where'],
       build.neutral.map(({ place, buildings }) => [

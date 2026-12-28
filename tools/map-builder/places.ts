@@ -8,8 +8,8 @@ import type { Footprint } from './footprints.ts';
 import type { OsmElement, Tags } from './raw.ts';
 import { openRing } from './shapes.ts';
 
-/** A religious node outside every footprint flags the nearest one within this distance. */
-const NEAREST = 15;
+/** A religious place mapped as a point protects its compound: every building this close to it. */
+export const COMPOUND = 25;
 /** No Spawn Point this close to a Neutral Site. */
 export const NEUTRAL_CLEARANCE = 25;
 
@@ -136,16 +136,11 @@ export function flagNeutral(footprints: Footprint[], places: readonly Place[]): 
   return places
     .filter((place) => place.neutral)
     .map((place) => {
-      let matches = footprints.filter(
-        (f) => pointInRing(place.x, place.z, f.ring) || (place.ring && pointInRing(f.x, f.z, place.ring)),
+      const matches = footprints.filter((f) =>
+        place.ring
+          ? pointInRing(place.x, place.z, f.ring) || pointInRing(f.x, f.z, place.ring)
+          : distanceToRing(place.x, place.z, f.ring) <= COMPOUND,
       );
-      if (!matches.length && !place.ring) {
-        const near = footprints
-          .map((footprint) => ({ footprint, d: distanceToRing(place.x, place.z, footprint.ring) }))
-          .filter((item) => item.d <= NEAREST)
-          .sort((a, b) => a.d - b.d)[0];
-        if (near) matches = [near.footprint];
-      }
       for (const footprint of matches) footprint.neutral = true;
       return { place, buildings: matches.map((f) => f.id) };
     });

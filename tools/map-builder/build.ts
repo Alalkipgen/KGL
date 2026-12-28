@@ -11,7 +11,8 @@ import type { PackManifest } from '../../src/world/load.ts';
 import { drawMap } from './draw.ts';
 import { fetchRaw } from './fetch.ts';
 import { parseLandmarks } from './landmarks.ts';
-import { parseNeutralSites } from './neutral-sites.ts';
+import { parseNeutralSites, parseUnplaced } from './neutral-sites.ts';
+import { pickPage } from './pick.ts';
 import { buildWorld } from './pipeline.ts';
 import { readRaw, sha256 } from './raw.ts';
 import { mapReport } from './report.ts';
@@ -30,7 +31,9 @@ const { values } = parseArgs({
 if (values.fetch) await fetchRaw(values.raw);
 const raw = readRaw(values.raw);
 const overrides = parseLandmarks(readFileSync(values.landmarks, 'utf8'));
-const neutralSites = parseNeutralSites(readFileSync(values['neutral-sites'], 'utf8'));
+const neutralText = readFileSync(values['neutral-sites'], 'utf8');
+const neutralSites = parseNeutralSites(neutralText);
+const unplaced = parseUnplaced(neutralText);
 const started = performance.now();
 const build = buildWorld(raw, overrides, neutralSites);
 
@@ -47,8 +50,9 @@ mkdirSync(values.report, { recursive: true });
 const market = build.places.find((place) => place.kind === 'market' && place.ring);
 writeFileSync(
   join(values.report, 'map-report.md'),
-  mapReport(build, raw.manifest, manifest.packs['world-pack.bin']),
+  mapReport(build, raw.manifest, manifest.packs['world-pack.bin'], unplaced),
 );
+writeFileSync(join(values.report, 'pick.html'), pickPage(build, unplaced));
 await drawMap(
   build,
   { x: 0, z: 0, side: 2040, scale: 1 },

@@ -144,11 +144,11 @@ this order and fails the build on any broken rule:
 - Alignment Check: road length inside footprints for shifts within ±10 m in 0.5 m steps, covered ways left
   out. The best shift is applied only if it at least halves that length. The Map Report also shows the best
   shift per quarter and compares footprints with the OSM buildings that exist, as a second opinion.
-- Landmark Overrides: each must lie in exactly one footprint.
+- Landmark Overrides: a point must lie in exactly one footprint; an `outline` (an OSM way) covers every
+  footprint centred inside it, and a single-building override inside it wins.
 - Neutral Sites: OSM places of worship and monasteries, religious `building`, `man_made`, `historic` and
-  `landuse` values, and religious names in English or Myanmar. A footprint is flagged when it holds the
-  place, lies inside its outline, is the nearest one within 15 m of a node outside every footprint, or has
-  a Landmark Override with `neutral`.
+  `landuse` values, and religious names in English or Myanmar, plus `data/neutral-sites.json`. A place
+  with an outline flags the footprints inside it; a point flags its compound, every footprint within 25 m.
 - Water: waterway lines widened by type or `width`, and water areas, with a corridor 1 m wider than the
   road cut where a road crosses.
 - Collision Rings: buildings and water unioned separately (`polygon-clipping`, coordinates snapped to
@@ -160,7 +160,8 @@ this order and fails the build on any broken rule:
 - Spawn Points: Road Graph nodes with a clear edge and 1.5 m clearance, in the largest walkable region (1 m
   flood fill, 0.4 m walker) and ≥ 25 m from every Neutral Site; about 40 m apart, and at least one in every
   chunk that has a road. Heading is the Three.js yaw along the clear edge that faces the town centre most.
-- Write `world-pack.bin`, `packs.json`, the Map Report and the PNGs.
+- Write `world-pack.bin`, `packs.json`, the Map Report, the PNGs and `pick.html`: a phone page where the
+  owner taps a building and names it, served beside each preview at `/ci/pick.html`.
 
 With the Render Pack it also triangulates roofs (earcut, normals +Y asserted), bakes colours, roof shapes
 and Baked Lighting into `render-pack.glb`, and draws the Ground Raster (SVG of ground, water and roads by

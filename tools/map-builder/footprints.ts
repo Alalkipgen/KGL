@@ -111,11 +111,19 @@ export function dedupe(rings: Ring[]): Ring[] {
   return kept.map((item) => item.ring);
 }
 
-/** Storeys come from area bands and the stable id; jitter keeps roofs from being coplanar. */
+/** 0.1–0.4 m from the stable id, so that neighbouring roofs are never coplanar. */
+export function roofJitter(id: number): number {
+  return 0.1 + (((id >>> 8) % 1000) / 1000) * 0.3;
+}
+
+export function storeyHeight(storeys: number, id: number): number {
+  return storeys * STOREY + roofJitter(id);
+}
+
+/** Storeys come from area bands and the stable id. */
 export function heightFor(area: number, id: number): number {
   const extra = id & 1;
-  const storeys = area < 80 ? 1 : area < 250 ? 1 + extra : 2 + extra;
-  return storeys * STOREY + 0.1 + (((id >>> 8) % 1000) / 1000) * 0.3;
+  return storeyHeight(area < 80 ? 1 : area < 250 ? 1 + extra : 2 + extra, id);
 }
 
 export function prepareFootprints(source: readonly [number, number][][]): {

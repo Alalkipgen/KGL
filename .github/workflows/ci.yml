@@ -225,9 +225,9 @@ jobs:
         with:
           name: map-report
           path: map-report
-      - name: Serve the map images beside the preview (not precached)
+      - name: Serve the map images and the place picker beside the preview (not precached)
         if: steps.cloudflare.outputs.ready
-        run: mkdir -p dist/ci && cp map-report/*.png dist/ci/
+        run: mkdir -p dist/ci && cp map-report/*.png map-report/pick.html dist/ci/
 
       - name: Deploy the tested dist/
         if: steps.cloudflare.outputs.ready

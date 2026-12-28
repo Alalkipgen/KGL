@@ -44,9 +44,9 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 |---|---|---|
 | Raw Map Data | Committed OSM and Microsoft footprint subset for the Tamu City Box, with a source manifest | `data/raw/` |
 | Map Builder | Offline, deterministic Node builder: Raw Map Data → World Pack, Render Pack, Ground Raster, Map Report; `--fetch` refreshes Raw Map Data | `tools/map-builder/` |
-| Landmark Overrides | Hand-set height and colour for named buildings, matched by point-in-footprint | `data/landmarks.json` |
+| Landmark Overrides | Hand-set height and colour for a named building (by point) or compound (by OSM outline) | `data/landmarks.json` |
 | Alignment Check | Measures road length inside footprints and finds the footprint shift that minimises it | Map Builder |
-| Neutral Sites | Religious buildings flagged `neutral`: never a spawn, target or objective. Found in OpenStreetMap, plus a hand-listed file, each entry with its source | Map Builder, World Pack, `data/neutral-sites.json` |
+| Neutral Sites | Religious buildings flagged `neutral`: never a spawn, target or objective. Found in OpenStreetMap, plus a hand-listed file, each entry with its source; names still without a location are listed there too | Map Builder, World Pack, `data/neutral-sites.json` |
 | Map Report | Counts, repairs, drops, Alignment Check result, Spawn Points and pack sizes, plus a top-down PNG, posted on the PR | `map` job |
 
 ### World — `src/world/`

@@ -1,6 +1,6 @@
 /**
  * Hand-listed Neutral Sites (data/neutral-sites.json): places of worship OpenStreetMap does not have, each
- * with where it is known from. They flag buildings and keep Spawn Points away like OpenStreetMap ones.
+ * with where it is known from. They protect buildings and keep Spawn Points away like OpenStreetMap ones.
  */
 import { inCore } from '../../src/geo/areas.ts';
 import { lonLatToXZ } from '../../src/geo/projection.ts';
@@ -27,6 +27,15 @@ export function parseNeutralSites(text: string): NeutralSite[] {
     if (typeof entry.source !== 'string' || !entry.source) throw bad('needs a source');
     return entry;
   });
+}
+
+/** Names the owner knows to be real places of worship, still waiting for a location. */
+export function parseUnplaced(text: string): string[] {
+  const { unplaced = [] } = JSON.parse(text) as { unplaced?: unknown };
+  if (!Array.isArray(unplaced) || !unplaced.every((name) => typeof name === 'string' && name)) {
+    throw new Error('neutral-sites.json "unplaced" must be a list of names');
+  }
+  return unplaced as string[];
 }
 
 export function neutralSitePlaces(sites: readonly NeutralSite[]): Place[] {

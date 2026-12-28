@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { neutralSitePlaces, parseNeutralSites } from '../../tools/map-builder/neutral-sites.ts';
+import {
+  neutralSitePlaces,
+  parseNeutralSites,
+  parseUnplaced,
+} from '../../tools/map-builder/neutral-sites.ts';
 
 const site = { name: 'Church', lat: 24.2157, lon: 94.3041, source: 'owner' };
 const file = (entry: object) => JSON.stringify({ sites: [entry] });
@@ -18,6 +22,12 @@ describe('Neutral Site list', () => {
     [{ ...site, height: 5 }, /unknown field height/],
   ])('rejects %o', (entry, message) => {
     expect(() => parseNeutralSites(file(entry))).toThrow(message);
+  });
+
+  it('reads the confirmed names that have no location yet', () => {
+    expect(parseUnplaced('{"sites": [], "unplaced": ["A"]}')).toEqual(['A']);
+    expect(parseUnplaced('{"sites": []}')).toEqual([]);
+    expect(() => parseUnplaced('{"unplaced": [""]}')).toThrow(/list of names/);
   });
 
   it('fails on a site outside the Tamu Core', () => {

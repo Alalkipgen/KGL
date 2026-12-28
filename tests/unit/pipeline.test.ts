@@ -43,7 +43,8 @@ describe('buildWorld', () => {
     expect(world.buildings).toHaveLength(36);
     expect(world.spawns.length).toBeGreaterThan(5);
     expect(world.sites.map((s) => s.name)).toEqual(['Pagoda', 'Tea shop']);
-    expect(world.buildings.filter((b) => b.neutral)).toHaveLength(1);
+    // The pagoda's compound: the house under it and three around it.
+    expect(world.buildings.filter((b) => b.neutral)).toHaveLength(4);
   });
 
   it('keeps spawns clear of the pagoda', () => {
@@ -57,20 +58,21 @@ describe('buildWorld', () => {
     const [lon, lat] = xzToLonLat(-174, -14);
     const at = { lat, lon };
     const built = buildWorld(input(), [{ name: 'Corner house', ...at, height: 12 }]);
-    expect(built.landmarks[0]).toMatchObject({ name: 'Corner house', height: 12 });
+    expect(built.landmarks[0]).toMatchObject({ name: 'Corner house', heights: [12, 12] });
     expect(built.world.buildings.some((b) => b.height === 12)).toBe(true);
     expect(() => buildWorld(input(), [{ name: 'Nowhere', lat: 24.2, lon: 94.3 }])).toThrow(/matches 0/);
   });
 
   it('treats a hand-listed Neutral Site like an OpenStreetMap one', () => {
-    // Just behind the eastern-most house.
-    const [lon, lat] = xzToLonLat(166, 24);
+    // Between the two eastern-most houses.
+    const [lon, lat] = xzToLonLat(166, 0);
     const church = { name: 'Church', lat, lon, source: 'owner' };
     const built = buildWorld(input(), [], [church]);
     expect(built.world.sites.at(-1)).toMatchObject({ name: 'Church', kind: 'worship', neutral: true });
-    expect(built.world.buildings.filter((b) => b.neutral)).toHaveLength(2);
+    // The pagoda's four and the four around the church.
+    expect(built.world.buildings.filter((b) => b.neutral)).toHaveLength(8);
     for (const spawn of built.world.spawns) {
-      expect(Math.hypot(spawn.x - 166, spawn.z - 24)).toBeGreaterThanOrEqual(25);
+      expect(Math.hypot(spawn.x - 166, spawn.z)).toBeGreaterThanOrEqual(25);
     }
     expect(mapReport(built, manifest, { bytes: 1, sha256: 'abc' })).toContain('Church (owner)');
   });
