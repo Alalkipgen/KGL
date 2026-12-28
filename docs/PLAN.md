@@ -35,6 +35,8 @@ Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro u
 - [ ] Floating Joystick and Look Drag together, no lag felt; Fire and Look Drag together
 - [ ] Each Scope from red dot to 8× looks and aims well; Scope sensitivity feels right
 - [ ] Throws, RPG and Mortar feel right
+- [ ] Every button's picture is clear at a glance, and Fire, Scope and the Weapon Slots are easy to reach
+- [ ] Jump and prone feel right, and the buttons under the right thumb are not hit by mistake
 - [ ] 3 and 4 finger grips work with several fingers at once; dragging and resizing buttons on the phone
 - [ ] Easy is relaxed, Normal fair, Hard hard
 - [ ] Sounds play, and stop when the app is in the background

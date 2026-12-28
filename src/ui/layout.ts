@@ -6,7 +6,8 @@
 import { el } from './dom';
 import { strings } from './strings';
 
-const KEY = 'kgl.layout';
+// A new name when the standard places move, so kept offsets do not push buttons onto each other.
+const KEY = 'kgl.hud-layout';
 /** Offsets from the standard place as shares of the screen, so they keep on any phone. */
 export interface Spot {
   x: number;
@@ -29,16 +30,16 @@ const GRIPS: [string, Grip][] = [
   [strings.fingers2, {}],
   // The left forefinger fires from the top left.
   [strings.fingers3, { fireLeft: { off: false } }],
-  // The left forefinger fires and throws; the right one aims, changes Scope and crouches.
+  // The left forefinger fires and throws; the right one aims, changes Scope and jumps.
   [
     strings.fingers4,
     {
       fireLeft: { off: false },
       throw: { cx: 0.3, cy: 0.2 },
-      next: { cx: 0.3, cy: 0.37 },
+      next: { cx: 0.3, cy: 0.33 },
       aim: { cx: 0.91, cy: 0.33 },
       sight: { cx: 0.83, cy: 0.3 },
-      crouch: { cx: 0.74, cy: 0.31 },
+      jump: { cx: 0.74, cy: 0.31 },
     },
   ],
 ];

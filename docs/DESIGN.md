@@ -42,10 +42,15 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
 - **Settings Screen.** Opens from Tap to Start, Pause and the gear button during play: touch sensitivity,
   Gyroscope On/Off, gyro sensitivity, Scope sensitivity, Auto Fire, sound and Button Layout, all kept on
   the phone, 100 % to start.
-- **Combat buttons** (Wave Survival). Fire on the right, under the thumb, also drags the look; round it
-  Aim, the Scope chip, crouch, reload, throw, next throwable, medkit, Shield Wall and Airstrike. A finger
-  on Fire gives the look to a new drag, so claw grips can hold Fire and aim. Left Fire sits under the left
-  forefinger when on.
+- **Combat buttons** (Wave Survival). Round see-through buttons with pictures, placed as popular phone
+  shooters place them. Fire (a cartridge) on the right, under the thumb, also drags the look. Scope (a
+  crosshair with corner marks) sits above and right of it, with a small round button beside it that shows
+  the fitted Scope and changes it. Jump, crouch and prone run along the bottom right corner; reload,
+  Shield Wall and Airstrike ring Fire. The two Weapon Slots sit bottom middle, with the medkit to their
+  left, the backpack that opens the picker beside them, and the throwable with its change tab to their
+  right; counts show in each button's corner. A finger on Fire gives the look to a new drag, so claw grips
+  can hold Fire and aim. Left Fire sits under the left forefinger when on. All pictures are our own
+  drawings.
 - **Button Layout.** "Customize buttons" in the Settings Screen: drag any button or the Minimap, set size
   (60–180 %) and opacity (20–100 %), hide all but Fire, or start from a 2, 3 or 4 finger grip. The editor
   panel drags out of the way. Kept on the phone.
@@ -57,7 +62,7 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
 - **Desktop Controls.** WASD to move, Shift to sprint, mouse look with Pointer Lock (click to lock; Esc
   releases and opens Pause). Single mouse deltas above 200 px are dropped as spikes. In Wave Survival: left
   button fires, right button or Q aims, digits and wheel pick Weapons, R reload, G throw, T next
-  throwable, E next Scope, C crouch, F medkit, V Shield Wall, B Airstrike, X previous Weapon.
+  throwable, E next Scope, Space jump, C crouch, Z prone, F medkit, V Shield Wall, B Airstrike, X previous Weapon.
 
 ## Movement
 
@@ -68,7 +73,9 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
 | Walk speed | 3.5 m/s (*tune*) |
 | Sprint speed | 6.0 m/s (*tune*) |
 
-Crouching lowers the eye to 1.15 m; crouching, aiming and healing slow the walk. No head bob and no camera shake.
+Crouching lowers the eye to 1.15 m and lying prone to 0.45 m; crouching, prone, aiming and healing slow the
+walk, and crouching and prone steady the aim and make the player harder to hit. A jump rises about 0.6 m;
+pressing jump while low only stands up. No head bob and no camera shake.
 
 ## HUD
 
@@ -80,9 +87,11 @@ Crouching lowers the eye to 1.15 m; crouching, aiming and healing slow the walk.
   only).
 - **Bench Walk** (`?bench=1`). A full-screen countdown, then the 90 s walk with only a progress bar; at the
   end a result card: which run it was (cold, 5 min, 10 min) and **Copy JSON**.
-- **Combat HUD** (Wave Survival). Minimap top left, wave and score top middle, armour, health and Weapon
-  bottom middle, buttons on the right. Tapping the Weapon opens the picker; the Scope chip opens the Scopes.
-  Hit marks, a red arc toward whoever hit, and an Enemy Airstrike warning with red rings on the ground.
+- **Combat HUD** (Wave Survival). Minimap top left, wave and score top middle, two Weapon Slots with
+  side views and ammunition bottom middle, armour and health under them, buttons on the right. Tapping the
+  slot not in use switches to it; tapping the one in use, or the backpack, opens the picker with every
+  Weapon, and the pick fills the slot in use. The round Scope button opens the Scopes. Hit marks, a red arc toward
+  whoever hit, and an Enemy Airstrike warning with red rings on the ground.
 
 ## Visual style
 

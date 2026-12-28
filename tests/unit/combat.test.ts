@@ -4,6 +4,7 @@ import {
   magnification,
   NEUTRAL_GAP,
   PLAYER_HEALTH,
+  PRONE_EYE,
   seeded,
   SPAWN_FAR,
   SPAWN_NEAR,
@@ -11,7 +12,7 @@ import {
 } from '../../src/sim/combat.ts';
 import { ACTION, createIntent, type Intent } from '../../src/sim/intent.ts';
 import { createNav } from '../../src/sim/nav.ts';
-import { createSim, STEP } from '../../src/sim/sim-loop.ts';
+import { createSim, EYE_HEIGHT, STEP } from '../../src/sim/sim-loop.ts';
 import { LEVELS, SIGHTS, WALL, WEAPON, WEAPONS } from '../../src/sim/weapons.ts';
 import type { Site } from '../../src/world/world-pack.ts';
 import { buildRoadGraph, markBlocked, roadWays } from '../../tools/map-builder/roads.ts';
@@ -151,6 +152,24 @@ describe('Wave Survival', () => {
     run(0.5, { weapon: WEAPON.knife });
     run(STEP, { actions: ACTION.scope });
     expect(combat.state.scoped).toBe(false);
+  });
+
+  it('jumps and lies down, and a jump while low only stands up', () => {
+    const { combat, sim, run } = fight();
+    combat.start('easy');
+    run(0.1, { actions: ACTION.jump });
+    expect(sim.player.eye).toBeGreaterThan(EYE_HEIGHT + 0.25);
+    run(1);
+    expect(sim.player.eye).toBeCloseTo(EYE_HEIGHT, 2);
+    run(1, { actions: ACTION.prone });
+    expect(combat.state.prone).toBe(true);
+    expect(sim.player.eye).toBeCloseTo(PRONE_EYE, 2);
+    run(1, { actions: ACTION.jump });
+    expect(combat.state.prone).toBe(false);
+    expect(sim.player.eye).toBeCloseTo(EYE_HEIGHT, 2);
+    run(0.1, { actions: ACTION.crouch });
+    run(0.1, { actions: ACTION.prone });
+    expect([combat.state.crouched, combat.state.prone]).toEqual([false, true]);
   });
 
   it('puts a shield wall up ahead', () => {

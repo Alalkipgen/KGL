@@ -10,6 +10,8 @@ export const ACTION = {
   swap: 256,
   /** The next Scope the Weapon takes. */
   sight: 512,
+  jump: 1024,
+  prone: 2048,
 } as const;
 
 /** What the player wants this frame: touch, mouse, keyboard and the Bench Walk all write one. */

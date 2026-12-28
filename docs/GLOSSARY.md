@@ -40,6 +40,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Settings Screen | What the player can change, kept on the phone; opens from Tap to Start, Pause and the gear button during play | `src/ui/` |
 | Free Walk | The start screen's mode without a fight: walk the town | `src/ui/` |
 | Combat HUD | Health and armour, ammo, wave and score, crosshair, hit and damage marks, kill feed, Weapon picker and the action buttons | `src/ui/` |
+| Weapon Slots | The two Weapons at the bottom of the Combat HUD: tap to switch; a pick from the picker fills the one in use | `src/ui/` |
 | Button Layout | Editor that moves, resizes, fades or hides Combat HUD buttons, with two, three and four finger grips; kept on the phone | `src/ui/` |
 | Left Fire | Second Fire button for the left forefinger, off until a grip or the editor turns it on | `src/ui/` |
 | Scope Overlay | Lens and reticle drawn over the view for each Scope | `src/ui/` |
