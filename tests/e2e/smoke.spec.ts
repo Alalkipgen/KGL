@@ -275,6 +275,8 @@ test('a battle sends Bots in, and the player fires, changes Scope and goes back 
   const fighting = await battle(page);
   expect(fighting.status).toBe('fighting');
   expect(fighting.alive).toBeGreaterThan(0);
+  // The battle is watched over the shoulder, and the figure stays inside the draw budget.
+  expect(fighting.third).toBe(true);
   const stats = await page.evaluate(() => window.__kgl!.stats());
   expect(stats.calls).toBeLessThanOrEqual(25);
   expect(stats.triangles).toBeLessThanOrEqual(200_000);
@@ -325,6 +327,7 @@ test('a battle sends Bots in, and the player fires, changes Scope and goes back 
   await page.getByRole('button', { name: 'Scope', exact: true }).tap();
   await step(page, 30);
   await expect(page.locator('[data-sight]')).toBeVisible();
+  expect((await battle(page)).third).toBe(false);
 
   await page.getByRole('button', { name: 'Pause' }).tap();
   await page.getByRole('button', { name: 'Menu' }).tap();

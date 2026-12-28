@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createCombat,
   magnification,
@@ -11,6 +11,8 @@ import {
   botKind,
 } from '../../src/sim/combat.ts';
 import { ACTION, createIntent, type Intent } from '../../src/sim/intent.ts';
+import { EVENT } from '../../src/sim/events.ts';
+import { LIFT, SHOULDER } from '../../src/sim/camera-rig.ts';
 import { createNav } from '../../src/sim/nav.ts';
 import { createSim, EYE_HEIGHT, LEAN, STEP } from '../../src/sim/sim-loop.ts';
 import { LEVELS, SIGHTS, WALL, WEAPON, WEAPONS } from '../../src/sim/weapons.ts';
@@ -252,5 +254,86 @@ describe('Bot paths', () => {
     walled.combat.start('easy');
     walled.run(1, { actions: ACTION.peekRight });
     expect(walled.sim.player.lean).toBeCloseTo(0.25);
+  });
+});
+
+describe('third person', () => {
+  /** A wall ahead and to the left: the shoulder sees past it, the muzzle does not. */
+  const corner = () => town([], [footprint(box(0.6, -3, 1, 0.35))]);
+  const heard = (combat: ReturnType<typeof fight>['combat']) => vi.spyOn(combat.events, 'add');
+
+  it('sends shots from the muzzle to the point under the crosshair', () => {
+    const { combat, run } = fight(town([], [footprint(box(5, -4, 6, 4))]));
+    combat.start('easy');
+    combat.state.third = true;
+    const events = heard(combat);
+    run(0.3, { fire: true });
+    const shots = events.mock.calls.filter(([type]) => type === EVENT.shot);
+    expect(shots.length).toBeGreaterThan(0);
+    for (const [, , x, , z, tx, ty, tz] of shots) {
+      // From the muzzle, to the shoulder's line on the wall, beside and above the head.
+      expect([x, z]).toEqual([expect.closeTo(0.5), expect.closeTo(0.25)]);
+      expect(tx).toBeCloseTo(5);
+      expect(Math.abs(tz! - SHOULDER)).toBeLessThan(0.15);
+      expect(Math.abs(ty! - (EYE_HEIGHT + LIFT.stand))).toBeLessThan(0.2);
+    }
+    expect(combat.state.blocked).toBe(false);
+  });
+
+  it('does not shoot through a corner the camera sees past', () => {
+    const { combat, run } = fight(corner());
+    combat.start('easy');
+    combat.state.third = true;
+    const bot = stand(combat, 12);
+    bot.z = 0.5;
+    run(0.5);
+    expect(combat.state.blocked).toBe(true);
+    expect(combat.state.onTarget).toBe(false);
+    expect(combat.state.ammo[WEAPON.m4]).toBe(WEAPONS[WEAPON.m4].magazine);
+    run(1, { fire: true });
+    expect(bot.health).toBe(60);
+    run(0.5, { weapon: WEAPON.rpg });
+    const events = heard(combat);
+    run(0.5, { fire: true });
+    const blast = events.mock.calls.find(([type]) => type === EVENT.explosion)!;
+    expect(blast[2]).toBeLessThan(0.6);
+    expect(bot.health).toBe(60);
+  });
+
+  it('lets the crosshair decide past a far corner', () => {
+    // The gun's line clips its edge 20 m out; the shoulder's passes just beside it.
+    const { combat, run } = fight(town([], [footprint(box(20, -3, 21, 0.42))]));
+    combat.start('easy');
+    combat.state.third = true;
+    const bot = stand(combat, 30);
+    bot.z = SHOULDER;
+    run(1);
+    expect(combat.state.blocked).toBe(false);
+    expect(bot.alive).toBe(false);
+  });
+
+  it('shoots past the corner once stepped clear of it', () => {
+    const { combat, sim, run } = fight(corner());
+    combat.start('easy');
+    combat.state.third = true;
+    const bot = stand(combat, 12);
+    bot.z = 0.9;
+    sim.place({ x: 0, z: 0.4, yaw: -Math.PI / 2 });
+    run(1);
+    expect(combat.state.blocked).toBe(false);
+    expect(bot.alive).toBe(false);
+  });
+
+  it('never fires a rocket through a wall right ahead, in first person either', () => {
+    const { combat, run } = fight(town([], [footprint(box(0.6, -5, 2, 5))]));
+    combat.start('easy');
+    combat.state.autoFire = false;
+    const bot = stand(combat, 4);
+    run(0.5, { weapon: WEAPON.rpg });
+    const events = heard(combat);
+    run(0.5, { fire: true });
+    const blast = events.mock.calls.find(([type]) => type === EVENT.explosion)!;
+    expect(blast[2]).toBeLessThan(0.6);
+    expect(bot.health).toBe(60);
   });
 });

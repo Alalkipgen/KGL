@@ -29,8 +29,8 @@ clear error screen, never a blank canvas.
 |---|---|---|
 | `src/geo/` | Local projection and inverse, map areas, `signedAreaXZ`, winding and segment helpers | browser, Node, Map Builder |
 | `src/world/` | World Pack format, reader and loader; `WorldQuery`: `moveCircle`, `raycast`, `isBlocked`, `spawns` | browser, Node |
-| `src/sim/` | Sim Loop (fixed 60 Hz), Actors, Intent, Wave Survival: Weapons, Bots and their paths | browser, Node |
-| `src/render/` | WebGLRenderer, camera, fog, Render Pack and Ground Raster loading, Leaf Atlas, Combat View, Viewmodel, CI Poses, Pixel Cap, Frame Cap, Context Resume | browser |
+| `src/sim/` | Sim Loop (fixed 60 Hz), Actors, Intent, Camera Rig, Wave Survival: Weapons, Bots and their paths | browser, Node |
+| `src/render/` | WebGLRenderer, camera, fog, Render Pack and Ground Raster loading, Leaf Atlas, Combat View, Viewmodel, Player Figure, CI Poses, Pixel Cap, Frame Cap, Context Resume | browser |
 | `src/input/` | Touch and desktop events → Intent; Floating Joystick, Edge Sprint, Look Drag, Gyro Look, Input Reset | browser |
 | `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Settings Screen, Combat HUD, Button Layout, Scope Overlay, Minimap, Game Sound, Debug HUD, Look Probe, Bench Walk, Update Prompt, Offline Ready, Credits Screen | browser |
 | `tools/map-builder/` | Raw Map Data → packs, Map Report | Node (CI) |
@@ -44,7 +44,8 @@ clear error screen, never a blank canvas.
 2. `sim` applies the look, then runs as many fixed 60 Hz steps as the elapsed time needs (at most 5; extra
    time is dropped). Movement goes through `WorldQuery.moveCircle`; in Wave Survival each step then runs
    the fight and collects events for the Combat View, Game Sound and Combat HUD.
-3. `sim` hands `render` the eye between the last two steps; `render` draws it behind the Frame Cap.
+3. `sim` hands over the eye between the last two steps; the Camera Rig puts the camera behind the shoulder
+   or at the eye, and `render` draws from there behind the Frame Cap.
 4. `ui` refreshes the Debug HUD at 4 Hz with `textContent` only.
 
 ## Coordinates and winding
@@ -108,7 +109,7 @@ Little-endian; every section starts on a 4-byte boundary.
 | Call | Contract |
 |---|---|
 | `moveCircle(from, dx, dz, radius, out?)` | Slides a circle along the edges and trunks in the cells near each move (moves ≤ radius ÷ 2, up to 4 resolve passes). A move that would cross a wall or end deeper in one stops at the last valid position; the result is never inside a ring and never further than asked. |
-| `raycast(ox, oy, oz, dirX, dirY, dirZ, maxDistance)` | 2.5D: grid DDA over cells, ray-vs-edge and ray-vs-trunk in x/z, a hit counts when the ray's height at the hit is below that edge's or trunk's height. Returns distance, normal, kind and building id (one reused object) or null. Bounds stop rays; water does not. |
+| `raycast(ox, oy, oz, dirX, dirY, dirZ, maxDistance, minTrunk?)` | 2.5D: grid DDA over cells, ray-vs-edge and ray-vs-trunk in x/z (only trunks of radius `minTrunk` or more; `Infinity` for none), a hit counts when the ray's height at the hit is below that edge's or trunk's height. Returns distance, normal, kind and building id (one reused object) or null. Bounds stop rays; water does not. |
 | `isBlocked(x, z, radius)` | Outside the Tamu Core, closer than `radius` to an edge or trunk, or inside a ring (winding number). |
 | `spawns()` | The World Pack's Spawn Points; never at a Neutral Site. |
 
@@ -122,6 +123,9 @@ pickups), so a step allocates nothing and runs in Node; a seeded random makes a 
 `src/sim/nav.ts` gives every Road Graph node its distance to the player (Dijkstra, every 0.5 s); a Bot walks
 to the closer neighbour until it sees the player, then fights. Sight and shots use `WorldQuery.raycast`;
 smoke and Shield Walls also block them.
+In third person a shot is aimed along the crosshair line from the shoulder point, and walls close to the
+muzzle are checked from the muzzle. The Camera Rig checks walls and ground first, then thick trunks alone,
+easing the camera in for those instead of jumping.
 
 ## Render Pack (`render-pack.glb`) and Ground Raster
 
@@ -139,7 +143,7 @@ smoke and Shield Walls also block them.
   ground mesh made at runtime. A plain ground-coloured surround runs from the core edge out past the fog.
   Both get grain from their shader. The sky is one box drawn at the far plane after the city.
 - Draw calls: at most 14 chunks in any view from a road + ground + surround + sky = 17; Wave Survival adds at
-  most 6 (Bots, effects, Viewmodel), within 25. Triangles from any road node are at most 113k at the 904 × 406 phone
+  most 6 (Bots, effects, and the Viewmodel or the Player Figure's 2), within 25. Triangles from any road node are at most 113k at the 904 × 406 phone
   aspect. Chunks behind the camera are hidden by a box test as well as Three.js's sphere test, which is
   loose for wide, flat chunks.
 - The loader checks the `glTF` and `WEBP` magic and the byte lengths in `packs.json`; a bad pack shows the
@@ -147,7 +151,8 @@ smoke and Shield Walls also block them.
 - CI Poses live in `src/render/poses.ts`; `?pose=<name>` holds one on a phone.
 - Camera: horizontal FOV 95° (vertical FOV derived from aspect on every resize), near 0.2 m, far = fog end
   350 m; scene background = fog colour. With player radius 0.4 m the near plane's corners stay ≤ 0.34 m
-  from the eye at 4:3 and wider, so walls are never clipped.
+  from the eye at 4:3 and wider, so walls are never clipped. In third person the Camera Rig keeps the camera
+  0.25 m out of walls, checking 0.2 m to each side of it.
 - Pixel Cap, Frame Cap and Context Resume as in AGENTS.md › Mobile budgets. On `webglcontextlost` the
   loop stops and Pause shows; after restore Three.js re-uploads from the kept arrays.
 

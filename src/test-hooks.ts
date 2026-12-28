@@ -31,6 +31,8 @@ export interface TestHooks {
     botsLeft: number;
     /** The nearest living Bot's bearing from straight ahead, radians, and metres away. */
     nearest: { turn: number; away: number } | null;
+    /** The camera is behind the player. */
+    third: boolean;
   };
 }
 
@@ -43,7 +45,7 @@ declare global {
 export function installTestHooks(
   view: View,
   world: WorldData,
-  walk: { player: Actor; step: (steps: number) => void; combat: () => Combat },
+  walk: { player: Actor; step: (steps: number) => void; combat: () => Combat; hideFigure: () => void },
 ) {
   if (!new URLSearchParams(location.search).has('e2e')) return;
   const query = createWorldQuery(world);
@@ -52,6 +54,7 @@ export function installTestHooks(
     stats: view.stats,
     probe: view.probe,
     setPose: (name) => {
+      walk.hideFigure();
       view.setPose(POSES[name]);
       view.render();
       return view.stats();
@@ -90,6 +93,7 @@ export function installTestHooks(
         alive: bots.filter((b) => b.alive).length,
         botsLeft: combat.botsLeft(),
         nearest,
+        third: state.third,
       };
     },
   };

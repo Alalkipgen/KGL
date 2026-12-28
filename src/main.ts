@@ -6,8 +6,10 @@ import { askMotion } from './input/gyro';
 import { loadCity } from './render/city';
 import { createCombatView } from './render/combat-view';
 import { createLoop } from './render/loop';
-import { POSES, isPoseName } from './render/poses';
+import { createPlayerModel } from './render/player';
+import { POSES, isPoseName, type Pose } from './render/poses';
 import { createView, type View } from './render/view';
+import { createCameraRig, type CameraRig } from './sim/camera-rig';
 import { createCombat, seeded, type Combat } from './sim/combat';
 import { clearIntent, createIntent } from './sim/intent';
 import { createAutoWalk, planRoute } from './sim/route';
@@ -64,10 +66,43 @@ function run(view: View) {
   let mode: Mode = 'walk';
   let fallen = 0;
   const combatView = createCombatView();
+  const figure = createPlayerModel();
   const audio = createAudio();
+  let rig: CameraRig | undefined;
+  const body = { x: 0, z: 0, yaw: 0, eye: 0, lean: 0, weapon: 0, down: false };
+
+  /**
+   * Points the camera from behind the player or through the eyes, draws the player when behind, and
+   * returns the camera. A held CI Pose stays put, with no figure in it.
+   */
+  const frameCamera = (seconds: number, eye: ReturnType<Sim['eye']>): Pose => {
+    if (held || !rig || !combat) {
+      figure.hide();
+      return held ?? eye;
+    }
+    const { state } = combat;
+    const moving = intent.forward !== 0 || intent.right !== 0;
+    const sprint = intent.sprint && moving && !state.crouched && !state.prone;
+    const camera = rig.frame(eye, { scoped: state.scoped, prone: state.prone, sprint }, seconds);
+    state.third = rig.third;
+    view.setPose(camera);
+    if (!rig.third) figure.hide();
+    else {
+      // The figure stands under the body, not the peeking head.
+      body.x = eye.x - Math.cos(eye.yaw) * eye.lean;
+      body.z = eye.z + Math.sin(eye.yaw) * eye.lean;
+      body.yaw = eye.yaw;
+      body.eye = eye.y;
+      body.lean = eye.lean;
+      body.weapon = state.status === 'off' ? -1 : state.weapon;
+      body.down = state.status === 'over';
+      figure.update(body, seconds);
+    }
+    return camera;
+  };
 
   /** Sound, effects, camera zoom and HUD after the sim has moved on by `seconds`. */
-  const show = (seconds: number, eye: ReturnType<Sim['eye']>) => {
+  const show = (seconds: number, eye: ReturnType<Sim['eye']>, camera: Pose) => {
     if (!combat || !sim || combat.state.status === 'off') return;
     combatView.events(combat);
     const { list, count } = combat.events;
@@ -76,7 +111,7 @@ function run(view: View) {
       hud.event(list[i]);
     }
     combat.events.clear();
-    const zoom = combatView.update(combat, seconds, eye);
+    const zoom = combatView.update(combat, seconds, eye, camera);
     view.setZoom(zoom);
     controls.setZoom(zoom);
     hud.update(combat, sim.player, seconds);
@@ -95,8 +130,7 @@ function run(view: View) {
     }
     combat?.command(intent);
     const eye = sim.advance(elapsed / 1000, intent);
-    if (!held) view.setPose(eye);
-    show(elapsed / 1000, eye);
+    show(elapsed / 1000, eye, frameCamera(elapsed / 1000, eye));
     view.render();
     if (combat?.state.status === 'over') fall(elapsed / 1000);
     bench?.drawn(view.drawn().calls, view.drawn().triangles);
@@ -143,12 +177,14 @@ function run(view: View) {
     mode = chosen;
     fallen = 0;
     if (!bench) sim.place(origin);
+    rig?.reset();
     if (chosen !== 'walk') {
       combat.start(chosen);
       combatView.reset();
       hud.reset();
-      show(0, sim.eye());
     }
+    const eye = sim.eye();
+    show(0, eye, frameCamera(0, eye));
     play();
   };
   const menu = () => {
@@ -156,7 +192,7 @@ function run(view: View) {
     audio.pause();
     disarm();
     screens.showStart();
-    if (sim && !held) view.setPose(sim.eye());
+    if (sim) frameCamera(0, sim.eye());
     view.render();
   };
   /** The player is down: after a moment, the Game Over Screen. */
@@ -190,6 +226,12 @@ function run(view: View) {
     audio.setEnabled(settings.sound);
     controls.setScope(settings.scopeSensitivity / 100);
     if (combat) combat.state.autoFire = settings.autoFire;
+    if (rig) rig.firstPerson = settings.firstPerson;
+    // Paused or on the start screen, show the view chosen at once.
+    if (sim && !playing) {
+      frameCamera(0, sim.eye());
+      view.render();
+    }
   };
   applySettings();
   // Touch rows are for touch screens; the Gyroscope rows also need a motion sensor to ask.
@@ -267,6 +309,7 @@ function run(view: View) {
       world = loaded;
       look = createLookProbe(loaded, view.aim);
       view.setCity(city);
+      view.add(...figure.meshes);
       view.addCombat(combatView);
       hud.setGround(city.ground.image as ImageBitmap);
       // Play starts at the Spawn Point beside Tamu Market.
@@ -278,7 +321,10 @@ function run(view: View) {
       combat = createCombat(loaded, query, params.has('e2e') ? seeded(1) : undefined);
       combat.state.autoFire = settings.autoFire;
       sim = createSim(query, origin, (intent, seconds) => combat!.step(sim!.player, intent, seconds));
-      view.setPose(held ?? sim.eye());
+      rig = createCameraRig(query);
+      rig.firstPerson = settings.firstPerson;
+      if (held) view.setPose(held);
+      else frameCamera(0, sim.eye());
       view.render();
       if (params.has('bench')) {
         // Only the tests may shorten the Bench Walk.
@@ -295,12 +341,12 @@ function run(view: View) {
       installTestHooks(view, loaded, {
         player: sim.player,
         combat: () => combat!,
+        hideFigure: () => figure.hide(),
         step: (steps) => {
           controls.read(intent, combat!.state.weapon, WEAPONS.length);
           combat!.command(intent);
           const eye = sim!.run(steps, intent);
-          view.setPose(eye);
-          show(steps * STEP, eye);
+          show(steps * STEP, eye, frameCamera(steps * STEP, eye));
           view.render();
         },
       });

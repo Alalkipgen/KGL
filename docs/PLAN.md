@@ -25,6 +25,8 @@ names in [GLOSSARY.md](GLOSSARY.md).
   Shield Wall, medkits, Kill Streaks, Enemy Airstrikes, Combat HUD, Minimap, synthesised sound and Button
   Layout with finger grips. Free Walk stays beside it. Plants are leaf cards. The gear button opens the
   Settings Screen during play.
+- The game is seen in third person, over the right shoulder, with first person through a Scope or from the
+  Settings Screen.
 - Next: the phone checks below, then tune Difficulty and controls from what they show.
 
 ## Phone checks waiting
@@ -38,6 +40,10 @@ Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro u
 - [ ] Every button's picture is clear at a glance, and Fire, Scope and the Weapon Slots are easy to reach
 - [ ] Jump and prone feel right, and the buttons under the right thumb are not hit by mistake
 - [ ] Peek left and right is easy to reach and the lean looks right; shooting from behind a corner or tree works
+- [ ] The third-person view is comfortable: the figure does not hide the target, and passing walls and thick trees feels smooth
+- [ ] Shots hit what the crosshair covers; hugging a corner shows the red × and the wall takes the shot
+- [ ] Peeking left moves the view over the left shoulder; lying down you can still see ahead
+- [ ] "First person view" in Settings switches straight away, and a Scope looks in first person
 - [ ] Trees and poles stop the player cleanly: no getting stuck beside them, and walking past stays easy
 - [ ] 3 and 4 finger grips work with several fingers at once; dragging and resizing buttons on the phone
 - [ ] Easy is relaxed, Normal fair, Hard hard

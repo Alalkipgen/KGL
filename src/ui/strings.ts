@@ -34,6 +34,7 @@ export const strings = {
   gyroSensitivity: 'Gyro sensitivity',
   on: 'On',
   off: 'Off',
+  firstPerson: 'First person view',
   autoFire: 'Auto fire',
   scopeSensitivity: 'Scope sensitivity',
   scope: 'Scope',

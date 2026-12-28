@@ -150,5 +150,7 @@ describe('tree trunks and poles', () => {
     // Aimed over the 3 m tree, the house behind it is below the ray too.
     expect(trunks.raycast(0, 1.7, 0, 1, 0.4, 0, 100)).toBeNull();
     expect(trunks.raycast(-8, 7, 0, 0, 0, 1, 100)!.kind).toBe(HIT_TRUNK);
+    // The camera looks straight past them.
+    expect(trunks.raycast(0, 1.7, 0, 1, 0, 0, 100, Infinity)!.distance).toBeCloseTo(10);
   });
 });

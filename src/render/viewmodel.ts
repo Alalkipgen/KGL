@@ -36,7 +36,7 @@ const leftHand = (z: number, y = -0.012): Part[] => [
 
 /** Each Weapon in metres, pointing along −z from the grip, and where its muzzle is. */
 // prettier-ignore
-const MODELS: Record<string, { parts: Part[]; muzzle: [number, number] }> = {
+export const MODELS: Record<string, { parts: Part[]; muzzle: [number, number] }> = {
   Knife: { muzzle: [0.06, -0.3], parts: [
     [0.01, 0.048, 0.22, 0, 0.055, -0.17, STEEL],
     [0.01, 0.03, 0.05, 0, 0.064, -0.3, STEEL],
@@ -269,8 +269,9 @@ export function createViewModel() {
         draw = 1;
         kick = swing = flashFor = 0;
       }
-      // A magnifying Scope takes over the screen.
-      this.visible = state.status !== 'off' && state.status !== 'over' && magnification(state) < 2;
+      // A magnifying Scope takes over the screen, and from behind the player's figure holds the Weapon.
+      const playing = state.status !== 'off' && state.status !== 'over';
+      this.visible = playing && !state.third && magnification(state) < 2;
       const moved = Math.min(0.4, Math.hypot(x - lastX, z - lastZ));
       lastX = x;
       lastZ = z;

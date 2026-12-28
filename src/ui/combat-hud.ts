@@ -343,6 +343,7 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       reticle.show(aiming ? fitted : -1);
       aim.hidden = aiming || held.kind === 'mortar';
       aim.classList.toggle('on', state.onTarget);
+      aim.classList.toggle('blocked', state.blocked);
       from.style.opacity = Math.min(1, source.life * 2).toFixed(2);
       if (source.life) {
         // Clockwise from straight ahead.

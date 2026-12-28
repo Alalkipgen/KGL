@@ -15,6 +15,7 @@ export function createCombatView() {
     viewModel,
     /** Turns this frame's events into effects; the caller clears them after sound and HUD read them. */
     events(combat: Combat) {
+      fx.from(combat.state.third && !combat.state.scoped);
       const { list, count } = combat.events;
       for (let i = 0; i < count; i++) {
         fx.event(list[i]);
@@ -25,9 +26,9 @@ export function createCombatView() {
       fx.reset();
     },
     /** Moves everything on by `seconds` and returns the magnification the camera should have now. */
-    update(combat: Combat, seconds: number, eye: Pose): number {
+    update(combat: Combat, seconds: number, eye: Pose, camera: Pose): number {
       bots.update(combat.bots);
-      fx.update(combat, seconds, eye.x, eye.y, eye.z, eye.yaw);
+      fx.update(combat, seconds, camera.x, camera.y, camera.z, camera.yaw);
       viewModel.update(combat.state, seconds, eye.x, eye.z);
       const aimed = magnification(combat.state);
       zoom += (aimed - zoom) * Math.min(1, seconds * 14);

@@ -10,8 +10,9 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Offline-first PWA.** After one online visit the game runs with no network. Android Chrome is the
   primary target, iOS Safari secondary; landscape only. Why: players on unstable or costly mobile data.
   (2026-12-28)
-- **First-person only** for now. A third-person camera needs a new decision. Why: one camera to tune and test.
-  (2026-12-28)
+- **Third person by default.** The camera sits over the right shoulder and the player sees their own figure;
+  "First person view" in the Settings Screen keeps first person, and a Scope is always looked through in first
+  person. Why: the owner's call, after popular phone shooters. (2026-12-28)
 - **Battle modes.** Wave Survival on Easy, Normal or Hard, beside Free Walk. It ships while Walk-Test
   checks are still open, by the owner's call; the Exit Criteria still apply, during a full wave too.
   (2026-12-28)
@@ -86,6 +87,10 @@ line here in the same pull request as the code; replaced lines stay in git histo
   see-through to the game. (2026-12-28)
 - **Peek moves the head, not the body.** Shots, throws and Bot sight start at the head; movement and blasts
   use the body. Why: peeking round a corner is only worth it if the body stays in cover. (2026-12-28)
+- **Third-person aim.** Shots go where the crosshair points, on a line from the shoulder, but a wall within
+  5 m of the muzzle takes them, and a rocket flies from the muzzle. Thick trees ease the camera in smoothly,
+  poles do not. Why: what the crosshair covers gets hit, nothing is shot through the wall beside the player,
+  and a tree never fills the view or makes it jump. (2026-12-28)
 - **Fixed 60 Hz Sim Loop** over plain-data actors shared by the player and Bots. (2026-12-28)
 
 ## Rendering
@@ -110,8 +115,8 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Leaf cards.** Trees and plants are flat cards cut from the Leaf Atlas, drawn in code at start, with
   alpha discard rather than blending. Why: round blobs looked like blocks; cards look like leaves with no
   download and no sorting. (2026-12-28)
-- **Weapons and Bots from boxes,** built in code and instanced or batched: at most 6 more draw calls. Why:
-  no model downloads. (2026-12-28)
+- **Weapons, Bots and the player from boxes,** built in code and instanced or batched: at most 6 more draw
+  calls, the player's figure 2 of them in place of the Viewmodel. Why: no model downloads. (2026-12-28)
 - **Scopes** narrow the camera's FOV by their magnification; the Viewmodel is hidden from 2× up.
   (2026-12-28)
 - **Camera.** Horizontal FOV 95°, near 0.2 m, far = fog end. Why: no fisheye on 20:9 screens, depth
@@ -178,7 +183,7 @@ line here in the same pull request as the code; replaced lines stay in git histo
 
 ## Not being built
 
-Third-person camera; terrain and elevation; enterable buildings, roofs or jumping; chunk streaming;
+Terrain and elevation; enterable buildings or roofs; chunk streaming;
 quantised or Draco geometry; logarithmic depth; shadows, PBR or real-time lights; `three-mesh-bvh`;
 navmesh; an ECS framework; dynamic resolution; a CDN console such as eruda; an IndexedDB logger;
 telemetry, analytics or accounts; Ally AI; 3D cutscenes; WebRTC peer-to-peer; Lighthouse PWA audits
