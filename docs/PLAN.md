@@ -7,11 +7,11 @@ names in [GLOSSARY.md](GLOSSARY.md).
 
 - PWA Shell is merged and live at https://kuki-galhang.pages.dev. Phone checks still open: back gesture,
   offline launch, Debug HUD.
-- World Pack is on `work/tamu-world-pack`: Raw Map Data, Map Builder, World Pack, `WorldQuery` and the Map
-  Report. It waits for the owner to compare the map with openstreetmap.org before it merges.
+- World Pack is merged: Raw Map Data, Map Builder, World Pack, `WorldQuery`, the Map Report and the place
+  picker.
 - Alignment Check: 0.31 % of road length runs inside footprints (target ≤ 3 %); no shift applied.
 - The Lokchao River is 88 m outside the Tamu Core, so only one stream and no river is playable.
-- Next: Render Pack on `work/tamu-render-pack`, after World Pack merges.
+- Next: Render Pack on `work/tamu-render-pack`.
 
 ## Walk-Test Milestone
 
