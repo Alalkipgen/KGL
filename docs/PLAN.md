@@ -13,11 +13,12 @@ names in [GLOSSARY.md](GLOSSARY.md).
 - The Lokchao River is 88 m outside the Tamu Core, so only one stream and no river is playable.
 - Render Pack is merged: walls, roofs, Baked Lighting, Ground Raster, fog, Look Probe, CI Poses, market
   stalls, hospital trim, the golden pagoda, surface detail, sky, trees, utility poles and shadows.
-  `?pose=spawn`, `market`, `alley`, `edge` or `above` holds a CI Pose.
+  `?pose=spawn`, `busy`, `market`, `alley`, `edge` or `above` holds a CI Pose.
 - Walk Controls are merged: walking from a Spawn Point beside Tamu Market, touch and desktop controls,
   Bench Walk. Trees and poles do not block the player yet.
 - Cold Bench Walk on a Redmi Note 13 Pro (Adreno 710), build 2585538: 60 fps, frame p95 16.8 ms, no long
   frames, 0.7 s to load, at most 10 draw calls. One view on the loop drew 204,604 triangles, above 200k.
+  Chunks are now 250 m: at most 113k triangles and 17 draw calls from any road node (computed).
 - Gyro Look is merged, with a Settings Screen for touch sensitivity, Gyroscope On/Off and gyro
   sensitivity.
 - Later: open the Settings Screen from a button during play too.
@@ -38,7 +39,7 @@ the phone.
    - Map Builder writes the World Pack; two runs give the same SHA-256.
    - `WorldQuery` (`moveCircle`, `raycast`, `isBlocked`, `spawns`) reads it in browser and Node.
    - Collision Fuzz green; Map Report and top-down PNG on the PR; Alignment Check applied or explained.
-   - Every Landmark Override matches one footprint; Neutral Sites flagged; Spawn Points in every chunk
+   - Every Landmark Override matches one footprint; Neutral Sites flagged; Spawn Points in every 500 m square
      that has a road.
 3. **Render Pack** — `work/tamu-render-pack`
    - Map Builder writes the Render Pack and Ground Raster; the city renders with Baked Lighting and fog.

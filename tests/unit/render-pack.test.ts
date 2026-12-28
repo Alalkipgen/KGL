@@ -32,10 +32,10 @@ describe('Render Pack', () => {
     const scene = await load(bytes);
     expect(scene.children.map((node) => node.name)).toEqual([
       'chunk-0-0',
-      'chunk-2-2',
+      'chunk-4-4',
       'props-0-0',
-      'props-3-1',
-      'props-2-2',
+      'props-6-2',
+      'props-4-4',
     ]);
     for (const node of scene.children.filter((child) => child instanceof Mesh)) {
       const material = node.material as MeshBasicMaterial;
@@ -60,7 +60,7 @@ describe('Render Pack', () => {
     addProps(scene, new MeshBasicMaterial({ vertexColors: true }));
     expect(scene.children.filter((child) => child instanceof Points)).toEqual([]);
     const after = sizes();
-    expect([...after.keys()].sort()).toEqual(['chunk-0-0', 'chunk-2-2', 'chunk-3-1']);
+    expect([...after.keys()].sort()).toEqual(['chunk-0-0', 'chunk-4-4', 'chunk-6-2']);
     expect(after.get('chunk-0-0')).toBeGreaterThan(before.get('chunk-0-0')!);
     for (const mesh of scene.children as Mesh[]) {
       const { geometry } = mesh;
@@ -68,7 +68,7 @@ describe('Render Pack', () => {
       const count = geometry.getAttribute('position').count;
       for (const i of geometry.index!.array) expect(i).toBeLessThan(count);
     }
-    const street = (scene.children as Mesh[]).find((mesh) => mesh.name === 'chunk-2-2')!;
+    const street = (scene.children as Mesh[]).find((mesh) => mesh.name === 'chunk-4-4')!;
     street.geometry.computeBoundingBox();
     expect(street.geometry.boundingBox!.max.z).toBeGreaterThan(49.9);
   });

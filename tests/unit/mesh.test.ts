@@ -177,7 +177,7 @@ describe('buildChunks', () => {
   it('groups buildings by chunk and splits a chunk before u16 indices run out', () => {
     const many = Array.from({ length: 3000 }, (_, i) => footprint(box(1, 1, 9, 9), 3.2, i + 1));
     const chunks = buildChunks([...many, footprint(box(-900, -900, -890, -890))]);
-    expect(chunks.map((c) => c.chunk)).toEqual([0, 10]);
+    expect(chunks.map((c) => c.chunk)).toEqual([0, 36]);
     expect(chunks[1].parts.length).toBeGreaterThan(1);
     for (const { parts } of chunks) {
       for (const part of parts) {

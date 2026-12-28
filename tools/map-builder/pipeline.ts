@@ -35,7 +35,7 @@ export interface Build {
   places: Place[];
   neutral: NeutralMatch[];
   landmarks: AppliedLandmark[];
-  spawnsPerChunk: number[];
+  spawnsPerSquare: number[];
   walkable: { regions: number; share: number };
 }
 
@@ -70,7 +70,7 @@ export function buildWorld(
   const graph = buildRoadGraph(ways);
   markBlocked(graph, query.isBlocked);
   const region = walkableRegions(blockedCells(shell));
-  const { spawns, perChunk } = placeSpawns(graph, query.isBlocked, region.inLargest, (x, z) =>
+  const { spawns, perSquare } = placeSpawns(graph, query.isBlocked, region.inLargest, (x, z) =>
     nearNeutral(x, z, footprints, places),
   );
 
@@ -106,7 +106,7 @@ export function buildWorld(
     places,
     neutral,
     landmarks,
-    spawnsPerChunk: perChunk,
+    spawnsPerSquare: perSquare,
     walkable: { regions: region.regions, share: region.share },
   };
 }

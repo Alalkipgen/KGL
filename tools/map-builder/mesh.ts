@@ -310,7 +310,7 @@ function markings(ways: readonly RoadWay[], meshFor: (x: number, z: number) => M
 }
 
 export interface Chunk {
-  /** Row × 4 + column. */
+  /** Row × CHUNKS_PER_SIDE + column, as chunkOf gives it. */
   chunk: number;
   /** One primitive each, more than one only past MAX_VERTICES. */
   parts: Mesh[];

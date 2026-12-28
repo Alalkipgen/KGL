@@ -37,10 +37,10 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
 ### `map`
 
 - Fails on: a Raw Map Data file that does not match `manifest.json`, a Landmark Override matching 0 or > 1
-  footprints, a chunk with a road but no valid Spawn Point, more than 65,535 ring edges, two runs with
+  footprints, a 500 m square with a road but no valid Spawn Point, more than 65,535 ring edges, two runs with
   different packs. With the Render Pack also on a roof normal not +Y.
 - Map Report: footprint, road, water and POI counts; repaired and dropped rings; dedupes; Alignment Check
-  shift and road-inside-footprint length; gaps closed; Spawn Points per chunk; Neutral Sites; candidates
+  shift and road-inside-footprint length; gaps closed; Spawn Points per 500 m square; Neutral Sites; candidates
   for Landmark Overrides; pack size.
 - `map-top.png` (the whole Tamu Core) and `map-detail.png` (around the market): footprints, roads,
   Collision Rings and Spawn Points from above, to compare with openstreetmap.org on the phone.
@@ -67,7 +67,7 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
 - Also: Tap to Start, budgets, the Look Probe line, Pixel Cap on a high-density screen, Back Guard, Esc,
   Credits Screen, the World Pack loading with every Spawn Point free, the error screen when a pack is
   missing, and the Bench Walk down to its result card.
-- **CI Poses**: spawn on a road; long market street view to fog end; narrow alley; Tamu Core edge
+- **CI Poses**: spawn on a road; the Bench Walk's heaviest view; long market street view to fog end; narrow alley; Tamu Core edge
   looking out; oblique view 60 m above the centre (catches inside-out roofs). At each: screenshot diff
   against `tests/e2e/baselines/` with a small tolerance, draw calls ≤ 25, triangles ≤ 200k. On failure
   the `e2e-results` artefact holds the new screenshots and differences; when the change is wanted, run
