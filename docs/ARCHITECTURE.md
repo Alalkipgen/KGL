@@ -109,7 +109,7 @@ Little-endian; every section starts on a 4-byte boundary.
 | Call | Contract |
 |---|---|
 | `moveCircle(from, dx, dz, radius, out?)` | Slides a circle along the edges and trunks in the cells near each move (moves ≤ radius ÷ 2, up to 4 resolve passes). A move that would cross a wall or end deeper in one stops at the last valid position; the result is never inside a ring and never further than asked. |
-| `raycast(ox, oy, oz, dirX, dirY, dirZ, maxDistance, skipTrunks?)` | 2.5D: grid DDA over cells, ray-vs-edge and ray-vs-trunk in x/z (no trunks with `skipTrunks`), a hit counts when the ray's height at the hit is below that edge's or trunk's height. Returns distance, normal, kind and building id (one reused object) or null. Bounds stop rays; water does not. |
+| `raycast(ox, oy, oz, dirX, dirY, dirZ, maxDistance, minTrunk?)` | 2.5D: grid DDA over cells, ray-vs-edge and ray-vs-trunk in x/z (only trunks of radius `minTrunk` or more; `Infinity` for none), a hit counts when the ray's height at the hit is below that edge's or trunk's height. Returns distance, normal, kind and building id (one reused object) or null. Bounds stop rays; water does not. |
 | `isBlocked(x, z, radius)` | Outside the Tamu Core, closer than `radius` to an edge or trunk, or inside a ring (winding number). |
 | `spawns()` | The World Pack's Spawn Points; never at a Neutral Site. |
 
@@ -124,7 +124,8 @@ pickups), so a step allocates nothing and runs in Node; a seeded random makes a 
 to the closer neighbour until it sees the player, then fights. Sight and shots use `WorldQuery.raycast`;
 smoke and Shield Walls also block them.
 In third person a shot is aimed along the crosshair line from the shoulder point, and walls close to the
-muzzle are checked from the muzzle.
+muzzle are checked from the muzzle. The Camera Rig checks walls and ground first, then thick trunks alone,
+easing the camera in for those instead of jumping.
 
 ## Render Pack (`render-pack.glb`) and Ground Raster
 

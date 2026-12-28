@@ -512,14 +512,14 @@ button.chosen {
 /* Throwables to the right of the Weapon slots, with the tab that changes them above; medkit to the left. */
 .hud-throw {
   left: calc(50% + 146px);
-  bottom: calc(var(--b) + 29px);
+  bottom: calc(var(--b) + 22px);
   width: 50px;
   height: 50px;
 }
 
 .hud-button.hud-next {
   left: calc(50% + 148px);
-  bottom: calc(var(--b) + 84px);
+  bottom: calc(var(--b) + 76px);
   width: 46px;
   height: 24px;
   border-radius: 4px;
@@ -532,29 +532,30 @@ button.chosen {
 
 .hud-medkit {
   left: calc(50% - 196px);
-  bottom: calc(var(--b) + 29px);
+  bottom: calc(var(--b) + 22px);
   width: 50px;
   height: 50px;
 }
 
+/* Low and see-through, so the player's figure shows behind them. */
 .hud-weapon {
   position: fixed;
   left: calc(50% - 138px);
-  bottom: calc(var(--b) + 28px);
+  bottom: calc(var(--b) + 23px);
   display: flex;
   gap: 6px;
   width: 276px;
-  height: 52px;
+  height: 44px;
 }
 
 .hud .hud-slot,
 .hud .hud-all {
   position: relative;
-  height: 52px;
+  height: 44px;
   overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 35%);
+  border: 1px solid rgb(255 255 255 / 28%);
   border-radius: 6px;
-  background: rgb(12 16 20 / 42%);
+  background: rgb(12 16 20 / 16%);
   color: #fff;
 }
 
@@ -564,7 +565,7 @@ button.chosen {
 
 .hud .hud-slot.chosen {
   border: 2px solid #ffc23a;
-  background: rgb(40 30 6 / 60%);
+  background: rgb(40 30 6 / 25%);
 }
 
 .hud-slot em {
@@ -578,10 +579,11 @@ button.chosen {
 
 .hud-slot .hud-gun {
   position: absolute;
-  top: 3px;
-  left: 14px;
-  width: 84px;
-  height: 31px;
+  top: 2px;
+  left: 16px;
+  width: 80px;
+  height: 25px;
+  opacity: 0.75;
 }
 
 .hud-slot b,
@@ -672,12 +674,12 @@ button.chosen {
 .hud-health {
   position: relative;
   height: 3px;
-  background: rgb(0 0 0 / 50%);
+  background: rgb(0 0 0 / 35%);
 }
 
 .hud-health {
-  height: 14px;
-  margin-top: 2px;
+  height: 12px;
+  margin-top: 1px;
 }
 
 .hud-bars i {
@@ -691,7 +693,7 @@ button.chosen {
 }
 
 .hud-health i {
-  background: rgb(225 225 225 / 85%);
+  background: rgb(225 225 225 / 70%);
 }
 
 .hud-health i.low {
@@ -704,7 +706,7 @@ button.chosen {
   color: #1b1b1b;
   font-size: 11px;
   font-weight: 700;
-  line-height: 14px;
+  line-height: 12px;
   text-align: center;
   text-shadow: none;
 }
@@ -775,30 +777,46 @@ button.chosen {
 .hud-aim i {
   position: absolute;
   width: 2px;
-  height: 7px;
-  margin: -3.5px 0 0 -1px;
+  height: 9px;
+  margin: -4.5px 0 0 -1px;
   background: #fff;
   box-shadow: 0 0 2px #000;
 }
 
 .hud-aim i:nth-child(1) {
-  transform: translateY(-8px);
+  transform: translateY(-11px);
 }
 
 .hud-aim i:nth-child(2) {
-  transform: translateY(8px);
+  transform: translateY(11px);
 }
 
 .hud-aim i:nth-child(3) {
-  transform: translateX(-8px) rotate(90deg);
+  transform: translateX(-11px) rotate(90deg);
 }
 
 .hud-aim i:nth-child(4) {
-  transform: translateX(8px) rotate(90deg);
+  transform: translateX(11px) rotate(90deg);
 }
 
-.hud-aim.on i {
+.hud-aim::before {
+  content: '';
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  margin: -1.5px 0 0 -1.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 2px #000;
+}
+
+.hud-aim.on i,
+.hud-aim.on::before {
   background: #ff4a32;
+}
+
+.hud-aim.blocked::before {
+  display: none;
 }
 
 /* A wall in front of the gun: the shot will not reach the crosshair. */

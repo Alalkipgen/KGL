@@ -12,6 +12,7 @@ import {
 } from '../../src/sim/combat.ts';
 import { ACTION, createIntent, type Intent } from '../../src/sim/intent.ts';
 import { EVENT } from '../../src/sim/events.ts';
+import { LIFT, SHOULDER } from '../../src/sim/camera-rig.ts';
 import { createNav } from '../../src/sim/nav.ts';
 import { createSim, EYE_HEIGHT, LEAN, STEP } from '../../src/sim/sim-loop.ts';
 import { LEVELS, SIGHTS, WALL, WEAPON, WEAPONS } from '../../src/sim/weapons.ts';
@@ -270,11 +271,11 @@ describe('third person', () => {
     const shots = events.mock.calls.filter(([type]) => type === EVENT.shot);
     expect(shots.length).toBeGreaterThan(0);
     for (const [, , x, , z, tx, ty, tz] of shots) {
-      // From the muzzle, to the shoulder's line on the wall (0.65 m right of the head, at eye height).
+      // From the muzzle, to the shoulder's line on the wall, beside and above the head.
       expect([x, z]).toEqual([expect.closeTo(0.5), expect.closeTo(0.25)]);
       expect(tx).toBeCloseTo(5);
-      expect(Math.abs(tz! - 0.65)).toBeLessThan(0.15);
-      expect(Math.abs(ty! - EYE_HEIGHT)).toBeLessThan(0.2);
+      expect(Math.abs(tz! - SHOULDER)).toBeLessThan(0.15);
+      expect(Math.abs(ty! - (EYE_HEIGHT + LIFT.stand))).toBeLessThan(0.2);
     }
     expect(combat.state.blocked).toBe(false);
   });
@@ -301,11 +302,11 @@ describe('third person', () => {
 
   it('lets the crosshair decide past a far corner', () => {
     // The gun's line clips its edge 20 m out; the shoulder's passes just beside it.
-    const { combat, run } = fight(town([], [footprint(box(20, -3, 21, 0.6))]));
+    const { combat, run } = fight(town([], [footprint(box(20, -3, 21, 0.42))]));
     combat.start('easy');
     combat.state.third = true;
     const bot = stand(combat, 30);
-    bot.z = 0.65;
+    bot.z = SHOULDER;
     run(1);
     expect(combat.state.blocked).toBe(false);
     expect(bot.alive).toBe(false);

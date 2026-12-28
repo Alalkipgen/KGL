@@ -151,6 +151,6 @@ describe('tree trunks and poles', () => {
     expect(trunks.raycast(0, 1.7, 0, 1, 0.4, 0, 100)).toBeNull();
     expect(trunks.raycast(-8, 7, 0, 0, 0, 1, 100)!.kind).toBe(HIT_TRUNK);
     // The camera looks straight past them.
-    expect(trunks.raycast(0, 1.7, 0, 1, 0, 0, 100, true)!.distance).toBeCloseTo(10);
+    expect(trunks.raycast(0, 1.7, 0, 1, 0, 0, 100, Infinity)!.distance).toBeCloseTo(10);
   });
 });

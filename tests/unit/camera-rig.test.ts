@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ARM, createCameraRig, SHOULDER, type Eye, type Stance } from '../../src/sim/camera-rig.ts';
+import {
+  ARM,
+  createCameraRig,
+  LIFT,
+  SHOULDER,
+  TREE_NEAR,
+  type Eye,
+  type Stance,
+} from '../../src/sim/camera-rig.ts';
 import { EYE_HEIGHT, LEAN, PRONE_EYE } from '../../src/sim/sim-loop.ts';
 import { createWorldQuery } from '../../src/world/world-query.ts';
 import type { Footprint } from '../../tools/map-builder/footprints.ts';
@@ -23,11 +31,11 @@ const rigIn = (footprints: Footprint[] = [footprint(box(40, 40, 50, 50))]) =>
   createCameraRig(worldOf(footprints).query);
 
 describe('the Camera Rig', () => {
-  it('sits behind the right shoulder at eye height', () => {
+  it('sits behind the right shoulder, a little above the eye', () => {
     const pose = rigIn().frame(eye(), standing, 0);
     expect(pose.x).toBeCloseTo(-ARM.stand);
     expect(pose.z).toBeCloseTo(SHOULDER);
-    expect(pose.y).toBeCloseTo(EYE_HEIGHT);
+    expect(pose.y).toBeCloseTo(EYE_HEIGHT + LIFT.stand);
   });
 
   it('moves over the left shoulder while peeking left, and stays on the right peeking right', () => {
@@ -78,12 +86,27 @@ describe('the Camera Rig', () => {
     }
   });
 
-  it('stays above the ground looking up, and ignores tree trunks', () => {
+  it('stays above the ground looking up', () => {
     const lying = rigIn().frame(eye({ y: PRONE_EYE, pitch: 0.5 }), { ...standing, prone: true }, 0);
     expect(lying.y).toBeGreaterThanOrEqual(0.25 - 1e-9);
+  });
+
+  it('eases in for a tree behind, but never very close, and ignores thin poles', () => {
     const { data } = worldOf([footprint(box(40, 40, 50, 50))]);
-    const trunks = Float32Array.of(-1.2, SHOULDER, 0.3, 6);
-    const pose = createCameraRig(createWorldQuery({ ...data, trunks })).frame(eye(), standing, 0);
-    expect(pose.x).toBeCloseTo(-ARM.stand);
+    const behind = (x: number, radius: number) => {
+      const trunks = Float32Array.of(x, SHOULDER, radius, 6);
+      const rig = createCameraRig(createWorldQuery({ ...data, trunks }));
+      rig.frame(eye(), standing, 0);
+      let pose = rig.frame(eye(), standing, 1 / 60);
+      const first = -pose.x;
+      for (let i = 0; i < 60; i++) pose = rig.frame(eye(), standing, 1 / 60);
+      return [first, -pose.x, rig.third] as const;
+    };
+    const [first, settled, third] = behind(-2, 0.3);
+    expect(first).toBeGreaterThan(settled);
+    expect(settled).toBeCloseTo(2 - 0.3 - 0.25, 1);
+    expect(third).toBe(true);
+    expect(behind(-0.8, 0.3)[1]).toBeCloseTo(TREE_NEAR, 1);
+    expect(behind(-2, 0.15)[1]).toBeCloseTo(ARM.stand);
   });
 });

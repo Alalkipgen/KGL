@@ -88,9 +88,9 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Peek moves the head, not the body.** Shots, throws and Bot sight start at the head; movement and blasts
   use the body. Why: peeking round a corner is only worth it if the body stays in cover. (2026-12-28)
 - **Third-person aim.** Shots go where the crosshair points, on a line from the shoulder, but a wall within
-  5 m of the muzzle takes them, and a rocket flies from the muzzle. Trunks do not pull the camera in. Why:
-  what the crosshair covers gets hit, nothing is shot through the wall beside the player, and the view never
-  jumps for a tree. (2026-12-28)
+  5 m of the muzzle takes them, and a rocket flies from the muzzle. Thick trees ease the camera in smoothly,
+  poles do not. Why: what the crosshair covers gets hit, nothing is shot through the wall beside the player,
+  and a tree never fills the view or makes it jump. (2026-12-28)
 - **Fixed 60 Hz Sim Loop** over plain-data actors shared by the player and Bots. (2026-12-28)
 
 ## Rendering

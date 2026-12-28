@@ -1,15 +1,15 @@
 /**
  * Camera Rig: in third person the camera sits behind the player's right shoulder, or the left while
  * peeking left. The crosshair passes through the shoulder point, so Wave Survival aims from there. Walls
- * and the ground pull the camera in; too close, it looks through the eyes instead. Pure TypeScript.
+ * and the ground pull the camera in; too close, it looks through the eyes instead. Thick trees only ease it in. Pure TypeScript.
  */
 import type { WorldQuery } from '../world/world-query';
 import { CROUCH_EYE, LEAN, PRONE_EYE } from './sim-loop';
 
 /** Metres the shoulder point is right of the head. */
-export const SHOULDER = 0.65;
-/** Metres the shoulder point is above the eye: level standing, higher lying down, to see over the body. */
-const LIFT = { stand: 0, prone: 0.25 };
+export const SHOULDER = 0.45;
+/** Metres the shoulder point is above the eye, so the figure stands under the crosshair; higher lying down. */
+export const LIFT = { stand: 0.3, prone: 0.45 };
 /** Metres from the shoulder point back to the camera. */
 export const ARM = { stand: 2.8, prone: 2.5, sprint: 3.1 };
 /** Metres the camera and the shoulder point stay out of walls, and the camera above the ground. */
@@ -20,6 +20,9 @@ const SIDE = 0.2;
 /** Closer than this the camera looks through the eyes, until there is this much room again. */
 export const TOO_CLOSE = 0.75;
 export const ROOMY = 1;
+/** Trees at least this thick pull the camera in, gently and never closer than TREE_NEAR; poles do not. */
+const TREE = 0.18;
+export const TREE_NEAR = 1.2;
 
 type Rays = Pick<WorldQuery, 'raycast'>;
 
@@ -65,7 +68,7 @@ export function shoulderPoint(
   let aside = SHOULDER * cameraSide(lean);
   if (aside) {
     const s = Math.sign(aside);
-    const wall = query.raycast(x, eye, z, rx * s, 0, rz * s, Math.abs(aside) + WALL_GAP, true);
+    const wall = query.raycast(x, eye, z, rx * s, 0, rz * s, Math.abs(aside) + WALL_GAP, Infinity);
     if (wall) aside = s * Math.min(Math.abs(aside), Math.max(0, wall.distance - WALL_GAP));
   }
   out.x = x + rx * aside;
@@ -74,8 +77,18 @@ export function shoulderPoint(
   return out;
 }
 
-/** Metres the camera may sit back from `anchor`, at most `want`, short of walls and the ground. */
-export function armLength(query: Rays, anchor: Point, yaw: number, pitch: number, want: number): number {
+/**
+ * Metres the camera may sit back from `anchor`, at most `want`, short of walls, the ground and trunks at
+ * least `minTrunk` thick.
+ */
+export function armLength(
+  query: Rays,
+  anchor: Point,
+  yaw: number,
+  pitch: number,
+  want: number,
+  minTrunk = Infinity,
+): number {
   const flat = Math.cos(pitch);
   const dx = Math.sin(yaw) * flat;
   const dy = -Math.sin(pitch);
@@ -86,7 +99,7 @@ export function armLength(query: Rays, anchor: Point, yaw: number, pitch: number
   const sz = -Math.sin(yaw) * SIDE;
   for (let s = -1; s <= 1; s++) {
     const [x, z] = [anchor.x + sx * s, anchor.z + sz * s];
-    const wall = query.raycast(x, anchor.y, z, dx, dy, dz, length + WALL_GAP, true);
+    const wall = query.raycast(x, anchor.y, z, dx, dy, dz, length + WALL_GAP, minTrunk);
     if (wall) length = Math.min(length, Math.max(0, wall.distance - WALL_GAP));
   }
   return length;
@@ -97,6 +110,7 @@ export function createCameraRig(query: Rays) {
   const pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
   let want = ARM.stand;
   let arm = ARM.stand;
+  let tree = ARM.stand;
   let close = false;
 
   const rig = {
@@ -106,7 +120,7 @@ export function createCameraRig(query: Rays) {
     third: true,
     /** Forgets the smoothing, as when the player is put somewhere else. */
     reset() {
-      want = arm = ARM.stand;
+      want = arm = tree = ARM.stand;
       close = false;
       rig.third = !rig.firstPerson;
     },
@@ -127,10 +141,13 @@ export function createCameraRig(query: Rays) {
         return eye;
       }
       arm = Math.max(arm, Math.min(room, TOO_CLOSE));
+      const clear = Math.max(TREE_NEAR, armLength(query, anchor, eye.yaw, eye.pitch, want, TREE));
+      tree += (clear - tree) * ease(clear < tree ? 14 : 6);
+      const back = Math.min(arm, tree);
       const flat = Math.cos(eye.pitch);
-      pose.x = anchor.x + Math.sin(eye.yaw) * flat * arm;
-      pose.y = anchor.y - Math.sin(eye.pitch) * arm;
-      pose.z = anchor.z + Math.cos(eye.yaw) * flat * arm;
+      pose.x = anchor.x + Math.sin(eye.yaw) * flat * back;
+      pose.y = anchor.y - Math.sin(eye.pitch) * back;
+      pose.z = anchor.z + Math.cos(eye.yaw) * flat * back;
       pose.yaw = eye.yaw;
       pose.pitch = eye.pitch;
       return pose;

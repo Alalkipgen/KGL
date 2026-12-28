@@ -230,8 +230,8 @@ export function createWorldQuery(world: CollisionData & { spawns?: Spawn[] }) {
 
   /**
    * 2.5D ray: walks the grid in x/z and returns the nearest wall or trunk the ray meets below its top,
-   * or null. Bounds stop rays and water does not; `skipTrunks` lets it through trunks too. The returned
-   * object is reused by the next call.
+   * or null. Bounds stop rays and water does not; trunks thinner than `minTrunk` metres in radius let it
+   * through, all of them with `Infinity`. The returned object is reused by the next call.
    */
   function raycast(
     ox: number,
@@ -241,7 +241,7 @@ export function createWorldQuery(world: CollisionData & { spawns?: Spawn[] }) {
     dirY: number,
     dirZ: number,
     maxDistance: number,
-    skipTrunks = false,
+    minTrunk = 0,
   ): Hit | null {
     const length = Math.hypot(dirX, dirY, dirZ);
     if (outside(ox, oz) || !Number.isFinite(length) || length === 0) return null;
@@ -283,11 +283,12 @@ export function createWorldQuery(world: CollisionData & { spawns?: Spawn[] }) {
         hit.kind = edgeKind[e];
         hit.building = edgeBuilding[e];
       }
-      for (let k = trunkStart[i]; !skipTrunks && k < trunkStart[i + 1]; k++) {
+      for (let k = trunkStart[i]; k < trunkStart[i + 1]; k++) {
         const n = trunkList[k];
         if (seenTrunk[n] === mark) continue;
         seenTrunk[n] = mark;
         const radius = trunks[n * 4 + 2];
+        if (radius < minTrunk) continue;
         const fx = ox - trunks[n * 4];
         const fz = oz - trunks[n * 4 + 1];
         // Where the ray enters the circle; a ray from inside leaves freely.
