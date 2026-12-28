@@ -85,6 +85,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Floating Joystick | Left-zone stick that moves under the thumb, ≥ 32 dp from screen edges | `src/input/` |
 | Edge Sprint | Pushing the Floating Joystick to its rim sprints | `src/input/` |
 | Look Drag | Right-zone drag turns the camera | `src/input/` |
+| Gyro Look | Turning the phone turns the camera; optional | `src/input/` |
 | Input Reset | Clears pointers and Intent on `pointercancel`, `lostpointercapture`, `blur`, `visibilitychange` | `src/input/` |
 | Desktop Controls | WASD, Shift to sprint, Pointer Lock look | `src/input/` |
 

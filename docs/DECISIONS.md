@@ -111,6 +111,10 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Bench Walk** (`?bench=1`) is a 90 s scripted walk; results leave the phone only when the owner taps
   Copy JSON and pastes them. No telemetry. (2026-12-28)
 
+- **Gyro Look is optional** and off until picked. It reads `devicemotion` rotation rates, which Android
+  Chrome delivers over HTTPS without asking. Why: fine aiming without lifting a thumb; a player who does
+  not want the view to move with the phone sees no change. (2026-12-28)
+
 ## PWA and hosting
 
 - **Cloudflare Pages.** `registerType: 'prompt'` (an update never reloads mid-game),

@@ -28,4 +28,6 @@ export const strings = {
   benchDone: 'Bench Walk done',
   copyJson: 'Copy JSON',
   copied: 'Copied',
+  gyro: 'Gyroscope',
+  off: 'Off',
 } as const;

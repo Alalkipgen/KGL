@@ -115,6 +115,47 @@ test('one thumb walks while the other looks, and a cancelled touch lets go', asy
   expect(errors).toEqual([]);
 });
 
+test('turning the phone turns the view once Gyroscope is on, and the choice is kept', async ({ page }) => {
+  const errors = collectErrors(page);
+  // A phone in landscape, its top to the left.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 915,
+    height: 412,
+    deviceScaleFactor: 1,
+    mobile: false,
+    screenOrientation: { type: 'landscapePrimary', angle: 90 },
+  });
+  await boot(page, `${server.url}/?e2e=1`);
+  const turnPhone = () =>
+    page.evaluate(async () => {
+      for (let i = 0; i < 4; i++) {
+        const rotationRate = { alpha: 90, beta: 0, gamma: 0 };
+        window.dispatchEvent(new DeviceMotionEvent('devicemotion', { rotationRate }));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    });
+  await page.getByRole('button', { name: 'Tap to Start' }).tap();
+  const still = await player(page);
+  await turnPhone();
+  await step(page, 1);
+  expect((await player(page)).yaw).toBe(still.yaw);
+
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await page.getByRole('button', { name: 'Gyroscope: Off' }).tap();
+  await expect(page.getByRole('button', { name: 'Gyroscope: 1×' })).toBeVisible();
+  await page.getByRole('button', { name: 'Resume' }).tap();
+  await turnPhone();
+  await step(page, 1);
+  const turned = await player(page);
+  expect(turned.yaw).toBeGreaterThan(still.yaw + 0.1);
+  expect(turned.pitch).toBeCloseTo(still.pitch, 5);
+
+  await boot(page, `${server.url}/?e2e=1`);
+  await expect(page.getByRole('button', { name: 'Gyroscope: 1×' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('the Bench Walk walks its loop and hands over the numbers', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page, `${server.url}/?e2e=1&bench=1&benchSeconds=2`);

@@ -1,12 +1,15 @@
 import threeLicense from '../../node_modules/three/LICENSE?raw';
 import workboxLicense from '../../node_modules/workbox-window/LICENSE?raw';
 import { el } from './dom';
+import type { GyroSetting } from './gyro-setting';
 import { strings } from './strings';
 
 export interface ScreenActions {
   start: () => void;
   resume: () => void;
   pause: () => void;
+  /** Present on phones and tablets only. */
+  gyro?: GyroSetting;
 }
 
 /** Loading, Tap to Start, Pause, Credits Screen, Update Prompt and the Offline Ready badge. */
@@ -32,6 +35,19 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     return node;
   };
 
+  const gyroButtons: HTMLButtonElement[] = [];
+  const gyroButton = () => {
+    const { gyro } = actions;
+    if (!gyro) return [];
+    const button = el('button', {
+      text: gyro.label(),
+      onClick: () =>
+        void gyro.next().then(() => gyroButtons.forEach((each) => (each.textContent = gyro.label()))),
+    });
+    gyroButtons.push(button);
+    return [button];
+  };
+
   const startUpdate = updateButton();
   const pauseUpdate = updateButton();
   startUpdate.hidden = pauseUpdate.hidden = true;
@@ -41,6 +57,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     el('h1', { text: strings.title }),
     el('p', { text: strings.tagline }),
     el('button', { class: 'primary', text: strings.start, onClick: actions.start }),
+    ...gyroButton(),
     el('button', { text: strings.credits, onClick: credits }),
     startUpdate,
   );
@@ -51,6 +68,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     el('h2', { text: strings.paused }),
     notice,
     resume,
+    ...gyroButton(),
     el('button', { text: strings.credits, onClick: credits }),
     pauseUpdate,
   );

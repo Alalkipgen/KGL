@@ -31,7 +31,7 @@ clear error screen, never a blank canvas.
 | `src/world/` | World Pack format, reader and loader; `WorldQuery`: `moveCircle`, `raycast`, `isBlocked`, `spawns` | browser, Node |
 | `src/sim/` | Sim Loop (fixed 60 Hz), Actors, Intent, later the match loop | browser, Node |
 | `src/render/` | WebGLRenderer, camera, fog, Render Pack and Ground Raster loading, CI Poses, Pixel Cap, Frame Cap, Context Resume | browser |
-| `src/input/` | Touch and desktop events → Intent; Floating Joystick, Edge Sprint, Look Drag, Input Reset | browser |
+| `src/input/` | Touch and desktop events → Intent; Floating Joystick, Edge Sprint, Look Drag, Gyro Look, Input Reset | browser |
 | `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Debug HUD, Look Probe, Bench Walk, Update Prompt, Offline Ready, Credits Screen | browser |
 | `tools/map-builder/` | Raw Map Data → packs, Map Report | Node (CI) |
 
@@ -39,7 +39,7 @@ clear error screen, never a blank canvas.
 
 ### One frame
 
-1. `input` turns pointer and key events since the last frame into one Intent. In a Bench Walk the steering
+1. `input` turns pointer, key and motion events since the last frame into one Intent. In a Bench Walk the steering
    in `src/sim/route.ts` writes it instead, along a loop found once on the Road Graph.
 2. `sim` applies the look, then runs as many fixed 60 Hz steps as the elapsed time needs (at most 5; extra
    time is dropped). Movement goes through `WorldQuery.moveCircle`.

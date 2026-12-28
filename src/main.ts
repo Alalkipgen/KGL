@@ -2,6 +2,7 @@ import './style.css';
 import { CHUNKS_PER_SIDE, chunkOf } from './geo/areas';
 import { xzToLonLat } from './geo/projection';
 import { createControls } from './input/controls';
+import { askMotion, GYRO_LEVELS } from './input/gyro';
 import { loadCity } from './render/city';
 import { createLoop } from './render/loop';
 import { POSES, isPoseName } from './render/poses';
@@ -16,6 +17,7 @@ import { collectErrors, showDebugHud } from './ui/debug-hud';
 import { el } from './ui/dom';
 import { FrameStats } from './ui/frame-stats';
 import { enterFullscreen } from './ui/fullscreen';
+import { createGyroSetting } from './ui/gyro-setting';
 import { createLookProbe } from './ui/look-probe';
 import { createScreens, showError } from './ui/screens';
 import { startServiceWorker } from './ui/service-worker';
@@ -72,6 +74,7 @@ function run(view: View) {
 
   const play = () => {
     if (contextLost) return;
+    gyro?.renew();
     void enterFullscreen();
     guard.arm();
     playing = true;
@@ -98,7 +101,12 @@ function run(view: View) {
 
   const guard = createBackGuard(pause);
   const controls = createControls(canvas, root, pause);
-  const screens = createScreens(root, { start: play, resume: play, pause });
+  // Gyro Look is offered where there is a finger to tap it and a motion sensor to ask.
+  const gyro =
+    'DeviceMotionEvent' in window && matchMedia('(pointer: coarse)').matches
+      ? createGyroSetting(GYRO_LEVELS, askMotion, controls.setGyro)
+      : undefined;
+  const screens = createScreens(root, { start: play, resume: play, pause, gyro });
 
   document.addEventListener('keydown', (event) => event.key === 'Escape' && pause());
   document.addEventListener('visibilitychange', () => document.hidden && pause());
