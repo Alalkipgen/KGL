@@ -1,7 +1,7 @@
 name: CI
 
-# Build dist/ once, test that dist/, deploy that dist/. Jobs are described in docs/TESTING.md; map and
-# update-snapshots arrive with the features they test.
+# Build the packs once, build dist/ once, test that dist/, deploy that dist/. Jobs are described in
+# docs/TESTING.md; update-snapshots arrives with the features it tests.
 on:
   push:
     branches: ['**']
@@ -65,8 +65,8 @@ jobs:
           printf '%s\n\n%s\n' "$PR_TITLE" "$PR_BODY" \
             | python3 tools/check-labels.py --commits "$BASE..$HEAD" --branch "$BRANCH" --text -
 
-  check:
-    name: check
+  map:
+    name: map
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -76,12 +76,50 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Build the World Pack and the Map Report from data/raw/
+        run: npm run map
+      - name: The same Raw Map Data builds the same World Pack
+        run: |
+          npm run map -- --out "$RUNNER_TEMP/packs" --report "$RUNNER_TEMP/report"
+          cmp public/packs/world-pack.bin "$RUNNER_TEMP/packs/world-pack.bin"
+          cmp public/packs/packs.json "$RUNNER_TEMP/packs/packs.json"
+      - name: Map Report in the job summary
+        run: cat map-report/map-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packs
+          path: public/packs
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: map-report
+          path: map-report
+          if-no-files-found: error
+
+  check:
+    name: check
+    needs: map
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The Collision Fuzz runs on the real World Pack.
+      - uses: actions/download-artifact@v8
+        with:
+          name: packs
+          path: public/packs
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
 
   build:
     name: build
+    needs: map
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -91,6 +129,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: packs
+          path: public/packs
       - run: npm run build
       - name: Precache assertions and size budgets
         run: npm run check-build
@@ -140,7 +182,7 @@ jobs:
 
   deploy:
     name: deploy
-    needs: [labels, check, build, e2e, offline]
+    needs: [labels, map, check, build, e2e, offline]
     # A preview for every pull request; production from main.
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -178,6 +220,14 @@ jobs:
         with:
           name: dist
           path: dist
+      - uses: actions/download-artifact@v8
+        if: steps.cloudflare.outputs.ready
+        with:
+          name: map-report
+          path: map-report
+      - name: Serve the map images and the place picker beside the preview (not precached)
+        if: steps.cloudflare.outputs.ready
+        run: mkdir -p dist/ci && cp map-report/*.png map-report/pick.html dist/ci/
 
       - name: Deploy the tested dist/
         if: steps.cloudflare.outputs.ready
@@ -193,6 +243,9 @@ jobs:
           URL=$(jq -r 'select(.type == "pages-deploy-detailed") | .alias // .url' "$WRANGLER_OUTPUT_FILE_PATH")
           test -n "$URL"
           echo "url=$URL" >> "$GITHUB_OUTPUT"
+          # This deployment only, so the map images in the comment never change under the reader.
+          COMMIT_URL=$(jq -r 'select(.type == "pages-deploy-detailed") | .url' "$WRANGLER_OUTPUT_FILE_PATH")
+          echo "commit_url=$COMMIT_URL" >> "$GITHUB_OUTPUT"
           echo "Deployed to $URL" >> "$GITHUB_STEP_SUMMARY"
 
       - name: The deployed site serves the app and a real 404
@@ -218,4 +271,24 @@ jobs:
             gh api -X PATCH "$COMMENTS/comments/$ID" -f body="$BODY" > /dev/null
           else
             gh api "$COMMENTS/$NUMBER/comments" -f body="$BODY" > /dev/null
+          fi
+
+      - name: Put the Map Report on the pull request
+        if: steps.cloudflare.outputs.ready && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.pages.outputs.commit_url }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          {
+            printf '<!-- map-report -->\n## Tamu map of `%s`\n\n' "${KGL_COMMIT::7}"
+            printf '![Tamu Core](%s/ci/map-top.png)\n\n![Around the market](%s/ci/map-detail.png)\n\n' "$URL" "$URL"
+            cat map-report/map-report.md
+          } > comment.md
+          COMMENTS="repos/$GITHUB_REPOSITORY/issues"
+          ID=$(gh api "$COMMENTS/$NUMBER/comments" --paginate -q '.[] | select(.body | startswith("<!-- map-report -->")) | .id' | head -n 1)
+          if [ -n "$ID" ]; then
+            gh api -X PATCH "$COMMENTS/comments/$ID" -F body=@comment.md > /dev/null
+          else
+            gh api "$COMMENTS/$NUMBER/comments" -F body=@comment.md > /dev/null
           fi

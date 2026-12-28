@@ -1,0 +1,58 @@
+{
+  "sites": [
+    {
+      "name": "Bethlehem Baptist Church",
+      "lat": 24.214711,
+      "lon": 94.303222,
+      "source": "Overture Maps places 2026-12-16.0 (Meta), 606d2921-a2e4-4089-90d5-e753eb4eb2de"
+    },
+    {
+      "name": "Tamu Baptist Church",
+      "lat": 24.215644,
+      "lon": 94.301654,
+      "source": "Overture Maps places 2026-12-16.0 (Meta), a59e1025-39dd-48b4-aa80-ca925dc93623"
+    },
+    {
+      "name": "Zion AG Church",
+      "lat": 24.218964,
+      "lon": 94.303465,
+      "source": "Overture Maps places 2026-12-16.0 (Meta), 667d2f66-ea64-4edd-971a-49756b958f5e"
+    },
+    {
+      "name": "Tamu Valley Baptist Association",
+      "lat": 24.218645,
+      "lon": 94.309875,
+      "source": "Overture Maps places 2026-12-16.0 (Meta), 3d24b10c-3ff7-4fc1-a5c0-412c2a7dc1ca"
+    },
+    {
+      "name": "Tamu Buddhist Temple",
+      "lat": 24.214754,
+      "lon": 94.300367,
+      "source": "Geotagged photo File:Tamu Buddhist Temple.jpg by Neilsatyam on Wikimedia Commons"
+    }
+  ],
+  "unplaced": [
+    "Aung Nimeik Taung Monastery",
+    "AungDawMu Monastery",
+    "DhammaVapulla Monastery",
+    "MoeGaung Monastery",
+    "Ta Tana Pala Monastery",
+    "Gana Pamaukha Monastery",
+    "White pagodas",
+    "Nanpulun Church",
+    "LAI Church",
+    "Naga Church",
+    "Gospel Church",
+    "Zo Baptist Church",
+    "EBC Church",
+    "PCM Church",
+    "EFCM Church",
+    "SDA Church",
+    "Methodist Church",
+    "IBC Church",
+    "Jehovah's Witnesses",
+    "Shri Durga Mandir",
+    "Sri Shiv Temple",
+    "Myoma Jame Masjid"
+  ]
+}

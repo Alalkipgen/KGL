@@ -7,13 +7,14 @@ together: **build `dist/` once, test that `dist/`, deploy that `dist/`.** Names 
 ## CI jobs
 
 Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` only for pull requests and
-`main`. `map` and `update-snapshots` arrive with the features they test.
+`main`. `update-snapshots` arrives with the Render Pack. `check` and `build` wait for `map` and use its
+packs.
 
 | Job | Proves | Arrives with |
 |---|---|---|
 | `labels` | No work labels in files, file names, commit messages, branch name, PR title and body; the Label Check passes its self-test | now |
 | `check` | `tsc --noEmit`, lint with the module import rules, `vitest`: projection test vectors, winding, World Pack reader, Collision Fuzz | PWA Shell |
-| `map` | Map Builder runs twice from `data/raw/` with identical SHA-256; Map Report and top-down PNG posted on the PR | World Pack |
+| `map` | Map Builder runs twice from `data/raw/` with identical packs; uploads the packs and the Map Report | World Pack |
 | `build` | `vite build`; precache assertions; size budgets | PWA Shell |
 | `e2e` | Playwright on SwiftShader WebGL: boot, CI Poses, budgets, walking, Input Reset, Context Resume | PWA Shell |
 | `offline` | Offline Test: the game boots with the server gone | PWA Shell |
@@ -26,23 +27,29 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
 - Winding: `signedAreaXZ` sign for known rings; roof normal +Y; wall normal (−dz, dx).
 - **Collision Fuzz** (Node, no GPU): 10k random `moveCircle` calls over the real World Pack with seed 1,
   plus one random seed printed in the log. Fails on a position inside a ring, a non-finite value or a
-  move longer than asked. A failure prints the seed and the move to replay it.
+  move longer than asked. A failure prints the seed and the move to replay it. Locally, run `npm run map`
+  first.
+- Map Builder rules on small hand-made maps: footprint cleaning, alignment, unions and gap bridges, water
+  corridors, Road Graph, Spawn Points, Neutral Sites, Landmark Overrides, World Pack round trip and
+  refusals, deterministic output.
 
 ### `map`
 
-- Fails on: a Landmark Override matching 0 or > 1 footprints, a roof normal not +Y, an earcut deviation
-  > 1e-3 left unrepaired, a Spawn Point at a Neutral Site, two runs with different SHA-256.
-- Map Report as a sticky PR comment: footprint, road, waterway and POI counts; repaired and dropped rings;
-  dedupes; Alignment Check shift and road-inside-footprint length before and after; gaps closed; Spawn
-  Points per chunk; Neutral Sites; pack sizes.
-- `map-top.png`: footprints, roads, Collision Rings and Spawn Points from above, to compare with
-  openstreetmap.org on the phone.
+- Fails on: a Raw Map Data file that does not match `manifest.json`, a Landmark Override matching 0 or > 1
+  footprints, a chunk with a road but no valid Spawn Point, more than 65,535 ring edges, two runs with
+  different packs. With the Render Pack also on a roof normal not +Y.
+- Map Report: footprint, road, water and POI counts; repaired and dropped rings; dedupes; Alignment Check
+  shift and road-inside-footprint length; gaps closed; Spawn Points per chunk; Neutral Sites; candidates
+  for Landmark Overrides; pack size.
+- `map-top.png` (the whole Tamu Core) and `map-detail.png` (around the market): footprints, roads,
+  Collision Rings and Spawn Points from above, to compare with openstreetmap.org on the phone.
+- The `deploy` job posts the report and both images as a sticky PR comment.
 
 ### `build`
 
 - Every file in `dist/` is in the Workbox precache manifest in `dist/sw.js`, except `sw.js`, the Workbox
-  runtime, `404.html` and `/ci/`; a file skipped for size fails the job (Workbox only warns). The packs
-  are covered as soon as World Pack and Render Pack add them.
+  runtime, `404.html` and `/ci/`; a file skipped for size fails the job (Workbox only warns). A build
+  without the World Pack fails.
 - Budgets from AGENTS.md: precache total ≤ 7 MB, each pack within its limit (from World Pack on), JavaScript ≤ 300 KB gzip,
   `dist/404.html` present.
 - The job summary prints every size.
@@ -53,10 +60,11 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
   the test first asserts WebGL2. Viewport 915 × 412 at device scale 1, `hasTouch`.
 - Test hooks exist only with `?e2e=1`, in the same build that ships: `window.__kgl.ready`, `setPose(name)`,
   `stats()` (draw calls, triangles, render size), `probe()` (draw and read a sky and a ground pixel),
-  `loseContext()`, `restoreContext()`; `setPose(name)` arrives with Render Pack, `step(n)` (advance the
+  `loseContext()`, `restoreContext()`, `world()` (World Pack counts and blocked Spawn Points); `setPose(name)` arrives with Render Pack, `step(n)` (advance the
   Sim Loop) with Walk Controls.
 - Now: Tap to Start, budgets, Pixel Cap on a high-density screen, Back Guard, Esc, Credits Screen,
-  Context Resume.
+  Context Resume, the World Pack loading with every Spawn Point free, and the error screen when the pack
+  is missing.
 - **CI Poses**: spawn on a road; long market street view to fog end; narrow alley; Tamu Core edge
   looking out; oblique view 60 m above the centre (catches inside-out roofs). At each: screenshot diff
   against `tests/e2e/baselines/` with a small tolerance, draw calls ≤ 25, triangles ≤ 200k.
@@ -83,8 +91,8 @@ reloads until the tap, and the tap reloads into the new version.
   name; the branch alias URL goes into a sticky PR comment. Pushes to `main` deploy production after
   every other job passes. Without the secrets the job warns and skips.
 - The deployed URL must serve `/` and answer 404 for a missing file.
-- CI Pose screenshots and `map-top.png` ride along under `/ci/`, which the precache ignores, so the PR
-  comment can show them on the phone.
+- The map images (and later CI Pose screenshots) ride along under `/ci/`, which the precache ignores, so
+  the PR comment can show them on the phone.
 - Checks the preview's `content-encoding` for the `.bin` and `.glb`; if Cloudflare does not compress
   them, the job says so in its summary.
 

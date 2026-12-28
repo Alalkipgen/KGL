@@ -6,11 +6,11 @@ How Kuki Galhang fits together: modules, data flow, coordinates and the pack for
 ## Data flow
 
 ```text
-data/raw/ (OSM + Microsoft footprints + manifest)   data/landmarks.json
+data/raw/ (OSM + Microsoft footprints + manifest)   data/landmarks.json  data/neutral-sites.json
         │
         ▼  Map Builder — Node, offline, deterministic; runs in the CI `map` job
 public/packs/  world-pack.bin · render-pack.glb · ground.webp · packs.json      (gitignored)
-map-report.md · map-top.png                                                    (CI artefacts)
+map-report/    map-report.md · map-top.png · map-detail.png                     (CI artefacts)
         │
         ▼  vite build — Workbox precaches every pack
 dist/  ──► tested by CI ──► the same dist/ deployed to Cloudflare Pages
@@ -27,8 +27,8 @@ clear error screen, never a blank canvas.
 
 | Module | Owns | Runs in |
 |---|---|---|
-| `src/geo/` | Local projection, inverse, `signedAreaXZ`, winding helpers | browser, Node, Map Builder |
-| `src/world/` | World Pack reader; `WorldQuery`: `moveCircle`, `raycast`, `isBlocked`, `spawns` | browser, Node |
+| `src/geo/` | Local projection and inverse, map areas, `signedAreaXZ`, winding and segment helpers | browser, Node, Map Builder |
+| `src/world/` | World Pack format, reader and loader; `WorldQuery`: `moveCircle`, `raycast`, `isBlocked`, `spawns` | browser, Node |
 | `src/sim/` | Sim Loop (fixed 60 Hz), Actors, Intent, later the match loop | browser, Node |
 | `src/render/` | WebGLRenderer, camera, fog, Render Pack and Ground Raster loading, Pixel Cap, Frame Cap, Context Resume | browser |
 | `src/input/` | Touch and desktop events → Intent; Floating Joystick, Edge Sprint, Look Drag, Input Reset | browser |
@@ -90,10 +90,10 @@ Little-endian; every section starts on a 4-byte boundary.
 
 | Section | Contents |
 |---|---|
-| `RING` | Collision Rings: vertices (x, z f32); per edge height f32, kind u8 (building, water, bounds), building id u32; ring table (start, count u32, hole flag) |
-| `GRID` | Spatial Grid: cell size f32 (8), columns and rows u16 (250 × 250), CSR offsets u32[cells + 1], edge indices u32[] |
+| `RING` | Collision Rings: vertex and ring counts u32; vertices (x, z f32); per edge height f32, building id u32, kind u8 (building, water, bounds); ring table (start, count, hole flag u32) |
+| `GRID` | Spatial Grid: cell size f32 (8), columns and rows u16 (250 × 250), edges per cell u16[cells], edge indices u16[]; the reader rebuilds the running totals. At most 65,535 ring edges |
 | `ROAD` | Road Graph: nodes (x, z f32, stable id u32); edges (a, b u32, length f32, class u8, blocked u8) |
-| `SPWN` | Spawn Points: x, z, heading f32, node u32 |
+| `SPWN` | Spawn Points: x, z, heading f32 (Three.js yaw: 0 looks North, positive turns West), node u32 |
 | `BLDG` | Per building: stable id u32, height f32, centroid x, z f32, neutral u8 |
 | `SITE` | POIs and Neutral Sites: x, z f32, kind u8, neutral u8, name index u32 |
 | `STRS` | UTF-8 string table |
@@ -104,9 +104,9 @@ Little-endian; every section starts on a 4-byte boundary.
 
 | Call | Contract |
 |---|---|
-| `moveCircle(pos, delta, radius)` | Slides a circle along edges near the path (Spatial Grid, 3 × 3 cells), up to 4 resolve passes, each move ≤ radius ÷ 2. Returns a position never inside a ring; if the result is non-finite or inside, returns the last valid position. |
-| `raycast(origin, dir, maxDist)` | 2.5D: grid DDA over cells, ray-vs-edge in x/z, a hit counts when the ray's height at the hit is below that edge's height. Returns distance, normal, kind and building id. Bounds stop rays; water does not. |
-| `isBlocked(x, z, radius)` | Circle-vs-edge test plus point-in-ring (crossing number) for the inside case. |
+| `moveCircle(from, dx, dz, radius, out?)` | Slides a circle along the edges in the cells near each move (moves ≤ radius ÷ 2, up to 4 resolve passes). A move that would cross a wall or end deeper in one stops at the last valid position; the result is never inside a ring and never further than asked. |
+| `raycast(ox, oy, oz, dirX, dirY, dirZ, maxDistance)` | 2.5D: grid DDA over cells, ray-vs-edge in x/z, a hit counts when the ray's height at the hit is below that edge's height. Returns distance, normal, kind and building id (one reused object) or null. Bounds stop rays; water does not. |
+| `isBlocked(x, z, radius)` | Outside the Tamu Core, closer than `radius` to an edge, or inside a ring (winding number). |
 | `spawns()` | The World Pack's Spawn Points; never at a Neutral Site. |
 
 Actors stand on flat ground with eyes at ~1.7 m and every building is ≥ 3 m tall, so line of sight
@@ -130,28 +130,42 @@ between actors is decided in 2D. Heights matter only for shots aimed upward.
 
 ## Map Builder
 
-Runs in this order, failing the build on any broken rule:
+`npm run map` reads `data/raw/` and `data/landmarks.json`, writes the packs to `public/packs/` and the Map
+Report with two top-down PNGs to `map-report/`. `npm run map:fetch` refreshes `data/raw/` first. It runs in
+this order and fails the build on any broken rule:
 
-- Clip Raw Map Data to the Tamu Core by footprint centroid.
-- Clean rings: drop the closing duplicate, repeated and collinear points, edges < 5 cm, rings < 4 m²; fix winding.
+- Footprints in the Tamu Core, by centroid. Clean rings: drop the closing duplicate, repeated and collinear
+  points and edges < 5 cm, drop rings < 4 m², fix winding. A ring that crosses itself or that earcut cannot
+  triangulate (`deviation` > 1e-3) is repaired by a union with itself or dropped; the Map Report counts both.
 - Dedupe footprints with IoU > 0.3, keeping the larger.
-- Alignment Check: shift footprints within ±10 m in 0.5 m steps; apply the best shift if it at least
-  halves road length inside footprints. Map Report shows before and after.
-- Stable building id: hash of the centroid rounded to 0.1 m (never the array index).
-- Heights from area bands with the stable hash, plus 0.1–0.4 m jitter so roofs are never coplanar
-  (DESIGN.md › Buildings). Each Landmark Override must match exactly one footprint.
-- Neutral Sites: footprints containing an OSM place of worship (`amenity=place_of_worship`, or a
-  `building` value such as temple, pagoda, monastery, church or mosque).
-- Triangulate roofs with earcut; `earcut.deviation` > 1e-3 means repair or drop, listed in Map Report.
-- Bake colours, roof shapes and Baked Lighting; write `render-pack.glb`.
-- Union footprints, water and Tamu Core bounds into Collision Rings (`polygon-clipping`, coordinates snapped
-  to 1 cm); close gaps < 0.8 m. Build the Spatial Grid.
-- Road Graph from OSM ways split at shared nodes; an edge sampled every 1 m needs clearance ≥ 0.6 m or it
-  is marked blocked.
-- Spawn Points: Road Graph nodes outside rings, clearance ≥ 1.5 m, in the largest walkable region (1 m
-  flood fill), heading along the road, not at a Neutral Site.
-- Ground Raster: SVG of ground, water and roads by class (round joins) → `sharp` → 2048² WebP.
-- Write `world-pack.bin`, `packs.json`, Map Report and the top-down PNG.
+- Stable building id: hash of the centroid rounded to 0.1 m (never the array index), taken before any
+  alignment shift. Heights from area bands with that hash, plus 0.1–0.4 m jitter so roofs are never
+  coplanar (DESIGN.md › Buildings).
+- Alignment Check: road length inside footprints for shifts within ±10 m in 0.5 m steps, covered ways left
+  out. The best shift is applied only if it at least halves that length. The Map Report also shows the best
+  shift per quarter and compares footprints with the OSM buildings that exist, as a second opinion.
+- Landmark Overrides: a point must lie in exactly one footprint; an `outline` (an OSM way) covers every
+  footprint centred inside it, and a single-building override inside it wins.
+- Neutral Sites: OSM places of worship and monasteries, religious `building`, `man_made`, `historic` and
+  `landuse` values, and religious names in English or Myanmar, plus `data/neutral-sites.json`. A place
+  with an outline flags the footprints inside it; a point flags its compound, every footprint within 25 m.
+- Water: waterway lines widened by type or `width`, and water areas, with a corridor 1 m wider than the
+  road cut where a road crosses.
+- Collision Rings: buildings and water unioned separately (`polygon-clipping`, coordinates snapped to
+  1 cm); walls < 0.8 m apart are joined by bridge polygons; the Tamu Core edge is one more ring. Every edge
+  keeps the kind, height and building id of the wall under it.
+- Spatial Grid over the ring edges.
+- Road Graph from OSM ways, joined at shared nodes, split into edges ≤ 25 m and clipped to ±999 m. An edge
+  sampled every 1 m needs 0.6 m clearance or it is marked blocked.
+- Spawn Points: Road Graph nodes with a clear edge and 1.5 m clearance, in the largest walkable region (1 m
+  flood fill, 0.4 m walker) and ≥ 25 m from every Neutral Site; about 40 m apart, and at least one in every
+  chunk that has a road. Heading is the Three.js yaw along the clear edge that faces the town centre most.
+- Write `world-pack.bin`, `packs.json`, the Map Report, the PNGs and `pick.html`: a phone page where the
+  owner taps a building and names it, served beside each preview at `/ci/pick.html`.
+
+With the Render Pack it also triangulates roofs (earcut, normals +Y asserted), bakes colours, roof shapes
+and Baked Lighting into `render-pack.glb`, and draws the Ground Raster (SVG of ground, water and roads by
+class, round joins → `sharp` → 2048² WebP).
 
 Two runs on the same Raw Map Data produce byte-identical packs; the `map` job checks it.
 

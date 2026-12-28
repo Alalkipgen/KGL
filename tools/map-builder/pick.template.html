@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="my">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+    <title>တမူး နေရာရွေးရန်</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; font: 15px sans-serif; }
+      body { display: flex; flex-direction: column; }
+      header { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px; background: #222; color: #fff; }
+      select, button { font-size: 15px; padding: 7px 10px; }
+      select { flex: 1; min-width: 140px; }
+      small { width: 100%; opacity: 0.8; }
+      canvas { flex: 1; min-height: 0; width: 100%; touch-action: none; background: #ebe6d6; }
+      textarea { display: none; height: 30%; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <select id="name"></select>
+      <button id="in">＋</button>
+      <button id="out">－</button>
+      <button id="copy">ကူးယူ</button>
+      <small>နာမည်ရွေး → အဆောက်အအုံကို နှိပ် (ထပ်နှိပ်ရင် ပြန်ဖျက်) → ကူးယူပြီး chat မှာ paste လုပ်ပါ။ အပေါ်ဘက် = မြောက်။</small>
+    </header>
+    <canvas id="map"></canvas>
+    <textarea id="text" readonly></textarea>
+    <script type="application/json" id="data">__DATA__</script>
+    <script>
+      const data = JSON.parse(document.getElementById('data').textContent);
+      const canvas = document.getElementById('map');
+      const g = canvas.getContext('2d');
+      const select = document.getElementById('name');
+      const text = document.getElementById('text');
+      const OTHER = 'အခြား (ကိုယ်တိုင် ရိုက်ထည့်)';
+      for (const name of [...data.names, OTHER]) select.add(new Option(name));
+      let pins = [];
+      try {
+        pins = JSON.parse(localStorage.getItem('tamu-picks') || '[]');
+      } catch {}
+      let scale = 0, left = 0, top0 = 0, queued = false;
+
+      function resize() {
+        canvas.width = canvas.clientWidth * devicePixelRatio;
+        canvas.height = canvas.clientHeight * devicePixelRatio;
+        if (!scale) {
+          scale = Math.max(canvas.clientWidth, canvas.clientHeight) / 1000;
+          left = -canvas.clientWidth / 2 / scale;
+          top0 = -canvas.clientHeight / 2 / scale;
+        }
+        draw();
+      }
+      function draw() {
+        if (!queued) requestAnimationFrame(paint);
+        queued = true;
+      }
+      function path(points) {
+        g.moveTo(points[0], points[1]);
+        for (let i = 2; i < points.length; i += 2) g.lineTo(points[i], points[i + 1]);
+        g.closePath();
+      }
+      function label(name, x, z, colour) {
+        g.font = `${13 / scale}px sans-serif`;
+        g.textAlign = 'center';
+        g.lineWidth = 3 / scale;
+        g.strokeStyle = '#fff';
+        g.strokeText(name, x, z);
+        g.fillStyle = colour;
+        g.fillText(name, x, z);
+      }
+      function paint() {
+        queued = false;
+        const k = scale * devicePixelRatio;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, canvas.width, canvas.height);
+        g.setTransform(k, 0, 0, k, -left * k, -top0 * k);
+        g.fillStyle = '#7fb0d9';
+        g.beginPath();
+        data.water.forEach(path);
+        g.fill('evenodd');
+        g.lineCap = 'round';
+        for (const [x1, z1, x2, z2, width, main] of data.roads) {
+          g.strokeStyle = main ? '#6b6b70' : '#cf9a72';
+          g.lineWidth = width;
+          g.beginPath();
+          g.moveTo(x1, z1);
+          g.lineTo(x2, z2);
+          g.stroke();
+        }
+        const picked = new Map(pins.map((pin) => [`${pin.lat},${pin.lon}`, pin.name]));
+        for (const building of data.buildings) {
+          const name = picked.get(`${building.lat},${building.lon}`);
+          g.fillStyle = name ? '#2f6fd0' : building.neutral ? '#8e4fb5' : '#8b8884';
+          g.beginPath();
+          path(building.ring);
+          g.fill();
+        }
+        g.strokeStyle = '#d9822b';
+        g.lineWidth = 2 / scale;
+        g.beginPath();
+        data.outlines.forEach(path);
+        g.stroke();
+        if (scale > 0.4) for (const [name, x, z] of data.labels) label(name, x, z, '#1d1d1d');
+        for (const pin of pins) label(pin.name, pin.x, pin.z, '#0b3f8f');
+        g.strokeStyle = '#000';
+        g.lineWidth = 2 / scale;
+        g.strokeRect(-1000, -1000, 2000, 2000);
+      }
+
+      function zoom(factor, sx = canvas.clientWidth / 2, sy = canvas.clientHeight / 2) {
+        const next = Math.min(12, Math.max(0.15, scale * factor));
+        left += sx / scale - sx / next;
+        top0 += sy / scale - sy / next;
+        scale = next;
+        draw();
+      }
+      function inside(x, z, ring) {
+        let hit = false;
+        for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+          if (ring[i + 1] > z !== ring[j + 1] > z &&
+              x < ((ring[j] - ring[i]) * (z - ring[i + 1])) / (ring[j + 1] - ring[i + 1]) + ring[i]) hit = !hit;
+        }
+        return hit;
+      }
+      function save() {
+        try {
+          localStorage.setItem('tamu-picks', JSON.stringify(pins));
+        } catch {}
+        text.value = list();
+        draw();
+      }
+      const list = () => pins.map((pin) => `${pin.name} | ${pin.lat},${pin.lon}`).join('\n');
+      function tap(sx, sy) {
+        const x = left + sx / scale, z = top0 + sy / scale;
+        const building = data.buildings.find((b) => inside(x, z, b.ring));
+        if (!building) return;
+        const at = pins.findIndex((p) => p.lat === building.lat && p.lon === building.lon);
+        if (at >= 0) pins.splice(at, 1);
+        else {
+          let name = select.value;
+          if (name === OTHER) name = (prompt('နာမည်ရိုက်ပါ') || '').trim();
+          if (!name) return;
+          pins.push({ name, lat: building.lat, lon: building.lon, x: building.at[0], z: building.at[1] });
+        }
+        save();
+      }
+
+      const pointers = new Map();
+      let start = null;
+      canvas.addEventListener('pointerdown', (e) => {
+        if (text.style.display === 'block') {
+          text.style.display = 'none';
+          resize();
+          return;
+        }
+        canvas.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
+        start = pointers.size === 1 ? [e.offsetX, e.offsetY] : null;
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        const old = pointers.get(e.pointerId);
+        if (!old) return;
+        const now = [e.offsetX, e.offsetY];
+        const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1];
+        pointers.set(e.pointerId, now);
+        if (other) {
+          const span = (a) => Math.hypot(a[0] - other[0], a[1] - other[1]);
+          left -= (now[0] - old[0]) / 2 / scale;
+          top0 -= (now[1] - old[1]) / 2 / scale;
+          zoom(span(now) / (span(old) || 1), (now[0] + other[0]) / 2, (now[1] + other[1]) / 2);
+        } else {
+          left -= (now[0] - old[0]) / scale;
+          top0 -= (now[1] - old[1]) / scale;
+          draw();
+        }
+        if (start && Math.hypot(now[0] - start[0], now[1] - start[1]) > 10) start = null;
+      });
+      for (const type of ['pointerup', 'pointercancel']) {
+        canvas.addEventListener(type, (e) => {
+          pointers.delete(e.pointerId);
+          if (start && type === 'pointerup') tap(e.offsetX, e.offsetY);
+          start = null;
+        });
+      }
+      document.getElementById('in').onclick = () => zoom(1.6);
+      document.getElementById('out').onclick = () => zoom(1 / 1.6);
+      document.getElementById('copy').onclick = () => {
+        text.value = list();
+        text.style.display = 'block';
+        text.select();
+        navigator.clipboard?.writeText(text.value).catch(() => {});
+        resize();
+      };
+      addEventListener('resize', resize);
+      resize();
+    </script>
+  </body>
+</html>

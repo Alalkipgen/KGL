@@ -14,6 +14,10 @@ line here in the same pull request as the code; replaced lines stay in git histo
   (2026-12-28)
 - **Neutral Sites.** Religious buildings appear as they are but are never a spawn, bot target, objective
   or Story Missions target. Why: respect for real places of worship in a real town. (2026-12-28)
+- **Finding Neutral Sites.** Religious OSM tags and names (English or Myanmar) and the hand list. A point
+  protects its compound, every building within 25 m; no Spawn Point within 25 m of any of them. Why:
+  OpenStreetMap often maps a monastery as a bare point, or misses it, and a compound has several buildings.
+  (2026-12-28)
 
 ## Workflow
 
@@ -26,14 +30,23 @@ line here in the same pull request as the code; replaced lines stay in git histo
 
 ## Map data and licensing
 
+- **Heights the owner knows.** Market and hospital buildings are one storey (the market with tall pitched
+  roofs), school buildings at most two. Why: the area-based guess made big sheds and halls too tall.
+  (2026-12-28)
 - **Area.** Tamu Core, 2 × 2 km centred on 24.2157, 94.3041, playable; Raw Map Data clipped to the Tamu
   City Box (S 24.1889, W 94.2914, N 24.2361, E 94.3234). (2026-12-28)
 - **Sources.** OpenStreetMap roads, waterways and POIs; Microsoft Global ML Building Footprints, QuadKey
   132022310. The whole Tamu City Box lies inside that one level-9 tile, so no neighbour tile is needed.
   (2026-12-28)
+- **Places of worship OpenStreetMap misses.** Listed by hand in `data/neutral-sites.json`, each with its
+  source: Overture Maps places (Meta, CDLA-Permissive-2.0) or the owner's knowledge. Google Maps and Google
+  Earth are used only to check the map, never to copy data. Why: Neutral Sites must cover every faith, and
+  Google's terms forbid building datasets from its maps. (2026-12-28)
 - **Raw subset committed.** `data/raw/` holds the clipped subset and a manifest (source, date, SHA-256).
   Map Builder's `--fetch` refreshes it on request only; CI never calls Overpass. Why: reproducible builds
   without rate limits. (2026-12-28)
+- **Overpass mirrors.** `--fetch` tries three public Overpass servers, twice. Why: any one of them is often
+  busy. (2026-12-28)
 - **Packs are built, not committed.** CI runs Map Builder; packs are deterministic. Why: no binary churn
   in git history. (2026-12-28)
 - **ODbL.** The Credits Screen, available offline, credits © OpenStreetMap contributors and Microsoft
@@ -54,6 +67,9 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Unioned Collision Rings, 8 m Spatial Grid, 2.5D raycast.** Why: union removes the overlaps and
   inner edges of machine-made footprints that snag a sliding circle; grid DDA is cheap enough for every
   Bot's line of sight. (2026-12-28)
+- **16-bit Spatial Grid.** The World Pack stores edges per cell and edge indices as u16, so at most 65,535
+  ring edges. Why: with u32 the Tamu pack is about 1.1 MB, over its 1 MB budget; it has about 24,000 edges.
+  (2026-12-28)
 - **Flat world.** y = 0 everywhere; no terrain, interiors, roofs, stairs or jumping. (2026-12-28)
 - **Fixed 60 Hz Sim Loop** over plain-data actors shared by the player and Bots. (2026-12-28)
 

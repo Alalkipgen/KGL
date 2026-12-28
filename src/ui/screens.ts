@@ -9,7 +9,7 @@ export interface ScreenActions {
   pause: () => void;
 }
 
-/** Tap to Start, Pause, Credits Screen, Update Prompt and the Offline Ready badge. */
+/** Loading, Tap to Start, Pause, Credits Screen, Update Prompt and the Offline Ready badge. */
 export function createScreens(root: HTMLElement, actions: ScreenActions) {
   let update: (() => void) | undefined;
   let creditsReturn: HTMLElement;
@@ -36,6 +36,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   const pauseUpdate = updateButton();
   startUpdate.hidden = pauseUpdate.hidden = true;
 
+  const loading = screen(el('h1', { text: strings.title }), el('p', { text: strings.loading }));
   const start = screen(
     el('h1', { text: strings.title }),
     el('p', { text: strings.tagline }),
@@ -77,11 +78,19 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   const offlineReady = el('div', { class: 'offline-ready', text: strings.offlineReady });
   pauseButton.hidden = offlineReady.hidden = true;
 
-  root.append(offlineReady, pauseButton, start, pause, creditsScreen);
+  root.append(offlineReady, pauseButton, loading, start, pause, creditsScreen);
 
   return {
+    showLoading() {
+      loading.hidden = false;
+    },
     showStart() {
+      loading.hidden = true;
       start.hidden = false;
+    },
+    showFailure(message: string) {
+      loading.hidden = true;
+      showError(root, message);
     },
     showPlaying() {
       start.hidden = pause.hidden = creditsScreen.hidden = true;

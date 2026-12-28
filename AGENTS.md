@@ -46,7 +46,7 @@ CI and the preview deploy are the whole test bench before the phone.
 | `src/render/` | `three`, `geo`, `world` (read), sim state (read) | writes to sim state, `input` |
 | `src/input/` | sim `Intent` types | `three`, `render` |
 | `src/ui/` | sim and render stats (read), `input` settings | scene graph changes |
-| `tools/map-builder/` | `src/geo/`, Node | `src/render/`, `src/ui/` |
+| `tools/map-builder/` | `src/geo/`, `src/world/`, Node | `src/render/`, `src/ui/` |
 
 The `check` job enforces this table with `no-restricted-imports` once `src/` exists.
 

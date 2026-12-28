@@ -1,0 +1,32 @@
+{
+  "overrides": [
+    {
+      "name": "Tamu Market",
+      "outline": "way/577298719",
+      "height": 4,
+      "color": "#b8d4c4",
+      "source": "Owner: one storey. Height for the tall pitched roofs and the wall colour from photos of the market the owner shared"
+    },
+    {
+      "name": "Tamu General Hospital",
+      "outline": "way/1374149754",
+      "maxStoreys": 1,
+      "color": "#e5d6a0",
+      "source": "Owner: one storey. Wall colour from Ministry of Information and DVB news photos"
+    },
+    {
+      "name": "School (OpenStreetMap outline)",
+      "outline": "way/577298721",
+      "maxStoreys": 2,
+      "source": "Owner: the schools are two storeys at most"
+    },
+    {
+      "name": "Tamu Buddhist Temple",
+      "lat": 24.214754,
+      "lon": 94.300367,
+      "height": 18,
+      "color": "#c9a227",
+      "source": "Geotagged photo File:Tamu Buddhist Temple.jpg by Neilsatyam on Wikimedia Commons; height estimated"
+    }
+  ]
+}

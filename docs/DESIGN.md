@@ -80,8 +80,14 @@ Low-poly, flat-shaded Tamu in hazy daylight; readable at 350 m, cheap to draw.
 - **Tamu roofs.** Corrugated metal dominates: zinc grey, rust red, faded blue and green. Near-rectangular
   footprints up to 150 m² get a gable or hip roof fitted to their oriented box (rise 1.2–2.0 m by hash);
   larger or irregular footprints get a flat roof with a 0.3 m parapet.
-- **Landmarks.** Landmark Overrides set height and colour for buildings the owner names (market, school,
-  bank, pagoda). A pagoda or other religious building keeps its look but stays a Neutral Site.
+- **Landmarks.** Landmark Overrides set height and colour for buildings and compounds the owner names
+  (market, hospital, school, pagoda). A pagoda or other religious building keeps its look but stays a
+  Neutral Site.
+- **Tamu Market**, from the owner's photos: long one-storey wooden sheds with tall gabled roofs of grey and
+  rust corrugated metal, pale mint walls, red-brown posts, green awnings and tarpaulins, sunshades in the
+  lanes; an entrance gate of green pillars with gold ornament under a white lattice sign reading
+  မြို့နယ်စည်ပင်သာယာဈေး တမူးမြို့. **Hospital**, from news photos: one storey, cream walls, maroon trim,
+  white window grilles, dark roof. Photos are references only and are not kept in the repository.
 - **Ground Raster.** Ground dry olive green; primary roads dark asphalt, secondary and tertiary grey,
   residential and service roads laterite red-brown, tracks and paths dusty tan, water muddy olive. Road
   widths by class: 8, 7, 6, 4.5, 3 and 2 m.
