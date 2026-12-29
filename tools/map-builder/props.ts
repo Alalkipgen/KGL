@@ -7,11 +7,12 @@ import { CORE_HALF } from '../../src/geo/areas.ts';
 import type { Point } from '../../src/geo/projection.ts';
 import { pointInRing } from '../../src/geo/rings.ts';
 import { distanceToSegment } from '../../src/geo/segments.ts';
-import { PROP, ROAD_WIDTHS, type RoadClass } from '../../src/world/format.ts';
+import { FIRST_STREET_THING, PROP, ROAD_WIDTHS, type RoadClass } from '../../src/world/format.ts';
 import type { Footprint } from './footprints.ts';
 import { fnv1a } from './hash.ts';
 import { distanceToRing, type Place } from './places.ts';
 import type { RoadWay } from './roads.ts';
+import { solidCircles } from './solids.ts';
 import { boxOf, createSpatialHash } from './shapes.ts';
 import type { Water } from './water.ts';
 
@@ -25,6 +26,9 @@ export interface Prop {
   tint: number;
   /** A pole's wire to the next pole: its length in metres and direction in radians. */
   wire?: { length: number; angle: number };
+  /** A Street Thing's front, radians from +x towards +z, and its paint or width × 4. */
+  heading?: number;
+  variant?: number;
 }
 
 /** At most one plant per cell. */
@@ -36,6 +40,8 @@ const YARD = 12;
 const ROAD_MARGIN = 1.5;
 const SPAWN_CLEARANCE = 3;
 const MARKET_CLEARANCE = 2;
+/** No plant or pole stands this close to a Landmark Feature. */
+const FEATURE_CLEARANCE = 15;
 /** Metres a trunk keeps from walls at scale 1, by PROP code, so leaves do not poke through. */
 export const PLANT_CLEARANCE = [1.5, 1.8, 2, 1.2, 2.6, 0.6];
 /** Trunk or post radius and height in metres at scale 1, by PROP code, as the game's templates draw them. */
@@ -105,12 +111,18 @@ export interface PropInput {
   water: Pick<Water, 'area'>;
   places: readonly Place[];
   spawns: readonly { x: number; z: number }[];
+  /** Places of the Landmark Features, kept clear so nothing stands in front of them. */
+  features?: readonly Point[];
 }
 
 /** x, z, radius and height of each prop's trunk, for the World Pack. */
 export function trunksOf(props: readonly Prop[]): Float32Array {
   return Float32Array.from(
-    props.flatMap(({ x, z, kind, scale }) => [x, z, TRUNK[kind][0] * scale, TRUNK[kind][1] * scale]),
+    props.flatMap((prop) => {
+      const { x, z, kind, scale } = prop;
+      if (kind >= FIRST_STREET_THING) return solidCircles(prop).flat();
+      return [x, z, TRUNK[kind][0] * scale, TRUNK[kind][1] * scale];
+    }),
   );
 }
 
@@ -132,7 +144,7 @@ export function along(points: readonly Point[], step: number): { at: Point; way:
 /**
  * Props in a fixed order: none inside a building, on a road, in water, in the market or on a Spawn Point.
  */
-export function placeProps({ footprints, ways, water, places, spawns }: PropInput): Prop[] {
+export function placeProps({ footprints, ways, water, places, spawns, features = [] }: PropInput): Prop[] {
   const buildings = createSpatialHash<Footprint>(32);
   for (const footprint of footprints) buildings.insert(boxOf(footprint.ring), footprint);
   const roads = createSpatialHash<{ a: Point; b: Point; half: number }>(32);
@@ -157,6 +169,7 @@ export function placeProps({ footprints, ways, water, places, spawns }: PropInpu
   };
   const free = (x: number, z: number, verge: number): boolean => {
     if (Math.max(Math.abs(x), Math.abs(z)) > CORE_HALF - 1) return false;
+    if (features.some(([fx, fz]) => Math.hypot(fx - x, fz - z) < FEATURE_CLEARANCE)) return false;
     const here = boxOf([[x, z]]);
     for (const { a, b, half } of roads.query(here)) {
       if (distanceToSegment(x, z, a[0], a[1], b[0], b[1]) < half + verge) return false;

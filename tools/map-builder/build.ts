@@ -12,7 +12,7 @@ import { drawMap } from './draw.ts';
 import { fetchRaw } from './fetch.ts';
 import { encodeRenderPack } from './glb.ts';
 import { groundRaster } from './ground.ts';
-import { parseLandmarks } from './landmarks.ts';
+import { parseFeatures, parseLandmarks } from './landmarks.ts';
 import { buildChunks } from './mesh.ts';
 import { parseNeutralSites, parseUnplaced } from './neutral-sites.ts';
 import { pickPage } from './pick.ts';
@@ -33,12 +33,13 @@ const { values } = parseArgs({
 
 if (values.fetch) await fetchRaw(values.raw);
 const raw = readRaw(values.raw);
-const overrides = parseLandmarks(readFileSync(values.landmarks, 'utf8'));
+const landmarksText = readFileSync(values.landmarks, 'utf8');
+const overrides = parseLandmarks(landmarksText);
 const neutralText = readFileSync(values['neutral-sites'], 'utf8');
 const neutralSites = parseNeutralSites(neutralText);
 const unplaced = parseUnplaced(neutralText);
 const started = performance.now();
-const build = buildWorld(raw, overrides, neutralSites);
+const build = buildWorld(raw, overrides, neutralSites, parseFeatures(landmarksText));
 const chunks = buildChunks(build.footprints, build.ways);
 const { props } = build;
 const packs = {

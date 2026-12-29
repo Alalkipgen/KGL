@@ -4,7 +4,7 @@
  */
 import { Document, Extension, NodeIO, type WriterContext } from '@gltf-transform/core';
 import { chunkOf, CHUNKS_PER_SIDE } from '../../src/geo/areas.ts';
-import { PROP } from '../../src/world/format.ts';
+import { FIRST_STREET_THING, PROP } from '../../src/world/format.ts';
 import type { Chunk } from './mesh.ts';
 import type { Prop } from './props.ts';
 
@@ -27,11 +27,15 @@ const chunkName = (prefix: string, chunk: number) =>
   `${prefix}-${chunk % CHUNKS_PER_SIDE}-${Math.floor(chunk / CHUNKS_PER_SIDE)}`;
 
 /** The four bytes of a prop, as PROP describes them. */
-export function propBytes({ kind, scale, tint, wire }: Prop): number[] {
+export function propBytes({ kind, scale, tint, wire, heading = 0, variant = 0 }: Prop): number[] {
+  const turn = (angle: number) => {
+    const value = Math.round((angle / (Math.PI * 2)) * 65536) & 0xffff;
+    return [value >> 8, value & 0xff];
+  };
+  if (kind >= FIRST_STREET_THING) return [kind, variant, ...turn(heading)];
   if (kind !== PROP.pole) return [kind, Math.round(scale * 100), tint, 0];
   if (!wire) return [kind, 0, 0, 0];
-  const turn = Math.round((wire.angle / (Math.PI * 2)) * 65536) & 0xffff;
-  return [kind, Math.round(wire.length * 4), turn >> 8, turn & 0xff];
+  return [kind, Math.round(wire.length * 4), ...turn(wire.angle)];
 }
 
 export async function encodeRenderPack(

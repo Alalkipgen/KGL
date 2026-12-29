@@ -29,6 +29,8 @@ names in [GLOSSARY.md](GLOSSARY.md).
   Settings Screen.
 - Character Figures replaced the box people: the player and Bots have faces, hands, bending knees and soft
   Blob Shadows.
+- Street Things, shaded eaves and the market gate, water tower and welcome sign bring the streets to life.
+  The three Landmark Features stand at guessed places until the owner pins them.
 - Next: the phone checks below, then tune Difficulty and controls from what they show.
 
 ## Phone checks waiting
@@ -58,6 +60,9 @@ Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro u
 - [ ] 10 min: no exit by back gesture, no stuck spot, no pass through a wall
 - [ ] Airplane mode: the app starts and the Credits Screen opens
 - [ ] A low-end phone (3–4 GB RAM), if one is at hand
+
+- [ ] Street Detail appearing at about 100 m is not distracting while sprinting
+- [ ] Frame p95 stays ≤ 20 ms in a full wave by the market, with the new street life
 
 ## Walk-Test Milestone
 
@@ -127,7 +132,8 @@ Later, after Wave Survival ships.
 - Locations of the places of worship listed as `unplaced` in `data/neutral-sites.json`: the owner picks
   them in `pick.html`, or they are added to OpenStreetMap.
 - Which school compound is which, and the looks of banks and other landmarks.
-- Where the Tamu Market entrance gate, the water tower near the market and the town's welcome sign stand.
+- The exact places of the market gate, the water tower and the welcome sign (guesses in
+  `data/landmarks.json`), and of the monastery gate, which is not drawn yet.
 - The hospital compound: OpenStreetMap building outlines and Microsoft footprints show different layouts;
   which one is right.
 - Which low-end reference phone the Walk-Test uses.

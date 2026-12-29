@@ -24,6 +24,37 @@ export interface LandmarkOverride {
   source?: string;
 }
 
+/** A structure the owner places, drawn from its own model (data/landmarks.json "features"). */
+export interface Feature {
+  name: string;
+  kind: 'gate' | 'tower' | 'welcome';
+  lat: number;
+  lon: number;
+  /** Degrees from east towards south that its front faces. */
+  heading?: number;
+  /** A gate's width over the lane, metres. */
+  width?: number;
+  source?: string;
+}
+
+const FEATURE_KEYS = ['name', 'kind', 'lat', 'lon', 'heading', 'width', 'source'];
+const FEATURES: Feature['kind'][] = ['gate', 'tower', 'welcome'];
+
+export function parseFeatures(text: string): Feature[] {
+  const { features = [] } = JSON.parse(text) as { features?: unknown };
+  if (!Array.isArray(features)) throw new Error('landmarks.json "features" must be a list');
+  return features.map((entry: Feature, i) => {
+    const bad = (what: string) => new Error(`Landmark Feature ${entry?.name ?? `at position ${i + 1}`}: ${what}`);
+    const unknown = Object.keys(entry ?? {}).filter((key) => !FEATURE_KEYS.includes(key));
+    if (unknown.length) throw bad(`unknown field ${unknown.join(', ')}`);
+    if (typeof entry?.name !== 'string' || !entry.name) throw bad('needs a name');
+    if (!FEATURES.includes(entry.kind)) throw bad(`kind must be one of ${FEATURES.join(', ')}`);
+    if (!Number.isFinite(entry.lat) || !Number.isFinite(entry.lon)) throw bad('needs lat and lon');
+    if (entry.width !== undefined && !(entry.width >= 3 && entry.width <= 20)) throw bad('width must be 3–20 m');
+    return entry;
+  });
+}
+
 export interface AppliedLandmark {
   name: string;
   ids: number[];
