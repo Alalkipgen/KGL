@@ -1,21 +1,31 @@
 {
   "version": 1,
-  "bytes": 2618430,
+  "bytes": 1786124,
   "files": [
     {
       "path": "LICENSES.txt",
-      "bytes": 798,
-      "sha256": "e46f685910f9095197f97e553ef21eacd13ff60f4e6c44e8ed4fc6268e05666d"
+      "bytes": 836,
+      "sha256": "ab66e6c3c6440b7dda30bc4ab90dcb8f7c901575edabcb0d52450005be0c8c56"
+    },
+    {
+      "path": "models/bot-rifle.glb",
+      "bytes": 13952,
+      "sha256": "2417c47cca0b62119f78cbd55ee27cf13c0edf84f39c209ac56a9996651bf156"
+    },
+    {
+      "path": "models/bot.glb",
+      "bytes": 77720,
+      "sha256": "db8f25d27a55be7a7939b70e91008bca9302e87ecbb57b85f19f766c7f178e64"
     },
     {
       "path": "models/rifle.glb",
-      "bytes": 151072,
-      "sha256": "338272dd5bb9c09a059e240422ed741163da142172eaf89689a1103359210e8f"
+      "bytes": 79324,
+      "sha256": "f12ea5cd6257ed7bbe171828cfc88cfb6e2012d387cd41f6268a4de1f3a8f49d"
     },
     {
       "path": "models/soldier.glb",
-      "bytes": 1608324,
-      "sha256": "caf1379b0be35b3ece309bddf35a2f466a85e9b580c63ac1ab02eac2e6da3601"
+      "bytes": 756056,
+      "sha256": "17c417c7c7d2b2e56f7d1a992490b9d3418c1f5430acf7b9044d5fafb477ae4d"
     },
     {
       "path": "textures/asphalt-color.webp",

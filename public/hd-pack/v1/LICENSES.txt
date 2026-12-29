@@ -1,8 +1,8 @@
 HD Pack assets. All are Creative Commons Zero (CC0 1.0): no rights reserved.
 https://creativecommons.org/publicdomain/zero/1.0/
 
-models/soldier.glb: SWAT, by Quaternius. https://poly.pizza/m/Btfn3G5Xv4
-models/rifle.glb: Assault Rifle, by Quaternius. https://poly.pizza/m/K2lXTYFSLC
+models/soldier.glb, models/bot.glb: SWAT, by Quaternius. https://poly.pizza/m/Btfn3G5Xv4
+models/rifle.glb, models/bot-rifle.glb: Assault Rifle, by Quaternius. https://poly.pizza/m/K2lXTYFSLC
 textures/plaster-*.webp: PaintedPlaster017, ambientCG. https://ambientcg.com/a/PaintedPlaster017
 textures/wood-*.webp: Planks023A, ambientCG. https://ambientcg.com/a/Planks023A
 textures/metal-*.webp: CorrugatedSteel005, ambientCG. https://ambientcg.com/a/CorrugatedSteel005
