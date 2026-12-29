@@ -130,9 +130,22 @@ between actors is decided in 2D. Heights matter only for shots aimed upward.
 
 `src/sim/combat.ts` holds the whole fight as plain data in fixed pools (Bots, projectiles, zones, walls,
 pickups), so a step allocates nothing and runs in Node; a seeded random makes a fight replayable in tests.
-`src/sim/nav.ts` gives every Road Graph node its distance to the player (Dijkstra, every 0.5 s); a Bot walks
-to the closer neighbour until it sees the player, then fights. Sight and shots use `WorldQuery.raycast`;
-smoke and Shield Walls also block them.
+`src/sim/nav.ts` gives every Road Graph node its distance to the player (Dijkstra, every 0.5 s). Sight and
+shots use `WorldQuery.raycast`; smoke and Shield Walls also block them.
+
+Bots are spread over the streets rather than sent at the player:
+
+- **Spawning.** 35–135 m from the player, never near a Neutral Site. A node 25 m or more from every other Bot
+  wins first, then one out of sight, then the wanted side: about 65 % ahead of or beside where the player
+  walks or faces, the rest behind.
+- **Patrol.** A new Bot roams node to node at an easy pace, without doubling back where there is a choice, and
+  sometimes stands at a junction. It keeps off nodes near Neutral Sites when another way is open.
+- **Alert.** Seeing the player, being hurt, or hearing a shot (70 m) or a rocket, mortar or blast (100 m) sets
+  a Bot hunting: it walks to the closer neighbour, then fights. One that sees the player or is hurt also
+  alerts the Bots within 30 m. After 12 s with the player out of sight and past 90 m it patrols again.
+- **Recycling.** A Bot more than 165 m away and out of view moves to a fresh spawn node, without counting as a
+  kill or a new Bot.
+- **Last Bots.** With 3 or fewer left in a wave, patrols head for the player, and recycling starts at 120 m.
 In third person a shot is aimed along the crosshair line from the shoulder point, and walls close to the
 muzzle are checked from the muzzle. The Camera Rig checks walls and ground first, then thick trunks alone,
 easing the camera in for those instead of jumping.

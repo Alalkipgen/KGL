@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   createCombat,
+  LAST_FEW,
+  LOST_SECONDS,
   magnification,
+  MAX_BOTS,
   NEUTRAL_GAP,
   PLAYER_HEALTH,
   PRONE_EYE,
   seeded,
   SPAWN_FAR,
+  SPAWN_GAP,
   SPAWN_NEAR,
   botKind,
 } from '../../src/sim/combat.ts';
@@ -16,25 +20,28 @@ import { LIFT, SHOULDER } from '../../src/sim/camera-rig.ts';
 import { createNav } from '../../src/sim/nav.ts';
 import { createSim, EYE_HEIGHT, LEAN, STEP } from '../../src/sim/sim-loop.ts';
 import { LEVELS, SIGHTS, WALL, WEAPON, WEAPONS } from '../../src/sim/weapons.ts';
+import type { Point } from '../../src/geo/projection.ts';
 import type { Site } from '../../src/world/world-pack.ts';
+import type { OsmElement } from '../../tools/map-builder/raw.ts';
 import { buildRoadGraph, markBlocked, roadWays } from '../../tools/map-builder/roads.ts';
 import { box, footprint, osmWay, worldOf } from './support.ts';
 
+const street = (id: number, points: Point[], nodes?: number[]) =>
+  osmWay(id, points, { highway: 'residential' }, nodes);
+
 /** A straight road 400 m long through the origin, East to West, with nothing in the way. */
-function town(sites: Site[] = [], footprints = [footprint(box(-5, 40, 5, 50))]) {
-  const { query } = worldOf(footprints);
-  const graph = buildRoadGraph(
-    roadWays([
-      osmWay(
-        1,
-        [
-          [-200, 0],
-          [200, 0],
-        ],
-        { highway: 'residential' },
-      ),
+function town(
+  sites: Site[] = [],
+  footprints = [footprint(box(-5, 40, 5, 50))],
+  ways: OsmElement[] = [
+    street(1, [
+      [-200, 0],
+      [200, 0],
     ]),
-  );
+  ],
+) {
+  const { query } = worldOf(footprints);
+  const graph = buildRoadGraph(roadWays(ways));
   markBlocked(graph, query.isBlocked);
   const roads = {
     x: Float32Array.from(graph.nodes, (n) => n.x),
@@ -47,6 +54,32 @@ function town(sites: Site[] = [], footprints = [footprint(box(-5, 40, 5, 50))]) 
     blocked: Uint8Array.from(graph.edges, (e) => Number(e.blocked)),
   };
   return { query, roads, sites, buildings: [] };
+}
+
+/** Streets every 80 m both ways, 320 m square round the origin, and nothing in the way. */
+function grid() {
+  const lines = [-160, -80, 0, 80, 160];
+  const junction = (i: number, j: number) => 1 + i * lines.length + j;
+  return town(
+    [],
+    [footprint(box(300, 300, 310, 310))],
+    [
+      ...lines.map((z, j) =>
+        street(
+          100 + j,
+          lines.map((x): Point => [x, z]),
+          lines.map((_, i) => junction(i, j)),
+        ),
+      ),
+      ...lines.map((x, i) =>
+        street(
+          200 + i,
+          lines.map((z): Point => [x, z]),
+          lines.map((_, j) => junction(i, j)),
+        ),
+      ),
+    ],
+  );
 }
 
 function fight(world = town(), seed = 1) {
@@ -335,5 +368,172 @@ describe('third person', () => {
     const blast = events.mock.calls.find(([type]) => type === EVENT.explosion)!;
     expect(blast[2]).toBeLessThan(0.6);
     expect(bot.health).toBe(60);
+  });
+});
+
+describe('open-map Bots', () => {
+  type Fight = ReturnType<typeof fight>;
+
+  /** A fight that stays between waves, so only the Bots a test puts down are about. */
+  function quiet(world = town()) {
+    const game = fight(world);
+    game.combat.start('easy');
+    game.combat.state.autoFire = false;
+    game.combat.state.pause = 1e9;
+    const nav = createNav(world.roads, world.query);
+    const place = (i: number, x: number, z: number) => {
+      const bot = game.combat.bots[i];
+      Object.assign(bot, { x, z, alive: true, health: 60, kind: 0, cooldown: 99, dying: -1 });
+      Object.assign(bot, { mode: 'patrol', from: -1, node: nav.nearest(x, z), pause: 0, seen: 0, look: 0 });
+      return bot;
+    };
+    return { ...game, nav, place };
+  }
+
+  /** Calls `seen` for every Bot as it appears in the first wave. */
+  function arrivals({ combat, run }: Fight, seen: (index: number) => void) {
+    let sent = 0;
+    for (let k = 0; k < 1200 && !(combat.state.wave && sent === combat.state.total); k++) {
+      run(STEP * 2);
+      combat.state.health = PLAYER_HEALTH;
+      if (combat.state.sent === sent) continue;
+      sent = combat.state.sent;
+      // Slots fill in order while nobody dies.
+      seen(sent - 1);
+    }
+    expect(sent).toBe(combat.state.total);
+  }
+
+  it('never stacks Bots as they appear, where the roads have room', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      const game = fight(grid(), seed);
+      game.combat.start('hard');
+      game.combat.state.autoFire = false;
+      arrivals(game, (i) => {
+        const { bots } = game.combat;
+        for (let k = 0; k < i; k++)
+          expect(Math.hypot(bots[k].x - bots[i].x, bots[k].z - bots[i].z)).toBeGreaterThan(SPAWN_GAP - 0.2);
+      });
+    }
+  });
+
+  it('sends most Bots ahead of the player, whichever way they face', () => {
+    // East, then West.
+    for (const way of [1, -1]) {
+      let ahead = 0;
+      let behind = 0;
+      for (let seed = 1; seed <= 30; seed++) {
+        const game = fight(grid(), seed);
+        game.combat.start('normal');
+        game.combat.state.autoFire = false;
+        game.sim.place({ x: 0, z: 0, yaw: (-way * Math.PI) / 2 });
+        arrivals(game, (i) => {
+          const x = game.combat.bots[i].x * way;
+          if (x > 0.5) ahead++;
+          else if (x < -0.5) behind++;
+        });
+      }
+      expect(ahead / (ahead + behind)).toBeGreaterThan(0.58);
+      expect(behind).toBeGreaterThan(20);
+    }
+  });
+
+  it('moves a Bot left far behind back round the player, without counting it', () => {
+    const { combat, run, place } = quiet();
+    Object.assign(combat.state, { wave: 3, total: 10, sent: 4, kills: 2 });
+    // Behind a house and past the recycling distance.
+    const hidden = place(0, 0, 190);
+    // Far down the open street, where the player can still see it.
+    const inView = place(1, 190, 0);
+    run(1);
+    expect(Math.hypot(hidden.x, hidden.z)).toBeLessThan(SPAWN_FAR + 3);
+    expect(hidden.alive).toBe(true);
+    expect(Math.hypot(inView.x, inView.z)).toBeGreaterThan(170);
+    expect(combat.state).toMatchObject({ wave: 3, total: 10, sent: 4, kills: 2 });
+  });
+
+  it('patrols its street instead of rushing a player it has not noticed', () => {
+    const { run, nav, place } = quiet();
+    const bot = place(0, 80, 0);
+    Object.assign(bot, { from: nav.nearest(75, 0), node: nav.nearest(100, 0) });
+    run(8);
+    expect(bot.mode).toBe('patrol');
+    expect(bot.x).toBeGreaterThan(88);
+  });
+
+  it('turns alert on hearing gunfire, and further off on hearing a rocket', () => {
+    const { combat, run, place } = quiet();
+    const near = place(0, 0, 60);
+    const far = place(1, 0, 95);
+    run(0.5);
+    expect([near.mode, far.mode]).toEqual(['patrol', 'patrol']);
+    run(0.2, { fire: true });
+    expect([near.mode, far.mode]).toEqual(['alert', 'patrol']);
+    run(0.5, { weapon: WEAPON.rpg });
+    run(0.2, { fire: true });
+    expect(combat.state.ammo[WEAPON.rpg]).toBe(0);
+    expect(far.mode).toBe('alert');
+  });
+
+  it('turns alert when hurt, and calls the Bots close by', () => {
+    const { combat, run, place } = quiet();
+    const hurt = place(0, 0, 60);
+    const beside = place(1, 20, 60);
+    const apart = place(2, 0, 110);
+    Object.assign(combat.zones[0], { kind: 'fire', active: true, x: 0, z: 60, radius: 2, life: 1, span: 1 });
+    run(0.5);
+    expect(hurt.health).toBeLessThan(60);
+    expect([hurt.mode, beside.mode, apart.mode]).toEqual(['alert', 'alert', 'patrol']);
+  });
+
+  it('goes back to patrol once the player is long out of sight and far off', () => {
+    const { run, place } = quiet();
+    const bot = place(0, 0, 150);
+    Object.assign(bot, { mode: 'alert', alertTimer: LOST_SECONDS });
+    run(LOST_SECONDS - 1);
+    expect(bot.mode).toBe('alert');
+    run(2);
+    expect(bot.mode).toBe('patrol');
+  });
+
+  it('brings the last Bots of a wave to the player', () => {
+    const away = (left: number) => {
+      const { combat, run, nav, place } = quiet();
+      Object.assign(combat.state, { status: 'fighting', wave: 1, total: left, sent: left });
+      const bot = place(0, 90, 0);
+      // Walking away from the player.
+      Object.assign(bot, { from: nav.nearest(75, 0), node: nav.nearest(100, 0) });
+      // With more to come the wave is not yet down to its last Bots.
+      if (left > LAST_FEW) combat.state.sent = 1;
+      for (let i = 1; i < MAX_BOTS && left > LAST_FEW; i++) combat.bots[i].dying = 0;
+      for (let t = 0; t < 30; t++) {
+        run(1);
+        for (let i = 1; i < MAX_BOTS && left > LAST_FEW; i++) combat.bots[i].dying = 0;
+      }
+      return Math.hypot(bot.x, bot.z);
+    };
+    expect(away(1)).toBeLessThan(60);
+    expect(away(LAST_FEW + 5)).toBeGreaterThan(110);
+  });
+});
+
+describe('patrol turns', () => {
+  it('takes another way than the one just come, unless at a dead end', () => {
+    const world = grid();
+    const nav = createNav(world.roads, world.query);
+    const middle = nav.nearest(0, 0);
+    const from = nav.nearest(-20, 0);
+    expect(nav.degree(middle)).toBe(4);
+    for (let roll = 0; roll < 1; roll += 0.1) expect(nav.any(middle, roll, from)).not.toBe(from);
+    const end = nav.nearest(-160, -160);
+    const only = nav.any(end, 0);
+    const open = new Uint8Array(nav.nodes).fill(1);
+    open[only] = 0;
+    // A marked-off node is passed over while there is another way.
+    expect(nav.any(end, 0.5, -1, open)).not.toBe(only);
+    const road = town();
+    const straight = createNav(road.roads, road.query);
+    const last = straight.nearest(200, 0);
+    expect(straight.any(last, 0.5, straight.any(last, 0))).toBe(straight.any(last, 0));
   });
 });

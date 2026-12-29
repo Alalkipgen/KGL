@@ -19,6 +19,9 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Battle modes.** Wave Survival on Easy, Normal or Hard, beside Free Walk. It ships while Walk-Test
   checks are still open, by the owner's call; the Exit Criteria still apply, during a full wave too.
   (2026-12-28)
+- **Bots across the town.** Bots appear spread around the player, mostly ahead, patrol the streets and hunt
+  only once they see or hear the player; ones left far behind move back round the player. Why: the owner's
+  call, to run into Bots anywhere in Tamu rather than meet them in one crowd. (2026-12-29)
 - **Fictional enemy.** Bots are a made-up faction: no real army or armed group, flag, emblem or uniform,
   and the enemy jet carries no mark. Enemy Airstrikes never fall near a Neutral Site. Why: a public game
   set in a real town. (2026-12-28)
