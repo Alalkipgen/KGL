@@ -10,6 +10,9 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Offline-first PWA.** After one online visit the game runs with no network. Android Chrome is the
   primary target, iOS Safari secondary; landscape only. Why: players on unstable or costly mobile data.
   (2026-12-28)
+- **Modern phones first.** KGL targets mid-to-high phones (Redmi Note 13 Pro+, iPhone 12 and newer) and
+  desktop browsers, and HD 3D is the default Graphics Mode; Classic stays for low-spec phones. Why: the
+  owner's call: the look is no longer held back for the weakest phones. (2026-12-29)
 - **Third person by default.** The camera sits over the right shoulder and the player sees their own figure;
   "First person view" in the Settings Screen keeps first person, and a Scope is always looked through in first
   person. Why: the owner's call, after popular phone shooters. (2026-12-28)
@@ -131,44 +134,56 @@ line here in the same pull request as the code; replaced lines stay in git histo
   precision for distant roofs, and a near plane inside the 0.4 m player radius. (2026-12-28)
 - **Pixel Cap ~1 MP, Frame Cap 60 fps,** set on start, resize and rotation only; no dynamic resolution.
   Why: predictable cost and no reallocation during play. (2026-12-28)
-- **Draw calls ≤ 25.** (2026-12-28)
+- **Draw calls ≤ 25** in Classic; HD 3D has its own budgets (HD 3D below). (2026-12-29)
 - **Context Resume.** On WebGL context loss the game pauses; buffers keep their CPU copies so restore
   redraws. (2026-12-28)
 
 ## HD 3D
 
-- **HD 3D beside Classic.** A second, opt-in Graphics Mode tests whether KGL can reach the look of modern
-  mobile shooters; Classic stays the default, precached and unchanged, for low-end phones. For HD 3D only,
-  this supersedes "Unlit, baked", the code-built player figure, the code-only surfaces without textures and
-  the "shadows, PBR or real-time lights" line under Not being built. Why: the owner judges the look on a
-  phone before more is invested. (2026-12-29)
-- **HD Pack, opt-in.** Models and textures live in `public/hd-pack/v1/`, left out of the precache and
-  downloaded only when the player picks HD 3D (or `?hd=1`) into the Cache API, each file checked against
-  the manifest's SHA-256. At most 15 MB in all and 8 MiB per file, checked by `check-build`; the 7 MB
-  precache limit is unchanged. Why: Classic players download nothing extra, and HD 3D still runs offline.
-  (2026-12-29)
-- **Real CC0 assets, not code-built people, in HD 3D.** A rigged humanoid soldier and a rifle by Quaternius and PBR
-  texture sets (colour, normal, roughness at 512 px) from ambientCG, all CC0, credited on the Credits Screen
-  and in the pack's LICENSES.txt. Sources are pinned by SHA-256. Poly Pizza refuses CI runners, so the
-  soldier is read from a pinned GitHub mirror of the same file and the 74 KB rifle is kept in the repository
-  as base64. No Draco. (2026-12-29)
+- **HD 3D is the default.** On the first open the HD Pack downloads with a progress bar into the Cache API,
+  and HD 3D runs offline from then on. Classic, precached and unchanged, is a fallback in Settings › Graphics;
+  only a Classic picked there is kept. A phone without float render targets, or a download that fails, draws
+  Classic and says so. For HD 3D only, this supersedes "Unlit, baked", the code-built player figure and
+  street boxes, the code-only surfaces without textures and the "shadows, PBR or real-time lights" line under
+  Not being built. Why: the owner wants the cinematic look for everyone with a modern phone. (2026-12-29)
+- **HD Pack.** Models and textures live in `public/hd-pack/v1/`, left out of the precache and fetched into the
+  Cache API, each file checked against the manifest's SHA-256. At most 60 MB in all, each file under 25 MiB
+  (Cloudflare Pages Free) and its textures at most 150 MB once decoded, checked by `check-build`; the 7 MB
+  precache limit is unchanged. Textures, shadow map and HDR targets together stay under 250 MB, so iPhone
+  Safari does not close the tab. Why: room for real assets without a slow start or a crash. (2026-12-29)
+- **Real CC0 assets, not code-built shapes, in HD 3D.** A rigged soldier, a model for every Weapon, vehicles,
+  market stalls, barrels, crates, sandbags and trees, by Quaternius and AliceCassie, and PBR texture sets
+  (colour, normal, roughness at 1024 px) from ambientCG, all CC0, credited on the Credits Screen and in the
+  pack's LICENSES.txt. Sources are pinned by SHA-256. Asset hosts may refuse CI runners, so the soldier is
+  read from a pinned GitHub mirror and the small models are kept in the repository, gzipped and as base64.
+  No Draco. (2026-12-29)
 - **The HD Pack is committed.** The `HD Pack` workflow builds it from the pinned sources when the builder
   changes and commits the result. Why: builds never depend on third-party hosts, and the sources change
   rarely. (2026-12-29)
-- **Sun and shadows.** `MeshStandardMaterial`, one warm `DirectionalLight` with a `HemisphereLight`, a
-  1024² `PCFShadowMap` over 56 m that follows the view, flat shading on the chunks (they carry no normals)
-  and no tone mapping, so the sky's horizon still meets the fog. Baked wall shade is taken out, and the
-  ground is its own PBR plane with a road and yard mask instead of the Ground Raster, so nothing is shaded
-  twice. Why: PCF soft shadows are gone from the pinned `three`. (2026-12-29)
+- **Golden hour.** One warm sun 28° up in the west-south-west over a cool sky fill, and a sky and sun
+  environment map built with `PMREMGenerator` for the reflections of glass, zinc roofs, water, vehicles and
+  Weapons. The sky dome takes golden colours that meet the fog. Why: long shadows and warm light make the
+  town read as a real place. (2026-12-29)
+- **HDR, bloom and ACES.** The frame is drawn into a half-float target with 4× multisampling; light brighter
+  than white is blurred at half and quarter size and added back before ACES tone mapping. Why: sun glints,
+  muzzle flashes, tracers and blasts glow without washing out textures; no add-on effect chain. (2026-12-29)
+- **Sun shadows.** A 2048² `PCFShadowMap` over 64 m, snapped to its texels, with soldiers, Bots within 40 m,
+  Street Things, trees and Shadow Casters; farther Bots keep a soft round shadow. Why: PCF soft shadows are
+  gone from the pinned `three`, and texel snapping stops the shimmer. (2026-12-29)
 - **Shadow Casters.** Only the chunk triangles near the player are copied into the shadow pass. Why: casting
   whole 250 m chunks would double the triangles drawn. (2026-12-29)
+- **Models where the boxes stood.** HD 3D draws Street Things within 100 m and trees within 120 m as instanced
+  models on the Classic transforms, so World Pack collision is unchanged; farther off, trees stay Leaf Cards.
+  Grass tufts, instanced and swaying, cover grass and earth within 45 m. Why: depth and silhouettes up close
+  where they show, without new collision or downloads. (2026-12-29)
+- **HD 3D budgets.** At most 60 draw calls and 500k triangles a frame, counting the shadow and bloom passes,
+  on any view or battle that CI draws. Why: modern phones draw them at 60 fps; Classic keeps 25 and 200k.
+  (2026-12-29)
 - **HD Bots.** In HD 3D each Bot is a lighter copy (about 1,800 triangles) of the HD Soldier with its rifle
   merged in: khaki, with orange helmet and arm bands like the Classic Bots and a face in place of the visor. All
   of them are one instanced draw, each Bot's bone matrices a row of a float texture, posed by the HD
-  Soldier's own code; Bots out of view are skipped and far ones posed every second or fourth frame. A round
-  soft shadow lies under each instead of a sun shadow, and they show a little of their colour even in shade.
-  Why: the owner found box Bots unlike people; draw calls stay ≤ 25 and triangles ≤ 200k with the shadow
-  pass counted. (2026-12-29)
+  Soldier's own code; Bots out of view are skipped and far ones posed every second or fourth frame. They show
+  a little of their colour even in shade. Why: the owner found box Bots unlike people. (2026-12-29)
 
 ## Input and UI
 
@@ -225,7 +240,7 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **App:** `three`, `vite`, `vite-plugin-pwa` (with `workbox-window`), TypeScript.
 - **Map Builder:** `earcut`, `polygon-clipping`, `sharp`, `@gltf-transform/core`.
 - **HD Pack Builder:** `@gltf-transform/core` and `sharp`, both already in use, `meshoptimizer` to lighten
-  the HD Bots' copies, and the system `unzip` of the CI runner. (2026-12-29)
+  models and their far copies, and the system `unzip` of the CI runner. (2026-12-29)
 - **Tests and delivery:** `vitest`, `@playwright/test`, `wrangler`.
 - **Tooling.** `@types/three` and `@types/node` for type-checking; `eslint` with `typescript-eslint` for
   the module import rules; `workbox-build` as `vite-plugin-pwa`'s required peer. TypeScript stays on 6.0

@@ -175,22 +175,25 @@ Low-poly, flat-shaded Tamu in hazy daylight; readable at 350 m, cheap to draw.
 
 ## HD 3D
 
-The same town and game as Classic, lit and textured like a modern mobile shooter:
+The default look: the same town and game as Classic, lit and textured like a high-end mobile shooter.
 
-- **Sun.** Warm afternoon sun from the south-east with real shadows of buildings, plants and the soldier
-  around the player; a sky and ground bounce light. No tone mapping: the horizon still meets the fog.
+- **Golden hour.** A warm sun 28° up in the west-south-west against a deeper cool sky, long shadows across
+  the streets, a warm haze to the horizon, and a soft Bloom on the sun, glints, muzzle flashes and blasts.
 - **Surfaces.** PBR colour, normal and roughness from ambientCG over the Surface Codes: weathered plaster,
-  planks, corrugated metal whose ridges run down the slopes, and on the ground asphalt on roads, red-brown
-  Tamu earth around buildings and on tracks, and grass elsewhere, blended with ragged edges. Far ground
+  planks, corrugated metal whose ridges run down the slopes and catch the sky, dark glossy windows, walls
+  darkened where they meet the ground, and on the ground asphalt on roads with crumbling gravel edges,
+  red-brown Tamu earth around buildings and on tracks, grass elsewhere and a rippling stream. Far ground
   fades to the textures' average colour so tiles never show.
-- **HD Soldier.** A rigged soldier in a teal jacket, dark vest and helmet, holding a rifle: low ready,
-  raised while aiming or just after firing, across the chest while sprinting, crouched and prone. The knife
-  hides the rifle; every gun uses the one rifle model for now.
+- **Street life.** Pickups, cars, motorcycles, market stalls, crates, barrels and sandbags, and trees with
+  trunks and leaves that cast their own shadows, as 3D models near the camera. Grass tufts sway underfoot.
+- **HD Soldier.** A rigged soldier in a teal jacket, dark vest and helmet, holding the model of the Weapon in
+  hand: low ready, raised while aiming or just after firing, across the chest while sprinting, crouched and
+  prone.
 - **HD Bots.** Soldiers like the player's, in khaki with black gear, a helmet, a face and a rifle; orange
   helmet and arm bands pick them out, and each kind tints the jacket. They aim when they see the player,
   walk, run and fall.
-- **Settings.** A Graphics row, Classic or HD 3D, with "Download HD (x MB)" and its progress until the pack
-  is on the phone.
+- **Gunfire** lights the soldier, walls and ground with a short warm flash.
+- **Settings.** A Graphics row, Classic or HD 3D. The first open shows the download with a progress bar.
 
 ## Audio
 

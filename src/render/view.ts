@@ -30,13 +30,27 @@ const FOG_END = 350;
 const NEAR = 0.2;
 const MAX_ANISOTROPY = 8;
 
-/** What HD 3D takes over: it swaps the materials and ground, and adds its lights. */
+/** What HD 3D takes over: it swaps the materials and ground, adds its lights and changes the sky. */
 export interface SceneParts {
   renderer: WebGLRenderer;
   scene: Scene;
+  camera: PerspectiveCamera;
+  sky: Mesh;
   chunks: readonly Mesh[];
   /** The Ground Raster's mesh and the plain ground around it. */
   ground: readonly Mesh[];
+}
+
+/** What HD 3D adds to every frame. */
+export interface Upgrade {
+  /** Runs before the frame is drawn. */
+  before: (camera: PerspectiveCamera) => void;
+  /** Draws the frame through its own passes, `paint` drawing the world and the Weapon in hand. */
+  post: {
+    render: (paint: () => void) => void;
+    /** Runs `compile` as the frame is drawn, so materials are built for those passes. */
+    warm: (compile: () => void) => void;
+  };
 }
 
 export interface RenderStats {
@@ -84,7 +98,8 @@ export function createView(canvas: HTMLCanvasElement) {
   const forward = new Vector3();
   const chunkMeshes: Mesh[] = [];
   const groundMeshes: Mesh[] = [];
-  let beforeDraw: ((camera: PerspectiveCamera) => void) | undefined;
+  let upgraded: Upgrade | undefined;
+  let sky: Mesh | undefined;
   const frustum = new Frustum();
   const clip = new Matrix4();
 
@@ -106,17 +121,21 @@ export function createView(canvas: HTMLCanvasElement) {
   let zoom = 1;
   renderer.info.autoReset = false;
   let detail: Detail | undefined;
-  const render = () => {
-    detail?.update(camera.position.x, camera.position.z);
-    cull();
-    beforeDraw?.(camera);
-    renderer.info.reset();
+  const paint = () => {
     renderer.render(scene, camera);
     if (!combat?.viewModel.visible) return;
     renderer.autoClear = false;
     renderer.clearDepth();
     renderer.render(combat.viewModel.scene, combat.viewModel.camera);
     renderer.autoClear = true;
+  };
+  const render = () => {
+    detail?.update(camera.position.x, camera.position.z);
+    cull();
+    upgraded?.before(camera);
+    renderer.info.reset();
+    if (upgraded) upgraded.post.render(paint);
+    else paint();
   };
   /** The vertical FOV for the screen's aspect, narrowed by a scope. */
   const fov = () => {
@@ -139,7 +158,8 @@ export function createView(canvas: HTMLCanvasElement) {
         object.geometry.computeBoundingBox();
         chunkMeshes.push(object);
       });
-      scene.add(chunks, ...groundMeshes, createSky(SKY));
+      sky = createSky(SKY);
+      scene.add(chunks, ...groundMeshes, sky);
       scene.traverse((object) => {
         object.updateMatrix();
         object.matrixAutoUpdate = false;
@@ -159,9 +179,9 @@ export function createView(canvas: HTMLCanvasElement) {
     add(...objects: Object3D[]) {
       scene.add(...objects);
     },
-    /** Hands the scene to HD 3D; what it returns runs before every frame. Call once, after `setCity`. */
-    upgrade(apply: (parts: SceneParts) => (camera: PerspectiveCamera) => void) {
-      beforeDraw = apply({ renderer, scene, chunks: chunkMeshes, ground: groundMeshes });
+    /** Hands the scene to HD 3D. Call once, after `setCity`. */
+    upgrade(apply: (parts: SceneParts) => Upgrade) {
+      upgraded = apply({ renderer, scene, camera, sky: sky!, chunks: chunkMeshes, ground: groundMeshes });
     },
     /** Adds the Bots, effects and Weapon of Wave Survival. */
     addCombat(view: CombatView) {
@@ -171,7 +191,9 @@ export function createView(canvas: HTMLCanvasElement) {
     },
     /** Compiles every material now, so HD 3D does not stall as the first Bots come into view. */
     warm() {
-      renderer.compile(scene, camera);
+      const compile = () => renderer.compile(scene, camera);
+      if (upgraded) upgraded.post.warm(compile);
+      else compile();
     },
     /** Three.js's own draw call and triangle counters of the last frame, without a new object. */
     drawn: () => renderer.info.render,

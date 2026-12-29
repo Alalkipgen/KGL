@@ -1,8 +1,8 @@
 # AGENTS.md — rules for anyone changing Kuki Galhang
 
 Kuki Galhang (KGL, repo `Alalkipgen/KGL`) is an offline-first 3D battle game on real Tamu, Myanmar map
-data: Three.js + TypeScript + Vite + vite-plugin-pwa on Cloudflare Pages, Android Chrome first, iOS Safari
-second. The owner works from a phone with AI coding agents and GitHub Actions only. There is no laptop:
+data: Three.js + TypeScript + Vite + vite-plugin-pwa on Cloudflare Pages, for modern mid-to-high phones
+(Android Chrome first, iOS Safari second) and desktop browsers. The owner works from a phone with AI coding agents and GitHub Actions only. There is no laptop:
 CI and the preview deploy are the whole test bench before the phone.
 
 ## Read first
@@ -29,8 +29,8 @@ CI and the preview deploy are the whole test bench before the phone.
 - **Keep CPU copies.** Never free BufferAttribute arrays after upload: Context Resume re-uploads from them.
 - **No per-frame allocation** in `world`, `sim`, `render` or `input` hot paths. Reuse vectors and arrays.
 - **Offline at runtime.** No CDN, font, script or analytics request after install. Everything the game
-  needs is precached. HD 3D also needs the HD Pack, fetched once when the player picks it and kept in the
-  Cache API. Room Code Multiplayer is the only planned network feature.
+  needs is precached, except the HD Pack of HD 3D, the default: it is fetched on the first open and kept in
+  the Cache API. Room Code Multiplayer is the only planned network feature.
 - **Neutral Sites.** Religious buildings are never a spawn, bot target, objective or Story Missions target.
 - **ODbL.** The Credits Screen works offline and credits OpenStreetMap contributors and Microsoft Global ML
   Building Footprints. The packs are offered under ODbL (DECISIONS.md › Map data and licensing).
@@ -55,16 +55,17 @@ The `check` job enforces this table with `no-restricted-imports` once `src/` exi
 
 | Budget | Limit |
 |---|---|
-| Draw calls, any CI Pose | ≤ 25 |
-| Triangles drawn, any CI Pose | ≤ 200k |
+| Draw calls, any CI Pose | Classic ≤ 25; HD 3D ≤ 60 |
+| Triangles drawn, any CI Pose | Classic ≤ 200k; HD 3D ≤ 500k |
 | Render size (Pixel Cap) | ~1 MP: pixel ratio = min(devicePixelRatio, √(1,000,000 ÷ CSS pixels)), set on start, resize and rotation only |
 | Frame Cap | 60 fps; 90/120 Hz screens skip frames |
 | Sim Loop | fixed 60 Hz, at most 5 steps per frame |
 | Precache total (dist bytes) | ≤ 7 MB; one file ≤ 8 MiB (`maximumFileSizeToCacheInBytes`) |
-| HD Pack (opt-in, not precached) | ≤ 15 MB; one file ≤ 8 MiB |
+| HD Pack (not precached) | ≤ 60 MB; one file < 25 MiB; textures ≤ 150 MB decoded |
+| WebGL texture and target memory, HD 3D | ≤ 250 MB |
 | Render Pack / World Pack / Ground Raster | ≤ 4 MB / ≤ 1 MB / ≤ 1.5 MB |
 | JavaScript | ≤ 300 KB gzip |
-| Cold offline start → controllable | ≤ 5 s owner phone, ≤ 8 s low-end reference |
+| Cold offline start → controllable | ≤ 5 s target phone, ≤ 8 s low-end reference (Classic) |
 
 A budget changes only with a DECISIONS.md line in the same pull request.
 

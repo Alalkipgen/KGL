@@ -1,28 +1,50 @@
 /**
- * HD 3D, loaded only when the player picks it: real textures, a real sun with shadows and rigged soldiers,
- * the player's and the Bots', on the same town and the same game as Classic.
+ * HD 3D: real textures, a golden-hour sun with shadows, reflections and bloom, 3D trees, vehicles, stalls,
+ * grass and Weapons, and rigged soldiers, the player's and the Bots', on the same town and the same game as
+ * Classic.
  */
 import {
+  ACESFilmicToneMapping,
+  Color,
+  DirectionalLight,
+  HemisphereLight,
   InterleavedBuffer,
   InterleavedBufferAttribute,
+  MeshStandardMaterial,
   PCFShadowMap,
+  Quaternion,
   Vector3,
   type BufferGeometry,
   type DataTexture,
+  type Fog,
   type Material,
+  type ShaderMaterial,
 } from 'three';
+import { WEAPONS } from '../../sim/weapons';
 import type { WorldData } from '../../world/world-pack';
 import type { BotFigures } from '../bots';
+import type { CombatView } from '../combat-view';
 import { builtIndex } from '../detail';
 import type { PlayerModel } from '../player';
+import type { Swapped } from '../swap';
 import type { View } from '../view';
-import { loadHdAssets } from './assets';
+import type { GunModel } from '../viewmodel';
+import { loadHdAssets, type HdAssets } from './assets';
 import { createCasters } from './casters';
 import { createCrowd } from './crowd';
-import { hdGround } from './ground';
+import { lightFromSky } from './env';
+import { createFlash } from './flash';
+import { GOLDEN } from './golden';
+import { createGrass } from './grass';
+import { groundMask, hdGround } from './ground';
 import { hdCityMaterial, leafDepthMaterial } from './materials';
+import { createPost } from './post';
 import { createSoldier } from './soldier';
-import { createSun, SHADOW_HALF } from './sun';
+import { createSun, GROUND_BOUNCE, SHADOW_HALF, SKY_FILL, SUN, SUN_COLOUR } from './sun';
+import { foliageMaterials, surfaceMaterial } from './surface';
+import { createThings } from './things';
+import { createWalls } from './walls';
+import { FORE, modelName, muzzleOf } from './weapons';
 
 /**
  * The chunks have no normals, and lighting is flat shaded, but the shadow lookup offsets each point along
@@ -55,20 +77,46 @@ function addNormals(geometry: BufferGeometry) {
   geometry.setAttribute('normal', new InterleavedBufferAttribute(new InterleavedBuffer(bytes, 4), 3, 0, true));
 }
 
+/** The Weapon models for the player's hands in first person; the Mortar keeps its boxes. */
+function guns({ weapons }: HdAssets): Map<string, GunModel> {
+  const models = new Map<string, GunModel>();
+  WEAPONS.forEach(({ name }, i) => {
+    const geometry = name === 'Mortar' ? undefined : weapons.get(modelName(i));
+    if (geometry) models.set(name, { geometry, muzzle: muzzleOf(geometry), fore: FORE[modelName(i)] });
+  });
+  return models;
+}
+
 /** Turns the Classic scene into HD 3D and returns the figures to draw in it. */
 export async function enterHd(
   view: View,
   world: WorldData,
   files: Map<string, ArrayBuffer>,
-): Promise<{ figure: PlayerModel; bots: BotFigures | null }> {
+  swaps: readonly Swapped[],
+  combat: CombatView,
+): Promise<{ figure: PlayerModel; bots: BotFigures }> {
   const assets = await loadHdAssets(files, view.anisotropy);
   // The Bots copy the soldier's skeleton before the player's figure takes it over.
-  const bots = assets.bots && createCrowd(assets.soldier, assets.bots);
-  const soldier = createSoldier(assets);
-  view.upgrade(({ renderer, scene, chunks, ground }) => {
+  const bots = createCrowd(assets.soldier, assets.bots);
+  const weaponMaterial = surfaceMaterial(0.6);
+  const soldier = createSoldier(assets, weaponMaterial);
+  /** Seconds, for the wind and the ripples. */
+  const time = { value: 0 };
+  view.upgrade(({ renderer, scene, sky, chunks, ground }) => {
+    // Checked before anything changes, so Classic still draws where HDR cannot.
+    const { extensions } = renderer;
+    if (!extensions.has('EXT_color_buffer_float') && !extensions.has('EXT_color_buffer_half_float')) {
+      throw new Error('This phone cannot draw HD 3D');
+    }
     const classic = chunks[0].material as Material;
     const leafAtlas = classic.userData.leafAtlas as { value: DataTexture };
-    const material = hdCityMaterial(assets, leafAtlas);
+    const foliage = foliageMaterials(assets.foliage, time);
+    const things = createThings(swaps, assets.things, {
+      surface: surfaceMaterial(),
+      foliage: foliage.material,
+      depth: foliage.depth,
+    });
+    const material = hdCityMaterial(assets, leafAtlas, things.centre);
     for (const chunk of chunks) {
       addNormals(chunk.geometry);
       chunk.material = material;
@@ -79,14 +127,61 @@ export async function enterHd(
       scene.remove(floor);
       floor.geometry.dispose();
     }
-    const earth = hdGround(assets, world);
+    const mask = groundMask(world);
+    const earth = hdGround(assets, mask, time);
     earth.matrixAutoUpdate = false;
+    const grass = createGrass(mask, time);
     const sun = createSun();
-    const casters = createCasters(chunks, leafDepthMaterial(leafAtlas), SHADOW_HALF * 1.3);
-    scene.add(earth, ...sun.objects, casters.mesh);
+    const casters = createCasters(chunks, leafDepthMaterial(leafAtlas), SHADOW_HALF * 1.45);
+    const walls = createWalls(assets.things.get('wall')!, surfaceMaterial(0.1));
+    const flash = createFlash(scene, soldier.muzzle);
+    scene.add(earth, grass.mesh, ...sun.objects, casters.mesh, ...things.meshes, walls.mesh);
+
+    // Golden hour: a warm haze to the horizon, a deeper blue overhead and the sun low in the west.
+    renderer.toneMapping = ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    const horizon = new Color(GOLDEN.horizon);
+    (scene.fog as Fog).color.copy(horizon);
+    (scene.background as Color).copy(horizon);
+    const heaven = (sky.material as ShaderMaterial).uniforms;
+    heaven.horizon.value.copy(horizon);
+    heaven.zenith.value.setHex(GOLDEN.zenith);
+    heaven.cloud.value.setHex(GOLDEN.cloud);
+    heaven.farHill.value.setHex(GOLDEN.farHill);
+    heaven.nearHill.value.setHex(GOLDEN.nearHill);
+    heaven.sunDirection.value.copy(SUN);
+    heaven.sunColour.value.setHex(SUN_COLOUR);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
-    return (camera) => casters.follow(sun.follow(camera));
+
+    // The Weapon in hand, lit by the same sun and sky.
+    const hands = combat.viewModel.scene;
+    const key = new DirectionalLight(SUN_COLOUR, 2.4);
+    const fill = new HemisphereLight(SKY_FILL, GROUND_BOUNCE, 0.9);
+    hands.add(key, fill);
+    scene.environmentIntensity = hands.environmentIntensity = 0.8;
+    lightFromSky(renderer, [scene, hands]);
+    const skin = new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8 });
+    combat.viewModel.useModels(guns(assets), weaponMaterial, skin);
+    combat.fx.enrich(3);
+    combat.fx.useWalls(walls.draw);
+    combat.listen(flash.event);
+
+    const turned = new Quaternion();
+    return {
+      post: createPost(renderer),
+      before(camera) {
+        time.value = (performance.now() / 1000) % 3600;
+        casters.follow(sun.follow(camera));
+        grass.follow(camera);
+        things.follow(camera);
+        flash.update(camera);
+        turned.copy(camera.quaternion).invert();
+        key.position.copy(SUN).applyQuaternion(turned);
+        fill.position.set(0, 1, 0).applyQuaternion(turned);
+        hands.environmentRotation.setFromQuaternion(turned);
+      },
+    };
   });
   return { figure: soldier, bots };
 }

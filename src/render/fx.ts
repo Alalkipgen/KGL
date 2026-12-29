@@ -30,6 +30,9 @@ const RED = c(0xc8261c);
 const BLUE = c(0x2a5a9e);
 const OLIVE = c(0x6b6a2e);
 const YELLOW = c(0xe4b320);
+const DUST = c(0xc2a07a);
+/** Colours of things that give off light, which HD 3D draws brighter than white so they bloom. */
+const HOT = new Set([TRACER, ENEMY_TRACER, FLASH, BLAST, SPARK, FLAME]);
 
 const GOLDEN = (1 + Math.sqrt(5)) / 2;
 // prettier-ignore
@@ -64,6 +67,13 @@ export function createFx() {
   const tracers = pool(48, () => ({ x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, life: 0, enemy: false }));
   const blasts = pool(14, () => ({ x: 0, y: 0, z: 0, radius: 0, life: 0 }));
   const sparks = pool(24, () => ({ x: 0, y: 0, z: 0, life: 0, size: 0, red: false }));
+  /** Dust where bullets and blasts strike, in HD 3D only. */
+  const puffs = pool(24, () => ({ x: 0, y: 0, z: 0, life: 0, size: 0 }));
+  let nextPuff = 0;
+  /** How much brighter than Classic the hot colours are drawn, and whether dust flies. */
+  let heat = 1;
+  let drawWalls: ((walls: Combat['walls']) => void) | undefined;
+  const boost = (colour: Color) => (HOT.has(colour) ? heat : 1);
   const jet = { time: -1, x: 0, z: 0, hx: 1, hz: 0 };
   let nextTracer = 0;
   let nextBlast = 0;
@@ -81,6 +91,16 @@ export function createFx() {
     s.size = size;
     s.red = red;
     s.life = 0.15;
+  }
+
+  function puff(x: number, y: number, z: number, size: number) {
+    if (heat === 1) return;
+    const p = puffs[nextPuff++ % puffs.length];
+    p.x = x;
+    p.y = y;
+    p.z = z;
+    p.size = size;
+    p.life = 0.5;
   }
 
   function event(e: CombatEvent) {
@@ -108,7 +128,10 @@ export function createFx() {
       t.tz = e.tz;
       t.enemy = enemy;
       t.life = 0.07;
-      if (!enemy && length < WEAPONS[e.value].range - 0.5) spark(e.tx, e.ty, e.tz, 0.08, false);
+      if (!enemy && length < WEAPONS[e.value].range - 0.5) {
+        spark(e.tx, e.ty, e.tz, 0.08, false);
+        puff(e.tx, e.ty, e.tz, 0.22);
+      }
       // Muzzle flashes of Bots, and of the player's own gun when it is in view.
       if (enemy) spark(e.x, e.y, e.z, 0.16, false);
       else if (third) spark(e.x, e.y, e.z, 0.1, false);
@@ -123,6 +146,7 @@ export function createFx() {
       b.z = e.z;
       b.radius = e.value;
       b.life = 0.45;
+      puff(e.x, e.y + 0.2, e.z, e.value * 0.45);
     } else if (e.type === EVENT.incoming) {
       jet.time = 0;
       jet.x = e.x;
@@ -145,6 +169,7 @@ export function createFx() {
     lump: number,
   ) {
     if (!glow.room(12)) return;
+    light *= boost(colour);
     let first = -1;
     for (let i = 0; i < 12; i++) {
       const r = radius * (1 - lump + lump * (((i * 7) % 12) / 6));
@@ -170,6 +195,7 @@ export function createFx() {
     colour: Color, light: number,
   ) {
     if (!glow.room(4)) return;
+    light *= boost(colour);
     const r = colour.r * light;
     const g = colour.g * light;
     const b = colour.b * light;
@@ -263,8 +289,9 @@ export function createFx() {
   }
 
   function things(combat: Combat) {
+    drawWalls?.(combat.walls);
     for (const w of combat.walls) {
-      if (!w.active) continue;
+      if (!w.active || drawWalls) continue;
       const dx = w.bx - w.ax;
       const dz = w.bz - w.az;
       const length = Math.hypot(dx, dz);
@@ -349,8 +376,16 @@ export function createFx() {
     from(behind: boolean) {
       third = behind;
     },
+    /** For HD 3D: brighter lights and dust where things strike, so they bloom. */
+    enrich(brighter: number) {
+      heat = brighter;
+    },
+    /** Draws the shield walls instead of the boxes here; called each frame with all of them. */
+    useWalls(draw: (walls: Combat['walls']) => void) {
+      drawWalls = draw;
+    },
     reset() {
-      for (const list of [tracers, blasts, sparks]) for (const item of list) item.life = 0;
+      for (const list of [tracers, blasts, sparks, puffs]) for (const item of list) item.life = 0;
       jet.time = -1;
     },
     update(combat: Combat, seconds: number, x: number, y: number, z: number, yaw: number) {
@@ -410,7 +445,15 @@ export function createFx() {
       for (const s of sparks) {
         if (s.life <= 0) continue;
         s.life -= seconds;
-        ball(s.x, s.y, s.z, s.size * (1.4 - s.life * 4), s.red ? BLOOD : SPARK, 0.8, 0, 0.4);
+        // Clamped, so a long frame never swells a spark into a huge ball.
+        ball(s.x, s.y, s.z, s.size * (1.4 - Math.max(0, s.life) * 4), s.red ? BLOOD : SPARK, 0.8, 0, 0.4);
+      }
+      for (const p of puffs) {
+        if (p.life <= 0) continue;
+        p.life -= seconds;
+        const age = 1 - Math.max(0, p.life) / 0.5;
+        const alpha = 0.5 * (1 - age);
+        ball(p.x, p.y + age * 0.3, p.z, p.size * (0.5 + 1.1 * age), DUST, alpha, alpha, 0.45);
       }
       for (let i = 0; i < combat.bots.length; i++) {
         const bot = combat.bots[i];

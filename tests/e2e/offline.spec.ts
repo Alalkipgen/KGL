@@ -9,7 +9,7 @@ test.afterEach(() => server?.stop());
 
 test('Offline Test: the game starts with the server gone', async ({ page }) => {
   server = await startPreview(4174);
-  await boot(page, `${server.url}/?e2e=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
   await expect(page.getByText('Offline Ready')).toBeVisible({ timeout: 30_000 });
   await server.stop();
   await expect(fetch(server.url)).rejects.toThrow();
@@ -21,14 +21,16 @@ test('Offline Test: the game starts with the server gone', async ({ page }) => {
   await page.getByRole('button', { name: 'Credits' }).tap();
   await expect(page.getByText('OpenStreetMap contributors')).toBeVisible();
   // A query string still opens the app: the Debug HUD must work in airplane mode.
-  await boot(page, `${server.url}/?e2e=1&debug=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0&debug=1`);
   await expect(page.locator('.debug-hud')).toContainText('GPU');
 });
 
-test('Offline Test: HD 3D starts with the server gone once its pack is downloaded', async ({ page }) => {
+test('Offline Test: HD 3D, the default, starts with the server gone once its pack is downloaded', async ({
+  page,
+}) => {
   test.setTimeout(120_000);
   server = await startPreview(4174);
-  await boot(page, `${server.url}/?e2e=1&hd=1`);
+  await boot(page, `${server.url}/?e2e=1`);
   expect(await page.evaluate(() => window.__kgl!.graphics())).toBe('hd');
   await expect(page.getByText('Offline Ready')).toBeVisible({ timeout: 30_000 });
   await server.stop();
@@ -44,7 +46,7 @@ test('Update Prompt: a new version waits for a tap', async ({ page }) => {
   const copy = mkdtempSync(join(tmpdir(), 'kgl-'));
   cpSync('dist', copy, { recursive: true });
   server = await startPreview(4175, copy);
-  await boot(page, `${server.url}/?e2e=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
   await expect(page.getByText('Offline Ready')).toBeVisible({ timeout: 30_000 });
 
   await page.evaluate(() => Object.assign(window, { sameDocument: true }));

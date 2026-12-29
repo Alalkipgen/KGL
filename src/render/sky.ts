@@ -2,7 +2,7 @@
  * The sky: a gradient with still clouds and two ridges of distant hills, higher to the west. It is drawn
  * after the city at the far plane, so it only fills pixels nothing else covers.
  */
-import { BackSide, BoxGeometry, Color, Mesh, ShaderMaterial } from 'three';
+import { BackSide, BoxGeometry, Color, Mesh, ShaderMaterial, Vector3 } from 'three';
 
 const VERTEX = /* glsl */ `
 varying vec3 vDirection;
@@ -19,6 +19,8 @@ uniform vec3 zenith;
 uniform vec3 cloud;
 uniform vec3 farHill;
 uniform vec3 nearHill;
+uniform vec3 sunDirection;
+uniform vec3 sunColour;
 varying vec3 vDirection;
 
 float hash(vec2 p) {
@@ -41,6 +43,9 @@ void main() {
   float e = d.y;
   float pixel = fwidth(e);
   vec3 c = mix(horizon, zenith, smoothstep(0.0, 0.55, e));
+  // The sun and its haze, black in Classic.
+  float s = max(dot(d, sunDirection), 0.0);
+  c += sunColour * (pow(s, 1500.0) * 8.0 + pow(s, 16.0) * 0.3);
   // Heaped clouds, grey underneath. The branches spare phones the noise where nothing shows.
   if (e > 0.03) {
     vec2 p = d.xz / (e + 0.18) * 1.7;
@@ -60,6 +65,7 @@ void main() {
   // Haze: everything at the horizon fades to the fog colour.
   c = mix(horizon, c, smoothstep(-0.005, 0.035, e));
   gl_FragColor = vec4(c, 1.0);
+  #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
 `;
@@ -74,6 +80,8 @@ export function createSky(fog: number): Mesh {
       cloud: { value: new Color(0xeef0ee) },
       farHill: { value: new Color(0x8a9fb4) },
       nearHill: { value: new Color(0x6f8690) },
+      sunDirection: { value: new Vector3(0, 1, 0) },
+      sunColour: { value: new Color(0) },
     },
     side: BackSide,
     depthWrite: false,
