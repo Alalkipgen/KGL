@@ -25,7 +25,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run hd-pack
+      - run: npm run hd-pack 2>&1 | tee "$RUNNER_TEMP/hd-pack.log"
+        shell: bash
+      - name: Say why the pack did not build
+        if: failure()
+        run: echo "::error::$(grep -m4 -iE 'error|sha' "$RUNNER_TEMP/hd-pack.log" | cut -c1-300 | tr '\n' ' ')"
       - name: Commit the pack to the branch
         run: |
           git add public/hd-pack

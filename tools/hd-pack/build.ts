@@ -15,6 +15,7 @@ const VERSION = 1;
 const OUT = 'public/hd-pack/v1';
 const CACHE = join(tmpdir(), 'kgl-hd-sources');
 const TEXTURE_SIZE = 512;
+const AGENT = 'KGL-HD-Pack-Builder (+https://github.com/Alalkipgen/KGL)';
 
 interface Source {
   name: string;
@@ -31,13 +32,25 @@ interface Sources {
 const sources = JSON.parse(readFileSync('tools/hd-pack/sources.json', 'utf8')) as Sources;
 const hash = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
 
+/** A few tries, naming this builder, since asset hosts may turn an unnamed client away. */
+async function download(url: string): Promise<Uint8Array> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(url, { headers: { 'user-agent': AGENT } });
+      if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+      return new Uint8Array(await response.arrayBuffer());
+    } catch (error) {
+      if (attempt === 3) throw error;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 5_000));
+    }
+  }
+}
+
 /** The file behind `url`, downloaded once and refused unless its SHA-256 matches. */
 async function pinned(url: string, sha256: string, name: string): Promise<string> {
   const path = join(CACHE, name);
   if (existsSync(path) && hash(readFileSync(path)) === sha256) return path;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-  const data = new Uint8Array(await response.arrayBuffer());
+  const data = await download(url);
   if (hash(data) !== sha256) throw new Error(`${url} has SHA-256 ${hash(data)}, not ${sha256}`);
   writeFileSync(path, data);
   return path;
