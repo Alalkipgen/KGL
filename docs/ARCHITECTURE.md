@@ -138,14 +138,16 @@ easing the camera in for those instead of jumping.
   meshes, with u32 indices and no extra draw call. Leaves are cards with a second UV into the Leaf Atlas,
   cut out in the same shader.
 - One shared material, `MeshBasicMaterial` with vertex colours and a surface shader added with
-  `onBeforeCompile`; Baked Lighting supplies all shading. No lights, no shadow maps.
+  `onBeforeCompile`; Baked Lighting supplies all shading. No lights, no shadow maps. Character Figures are
+  built in code from tubes and ellipsoids and share one material of their own, which lights them by a fixed
+  sun and turns knees and free arms by a per-vertex joint attribute, so no skeleton or model file is needed.
 - `ground.webp`: 2048² over the Tamu Core (~1 m per pixel), sRGB, mipmaps, anisotropy up to 8, on one
   ground mesh made at runtime. A plain ground-coloured surround runs from the core edge out past the fog.
   Both get grain from their shader. The sky is one box drawn at the far plane after the city.
 - Draw calls: at most 14 chunks in any view from a road + ground + surround + sky = 17; Wave Survival adds at
-  most 6 (Bots, effects, and the Viewmodel or the Player Figure's 2), within 25. Triangles from any road node are at most 113k at the 904 × 406 phone
-  aspect. Chunks behind the camera are hidden by a box test as well as Three.js's sphere test, which is
-  loose for wide, flat chunks.
+  most 7 (Bots 2, effects, the Viewmodel or the Player Figure's 2, and one for every Blob Shadow), within 25.
+  Triangles from any road node are at most 113k at the 904 × 406 phone aspect. Chunks behind the camera are
+  hidden by a box test as well as Three.js's sphere test, which is loose for wide, flat chunks.
 - The loader checks the `glTF` and `WEBP` magic and the byte lengths in `packs.json`; a bad pack shows the
   map error screen. Three.js keeps the geometry and the image for Context Resume.
 - CI Poses live in `src/render/poses.ts`; `?pose=<name>` holds one on a phone.
