@@ -5,6 +5,7 @@ import {
   Color,
   Euler,
   Matrix4,
+  type Object3D,
   Quaternion,
   Vector3,
 } from 'three';
@@ -18,6 +19,7 @@ import {
   type BlobShadows,
   type Outfit,
 } from './figure';
+import type { Pose } from './poses';
 
 /** Half sizes, centre and colour of one box. */
 export type Part = [w: number, h: number, d: number, x: number, y: number, z: number, colour: number];
@@ -77,18 +79,24 @@ const GUN: Part[] = [
   [0.055, 0.09, 0.2, 0.19, 1.3, -0.06, WOOD],
 ];
 
+/** Draws the Bots of a fight. */
+export interface BotFigures {
+  meshes: Object3D[];
+  update(bots: readonly Bot[], seconds: number, camera?: Pose): void;
+}
+
 /** Tints and sizes of the BOT_KINDS: rifle, rusher, heavy and marksman. */
-const TINTS = [
+export const KIND_TINTS = [
   new Color(1, 1, 1),
   new Color(1.9, 0.75, 0.55),
   new Color(0.75, 0.85, 1.45),
   new Color(0.8, 1.35, 0.65),
 ];
-const SIZES = [1, 0.95, 1.16, 1];
+export const KIND_SIZES = [1, 0.95, 1.16, 1];
 /** Stride metres to radians of the walk cycle. */
 const PACE = 3.6;
 
-export function createBots(shadows: BlobShadows) {
+export function createBots(shadows: BlobShadows): BotFigures {
   const { material } = figureMaterial();
   const shapes = bodyShapes(OUTFIT, 'aim');
   for (const [w, h, d, x, y, z, colour] of GUN) shapes.box([w, h, d], [x, y, z], colour);
@@ -118,8 +126,8 @@ export function createBots(shadows: BlobShadows) {
           shadows.set(i + 1, 0, 0, 0);
           continue;
         }
-        const scale = SIZES[bot.kind];
-        const tint = TINTS[bot.kind];
+        const scale = KIND_SIZES[bot.kind];
+        const tint = KIND_TINTS[bot.kind];
         // A dead bot topples backwards, then sinks.
         const fall = bot.alive ? 0 : Math.min(Math.PI / 2, bot.dying * 5);
         const sink = bot.alive ? 0 : Math.max(0, bot.dying - 1.3) * 0.7;

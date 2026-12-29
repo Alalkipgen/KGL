@@ -3,7 +3,7 @@
  * body and one instanced pair of legs, so it costs two draw calls. Standing, crouching, lying down,
  * walking, peeking and falling; no insignia.
  */
-import { BufferGeometry, Matrix4, Mesh, Vector3 } from 'three';
+import { BufferGeometry, Matrix4, Mesh, Vector3, type Object3D } from 'three';
 import { CROUCH_EYE, EYE_HEIGHT, LEAN, PRONE_EYE } from '../sim/sim-loop';
 import { WEAPONS } from '../sim/weapons';
 import type { Part } from './bots';
@@ -72,6 +72,16 @@ export interface PlayerPose {
   weapon: number;
   /** The player is down. */
   down: boolean;
+  /** Where the eyes point, radians up, and whether the Weapon is raised to shoot; the HD soldier's. */
+  pitch?: number;
+  aim?: boolean;
+}
+
+/** The player's own body and Weapon as seen in third person: the Player Figure, or the HD soldier. */
+export interface PlayerModel {
+  meshes: Object3D[];
+  hide(): void;
+  update(pose: PlayerPose, seconds: number): void;
 }
 
 function body(arms: Arms, parts: Part[] = []): BufferGeometry {
@@ -80,7 +90,7 @@ function body(arms: Arms, parts: Part[] = []): BufferGeometry {
   return shapes.geometry();
 }
 
-export function createPlayerModel(shadows: BlobShadows) {
+export function createPlayerModel(shadows: BlobShadows): PlayerModel {
   const { material, armSwing } = figureMaterial();
   const armed = WEAPONS.map((w) => body('aim', held(w.name)));
   const flat = WEAPONS.map((w) => body('prone', resting(w.name)));
@@ -169,5 +179,3 @@ export function createPlayerModel(shadows: BlobShadows) {
     },
   };
 }
-
-export type PlayerModel = ReturnType<typeof createPlayerModel>;

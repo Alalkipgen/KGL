@@ -35,14 +35,29 @@ function prepare(geometry: BufferGeometry, pieces: Piece[]): Chunk {
   const index = geometry.getIndex()!;
   const detail = pieces.reduce((sum, { count }) => sum + count, 0);
   const fixed = index.count - detail;
+  const source = (index.array as Uint32Array).slice(fixed);
+  geometry.userData.detail = { fixed, source };
   return {
     geometry,
     fixed,
-    source: (index.array as Uint32Array).slice(fixed),
+    source,
     x: Float32Array.from(pieces, (piece) => piece.x),
     z: Float32Array.from(pieces, (piece) => piece.z),
     counts: Uint32Array.from(pieces, (piece) => piece.count),
   };
+}
+
+/**
+ * Reads a chunk's index as it was built. Drawing the near detail rewrites the end of the live index, which
+ * other readers, as HD 3D's shadow casters, must not see.
+ */
+export function builtIndex(geometry: BufferGeometry): (k: number) => number {
+  const array = geometry.getIndex()!.array;
+  const detail = geometry.userData.detail as
+    | { fixed: number; source: Uint32Array }
+    | undefined;
+  if (!detail) return (k) => array[k];
+  return (k) => (k < detail.fixed ? array[k] : detail.source[k - detail.fixed]);
 }
 
 /** Copies the detail within reach of (x, z) after the fixed part and ends the draw range there. */

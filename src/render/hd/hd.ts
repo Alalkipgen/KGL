@@ -13,6 +13,7 @@ import {
 } from 'three';
 import type { WorldData } from '../../world/world-pack';
 import type { BotFigures } from '../bots';
+import { builtIndex } from '../detail';
 import type { PlayerModel } from '../player';
 import type { View } from '../view';
 import { loadHdAssets } from './assets';
@@ -29,11 +30,11 @@ import { createSun, SHADOW_HALF } from './sun';
  */
 function addNormals(geometry: BufferGeometry) {
   const position = geometry.getAttribute('position');
-  const index = geometry.getIndex()!;
+  const index = builtIndex(geometry);
   const sum = new Float32Array(position.count * 3);
   const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
-  for (let k = 0; k < index.count; k += 3) {
-    const corners = [index.getX(k), index.getX(k + 1), index.getX(k + 2)];
+  for (let k = 0; k < geometry.getIndex()!.count; k += 3) {
+    const corners = [index(k), index(k + 1), index(k + 2)];
     a.fromBufferAttribute(position, corners[0]);
     b.fromBufferAttribute(position, corners[1]).sub(a);
     c.fromBufferAttribute(position, corners[2]).sub(a);

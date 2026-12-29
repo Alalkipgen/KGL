@@ -56,8 +56,8 @@ line here in the same pull request as the code; replaced lines stay in git histo
   without rate limits. (2026-12-28)
 - **Overpass mirrors.** `--fetch` tries three public Overpass servers, twice. Why: any one of them is often
   busy. (2026-12-28)
-- **Packs are built, not committed.** CI runs Map Builder; packs are deterministic. Why: no binary churn
-  in git history. (2026-12-28)
+- **Map packs are built, not committed.** CI runs Map Builder; packs are deterministic. Why: no binary
+  churn in git history. (2026-12-28)
 - **ODbL.** The Credits Screen, available offline, credits © OpenStreetMap contributors and Microsoft
   Global ML Building Footprints, both ODbL. The packs are a derived database offered under ODbL; this
   public repository's `data/raw/` and Map Builder recreate them. (2026-12-28)
@@ -95,8 +95,9 @@ line here in the same pull request as the code; replaced lines stay in git histo
 
 ## Rendering
 
-- **Unlit, baked.** `KHR_materials_unlit` with Baked Lighting in linear vertex colours and fog; no lights,
-  shadows or PBR. Why: the cheapest fragment shader on mid-range GPUs. (2026-12-28)
+- **Unlit, baked (Classic).** `KHR_materials_unlit` with Baked Lighting in linear vertex colours and fog;
+  no lights, shadows or PBR. Why: the cheapest fragment shader on mid-range GPUs. (2026-12-28) HD 3D below
+  supersedes this for HD 3D only. (2026-12-29)
 - **Procedural surfaces.** Windows, boards, corrugation, stains, grain and the sky come from shader code,
   keyed by a surface code in vertex alpha; shadows are painted into the Ground Raster. MSAA is on. Why: the
   city looks far more real with no textures, no shadow maps and a few kilobytes of code. (2026-12-28)
@@ -122,7 +123,8 @@ line here in the same pull request as the code; replaced lines stay in git histo
   chunk's draw range; Landmark Features always. Why: without it the market drew well over 200k
   triangles. (2026-12-29)
 - **Weapons, Bots and the player built in code,** instanced or batched: at most 6 more draw calls, the
-  player's figure 2 of them in place of the Viewmodel. Why: no model downloads. (2026-12-29)
+  player's figure 2 of them in place of the Viewmodel. Why: no model downloads. (2026-12-29) In HD 3D the
+  player's figure and the Bots are HD Soldiers instead. (2026-12-29)
 - **Scopes** narrow the camera's FOV by their magnification; the Viewmodel is hidden from 2× up.
   (2026-12-28)
 - **Camera.** Horizontal FOV 95°, near 0.2 m, far = fog end. Why: no fisheye on 20:9 screens, depth
@@ -132,6 +134,41 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Draw calls ≤ 25.** (2026-12-28)
 - **Context Resume.** On WebGL context loss the game pauses; buffers keep their CPU copies so restore
   redraws. (2026-12-28)
+
+## HD 3D
+
+- **HD 3D beside Classic.** A second, opt-in Graphics Mode tests whether KGL can reach the look of modern
+  mobile shooters; Classic stays the default, precached and unchanged, for low-end phones. For HD 3D only,
+  this supersedes "Unlit, baked", the code-built player figure, the code-only surfaces without textures and
+  the "shadows, PBR or real-time lights" line under Not being built. Why: the owner judges the look on a
+  phone before more is invested. (2026-12-29)
+- **HD Pack, opt-in.** Models and textures live in `public/hd-pack/v1/`, left out of the precache and
+  downloaded only when the player picks HD 3D (or `?hd=1`) into the Cache API, each file checked against
+  the manifest's SHA-256. At most 15 MB in all and 8 MiB per file, checked by `check-build`; the 7 MB
+  precache limit is unchanged. Why: Classic players download nothing extra, and HD 3D still runs offline.
+  (2026-12-29)
+- **Real CC0 assets, not code-built people, in HD 3D.** A rigged humanoid soldier and a rifle by Quaternius and PBR
+  texture sets (colour, normal, roughness at 512 px) from ambientCG, all CC0, credited on the Credits Screen
+  and in the pack's LICENSES.txt. Sources are pinned by SHA-256. Poly Pizza refuses CI runners, so the
+  soldier is read from a pinned GitHub mirror of the same file and the 74 KB rifle is kept in the repository
+  as base64. No Draco. (2026-12-29)
+- **The HD Pack is committed.** The `HD Pack` workflow builds it from the pinned sources when the builder
+  changes and commits the result. Why: builds never depend on third-party hosts, and the sources change
+  rarely. (2026-12-29)
+- **Sun and shadows.** `MeshStandardMaterial`, one warm `DirectionalLight` with a `HemisphereLight`, a
+  1024² `PCFShadowMap` over 56 m that follows the view, flat shading on the chunks (they carry no normals)
+  and no tone mapping, so the sky's horizon still meets the fog. Baked wall shade is taken out, and the
+  ground is its own PBR plane with a road and yard mask instead of the Ground Raster, so nothing is shaded
+  twice. Why: PCF soft shadows are gone from the pinned `three`. (2026-12-29)
+- **Shadow Casters.** Only the chunk triangles near the player are copied into the shadow pass. Why: casting
+  whole 250 m chunks would double the triangles drawn. (2026-12-29)
+- **HD Bots.** In HD 3D each Bot is a lighter copy (about 1,800 triangles) of the HD Soldier with its rifle
+  merged in: khaki, with orange helmet and arm bands like the Classic Bots and a face in place of the visor. All
+  of them are one instanced draw, each Bot's bone matrices a row of a float texture, posed by the HD
+  Soldier's own code; Bots out of view are skipped and far ones posed every second or fourth frame. A round
+  soft shadow lies under each instead of a sun shadow, and they show a little of their colour even in shade.
+  Why: the owner found box Bots unlike people; draw calls stay ≤ 25 and triangles ≤ 200k with the shadow
+  pass counted. (2026-12-29)
 
 ## Input and UI
 
@@ -167,7 +204,7 @@ line here in the same pull request as the code; replaced lines stay in git histo
 
 ## Look
 
-- **Character Figures are built in code** and stand on a soft round Blob Shadow, a flat disc and not a
+- **Character Figures are built in code** for Classic and stand on a soft round Blob Shadow, a flat disc and not a
   shadow map; no model files or skeletons. Why: the owner wants people that read as solid 3D, within the
   size and draw-call budgets. (2026-12-29)
 
@@ -187,6 +224,8 @@ line here in the same pull request as the code; replaced lines stay in git histo
 
 - **App:** `three`, `vite`, `vite-plugin-pwa` (with `workbox-window`), TypeScript.
 - **Map Builder:** `earcut`, `polygon-clipping`, `sharp`, `@gltf-transform/core`.
+- **HD Pack Builder:** `@gltf-transform/core` and `sharp`, both already in use, `meshoptimizer` to lighten
+  the HD Bots' copies, and the system `unzip` of the CI runner. (2026-12-29)
 - **Tests and delivery:** `vitest`, `@playwright/test`, `wrangler`.
 - **Tooling.** `@types/three` and `@types/node` for type-checking; `eslint` with `typescript-eslint` for
   the module import rules; `workbox-build` as `vite-plugin-pwa`'s required peer. TypeScript stays on 6.0
@@ -196,7 +235,8 @@ line here in the same pull request as the code; replaced lines stay in git histo
 ## Not being built
 
 Terrain and elevation; enterable buildings or roofs; chunk streaming;
-quantised or Draco geometry; logarithmic depth; shadows, PBR or real-time lights; `three-mesh-bvh`;
+quantised or Draco geometry; logarithmic depth; shadows, PBR or real-time lights outside HD 3D;
+`three-mesh-bvh`;
 navmesh; an ECS framework; dynamic resolution; a CDN console such as eruda; an IndexedDB logger;
 telemetry, analytics or accounts; Ally AI; 3D cutscenes; WebRTC peer-to-peer; Lighthouse PWA audits
 (removed from Lighthouse). (2026-12-28)

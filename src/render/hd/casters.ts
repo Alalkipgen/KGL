@@ -12,6 +12,7 @@ import {
   type MeshDepthMaterial,
   type Vector3,
 } from 'three';
+import { builtIndex } from '../detail';
 
 const CELL = 12;
 /** Triangles the casters may hold; the nearest win when a street holds more. */
@@ -29,16 +30,16 @@ const key = (cx: number, cz: number) => (cx + 512) * 1024 + (cz + 512);
 function cellsOf(geometry: BufferGeometry): Cells {
   const cells: Cells = new Map();
   const position = geometry.getAttribute('position');
-  const index = geometry.getIndex()!;
-  for (let k = 0; k < index.count; k += 3) {
-    const [a, b, c] = [index.getX(k), index.getX(k + 1), index.getX(k + 2)];
+  const at = builtIndex(geometry);
+  for (let k = 0; k < geometry.getIndex()!.count; k += 3) {
+    const [a, b, c] = [at(k), at(k + 1), at(k + 2)];
     if (Math.max(position.getY(a), position.getY(b), position.getY(c)) < FLOOR) continue;
     const x = (position.getX(a) + position.getX(b) + position.getX(c)) / 3;
     const z = (position.getZ(a) + position.getZ(b) + position.getZ(c)) / 3;
-    const at = key(Math.floor(x / CELL), Math.floor(z / CELL));
-    const list = cells.get(at);
+    const cell = key(Math.floor(x / CELL), Math.floor(z / CELL));
+    const list = cells.get(cell);
     if (list) list.push(k);
-    else cells.set(at, [k]);
+    else cells.set(cell, [k]);
   }
   return cells;
 }
@@ -92,11 +93,11 @@ export function createCasters(chunks: readonly Mesh[], depth: MeshDepthMaterial,
         const source = chunks[i].geometry;
         const position = source.getAttribute('position');
         const leaf = source.getAttribute('leaf');
-        const index = source.getIndex()!;
+        const index = builtIndex(source);
         for (const k of list) {
           if (v + 3 > CAPACITY * 3) break;
           for (let c = 0; c < 3; c++, v++) {
-            const n = index.getX(k + c);
+            const n = index(k + c);
             out[v * 3] = position.getX(n);
             out[v * 3 + 1] = position.getY(n);
             out[v * 3 + 2] = position.getZ(n);

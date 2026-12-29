@@ -8,7 +8,7 @@ import {
   type DataTexture,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
-import { SURFACE } from '../../world/format';
+import { MAX_BAYS, SURFACE } from '../../world/format';
 import { CUT } from '../leaves';
 import { surfaceShader } from '../materials';
 import { LAYER, type HdAssets } from './assets';
@@ -34,9 +34,11 @@ const COLOUR = /* glsl */ `
   vec3 nw = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
   kglLeaf = surface == ${SURFACE.foliage}.0;
   bool metal = surface == ${SURFACE.metal}.0;
+  // Vehicles, cows and other solid things keep their own paint, with no wall texture.
+  bool solid = surface == ${SURFACE.plain}.0 && bay > ${MAX_BAYS - 0.5};
   vec3 paint = vColor.rgb;
   // Takes the baked sun and most of the fake shade near the ground back out of walls.
-  if (!metal && !kglLeaf && abs(nw.y) < 0.9) {
+  if (!metal && !kglLeaf && !solid && abs(nw.y) < 0.9) {
     float shade = 0.825 + 0.125 * (nw.x + nw.z) * 0.7071;
     vec3 tint = shade > 0.825 ? vec3(1.04, 1.0, 0.94) : vec3(0.93, 0.97, 1.06);
     float ground = mix(0.6, 1.0, clamp(vWorld.y / 2.5, 0.0, 1.0));
@@ -59,6 +61,9 @@ const COLOUR = /* glsl */ `
   }
   if (kglLeaf) {
     kglRough = 0.85;
+  } else if (solid) {
+    kglRough = 0.7;
+    kglBump = 0.0;
   } else {
     vec3 tex = texture(kglColour, vec3(kglUv, kglLayer)).rgb / kglMean[int(kglLayer)];
     float strength = (metal ? 0.9 : 0.75) * (1.0 - kglGlass);
