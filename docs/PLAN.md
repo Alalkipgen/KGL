@@ -27,6 +27,8 @@ names in [GLOSSARY.md](GLOSSARY.md).
   Settings Screen during play.
 - The game is seen in third person, over the right shoulder, with first person through a Scope or from the
   Settings Screen.
+- Bots patrol the streets all over Tamu: they appear spread out, mostly ahead of the player, hunt only once
+  they see or hear the player, and move back nearby when left far behind.
 - Character Figures replaced the box people: the player and Bots have faces, hands, bending knees and soft
   Blob Shadows.
 - Street Things, shaded eaves and the market gate, water tower and welcome sign bring the streets to life.
@@ -59,6 +61,8 @@ Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro u
 - [ ] Trees look right
 - [ ] The player and Bots look like people, and Bots stand out at a distance
 - [ ] Battle during a full wave stays smooth; Bench Walk still 60 fps (`?bench=1`)
+- [ ] Walking or sprinting across Tamu meets Bots in new streets, none appear in plain view, and the last few of
+  a wave come to the player
 - [ ] 10 min free walk, then the `?bench=1` "10 min" Copy JSON
 - [ ] Notification shade, home and app switch ×5: joystick never stuck
 - [ ] 10 min: no exit by back gesture, no stuck spot, no pass through a wall

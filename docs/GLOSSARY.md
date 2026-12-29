@@ -147,6 +147,9 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Wave Survival | Solo match against waves of Bots; no Ally AI |
 | Difficulty | Easy, Normal or Hard: Bot count, health, damage, aim, reaction, speed, health regrowth and airstrikes |
 | Bots | A fictional enemy that moves on the Road Graph and uses the player's `moveCircle`: rifle, rusher, heavy and marksman kinds |
+| Patrol | A Bot that has not noticed the player: it roams the streets and sometimes stands at a junction |
+| Alert | A Bot that saw or heard the player, was hurt or was called: it hunts until the player is long gone |
+| Bot Recycling | A Bot left far behind and out of view moves back into the streets around the player |
 | Weapons | Knife, Pistol, Magnum, SMG, Shotgun, M4, MK416, AK, Type 81, G3, LMG, Sniper, RPG and Mortar |
 | Scopes | Red dot, holo, 2×, 3×, 4×, 6× and 8×, each Weapon taking them up to its own limit |
 | Throwables | Frag, Molotov and smoke |

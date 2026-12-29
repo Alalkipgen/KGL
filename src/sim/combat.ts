@@ -1,7 +1,7 @@
 /**
  * Wave Survival: the player's Weapons, throwables and gear, waves of Bots, loot and streak rewards,
- * stepped by the Sim Loop. Shots and sight go through WorldQuery, Bots walk the Road Graph, and
- * everything lives in fixed pools.
+ * stepped by the Sim Loop. Shots and sight go through WorldQuery, Bots patrol and hunt on the Road Graph,
+ * and everything lives in fixed pools.
  */
 import { distanceToSegment, segmentsCross } from '../geo/segments';
 import { HIT_TRUNK } from '../world/format';
@@ -59,7 +59,32 @@ const HEAD_GAP = 0.25;
 const JUMP = { speed: 3.8, gravity: 12 };
 /** Bots appear this far from the player, straight line. */
 export const SPAWN_NEAR = 35;
-export const SPAWN_FAR = 120;
+export const SPAWN_FAR = 135;
+/** Where the roads allow, no Bot appears this close to another. */
+export const SPAWN_GAP = 25;
+/** The share of spawns sent ahead of or beside the player; the rest go behind. */
+const AHEAD_SHARE = 0.65;
+/** A Bot this far off and out of view moves back into the player's surroundings. */
+export const RECYCLE_AWAY = 165;
+/** With this few Bots left in a wave they close in, and are moved back from `LAST_FEW_AWAY`. */
+export const LAST_FEW = 3;
+export const LAST_FEW_AWAY = 120;
+/** Closing Bots walk towards the player until they are this near. */
+const CLOSE_TO = 40;
+/** How far Bots hear gunfire, and the louder rockets, mortar and blasts. */
+export const HEARING = 70;
+export const LOUD_HEARING = 100;
+/** A Bot that sees the player or is hurt calls the Bots this close. */
+export const CALL_RANGE = 30;
+/** An alert Bot goes back to patrol after this long with the player out of sight and past `LOST_AWAY`. */
+export const LOST_SECONDS = 12;
+export const LOST_AWAY = 90;
+/** A patrol walks at this share of a Bot's speed, and faster when closing in. */
+const PATROL_PACE = 0.6;
+const CLOSING_PACE = 0.8;
+/** The chance a patrol stops at a junction, and the longest and shortest it stands there. */
+const PAUSE_CHANCE = 0.35;
+const PAUSE = { least: 0.8, most: 2.5 };
 /** No Bot appears within this of a Neutral Site. */
 export const NEUTRAL_GAP = 30;
 const HEAD_FROM = 1.55;
@@ -82,8 +107,15 @@ export interface Bot {
   alive: boolean;
   /** Seconds since death while the body is still drawn, else −1. */
   dying: number;
-  /** Road node it walks to. */
+  /** Road node it walks to, and the one it patrols from (−1 when unknown). */
   node: number;
+  from: number;
+  /** Patrolling the streets until it notices the player, then alert and hunting. */
+  mode: 'patrol' | 'alert';
+  /** Seconds an alert Bot has left before it gives up on a player far out of sight. */
+  alertTimer: number;
+  /** Seconds a patrol still stands at a junction. */
+  pause: number;
   /** Where it was at the last progress check, and seconds since. */
   lastX: number;
   lastZ: number;
@@ -202,8 +234,9 @@ export function createCombat(
 
   // prettier-ignore
   const bots = pool<Bot>(MAX_BOTS, () => ({
-    x: 0, z: 0, yaw: 0, kind: 0, health: 0, alive: false, dying: -1, node: 0, lastX: 0, lastZ: 0,
-    since: 0, seen: 0, visible: false, look: 0, cooldown: 0, side: 1, stride: 0, flash: 0,
+    x: 0, z: 0, yaw: 0, kind: 0, health: 0, alive: false, dying: -1, node: 0, from: -1, mode: 'patrol',
+    alertTimer: 0, pause: 0, lastX: 0, lastZ: 0, since: 0, seen: 0, visible: false, look: 0, cooldown: 0,
+    side: 1, stride: 0, flash: 0,
   }));
   // prettier-ignore
   const projectiles = pool<Projectile>(MAX_PROJECTILES, () => ({
@@ -214,7 +247,13 @@ export function createCombat(
   const zones = pool<Zone>(MAX_ZONES, () => ({ kind: 'fire', active: false, x: 0, z: 0, radius: 0, life: 0, span: 0 }));
   // prettier-ignore
   const walls = pool<Wall>(MAX_WALLS, () => ({ active: false, ax: 0, az: 0, bx: 0, bz: 0, life: 0, health: 0 }));
-  const pickups = pool<Pickup>(MAX_PICKUPS, () => ({ kind: 'health', active: false, x: 0, z: 0, life: 0 }));
+  const pickups = pool<Pickup>(MAX_PICKUPS, () => ({
+    kind: 'health',
+    active: false,
+    x: 0,
+    z: 0,
+    life: 0,
+  }));
 
   const state = {
     status: 'off' as CombatState,
@@ -274,6 +313,11 @@ export function createCombat(
   let raidIn = 0;
   let moving = false;
   let sprinting = false;
+  /** The way the player walks, or faces when standing: most Bots appear that way. */
+  const heading = { x: 0, z: -1 };
+  const stood = { x: 0, z: 0 };
+  /** So few Bots are left in the wave that they come to the player. */
+  let closing = false;
   /** Metres the hop holds the player above the ground, and its climbing speed. */
   let rise = 0;
   let climb = 0;
@@ -495,8 +539,34 @@ export function createCombat(
     p.life = PICKUP_SECONDS;
   }
 
+  /** The Bot now knows of the player. With `call` it also alerts the Bots close by. */
+  function alert(bot: Bot, call = false) {
+    bot.alertTimer = LOST_SECONDS;
+    if (bot.mode === 'patrol') {
+      bot.mode = 'alert';
+      bot.pause = 0;
+      // Part way along a street, it turns round when the player is back that way.
+      if (bot.from >= 0 && nav.distance[bot.from] < nav.distance[bot.node]) bot.node = bot.from;
+    }
+    if (!call) return;
+    for (let i = 0; i < MAX_BOTS; i++) {
+      const other = bots[i];
+      if (other !== bot && other.alive && Math.hypot(other.x - bot.x, other.z - bot.z) <= CALL_RANGE)
+        alert(other);
+    }
+  }
+
+  /** Alerts every Bot that hears a shot or a blast at (x, z). */
+  function noise(x: number, z: number, range: number) {
+    for (let i = 0; i < MAX_BOTS; i++) {
+      const bot = bots[i];
+      if (bot.alive && Math.hypot(bot.x - x, bot.z - z) <= range) alert(bot);
+    }
+  }
+
   function hurtBot(bot: Bot, damage: number, head: boolean, quiet = false) {
     if (!bot.alive) return;
+    alert(bot, true);
     bot.health -= damage;
     bot.seen = Math.max(bot.seen, level.reaction * 0.5);
     if (!quiet) events.add(head ? EVENT.headshot : EVENT.hit, damage, bot.x, head ? 1.7 : CHEST, bot.z);
@@ -545,6 +615,7 @@ export function createCombat(
     enemy = false,
   ) {
     events.add(EVENT.explosion, blast, x, y, z);
+    if (!enemy) noise(x, z, LOUD_HEARING);
     const from = Math.max(0.5, y);
     const reaches = (tx: number, tz: number, flat: number) =>
       flat < 0.3 || !query.raycast(x, from, z, tx - x, CHEST - from, tz - z, Math.hypot(flat, CHEST - from));
@@ -651,6 +722,7 @@ export function createCombat(
     }
     state.ammo[i]--;
     cooldown = weapon.interval;
+    noise(player.x, player.z, weapon.kind === 'bullet' ? HEARING : LOUD_HEARING);
     const third = behind() && weapon.kind !== 'mortar';
     let { x: ox, z: oz } = headOf(player);
     let oy = player.eye;
@@ -925,26 +997,62 @@ export function createCombat(
     queued.weapon = queued.sight = -1;
   }
 
-  /** A node out of sight if one is found quickly, at the right distance and reachable. */
-  function spawnNode(player: Actor): number {
-    let seen = -1;
-    let checks = 0;
+  /** Whether (x, z) keeps the Spawn gap from every living Bot but `except`. */
+  function apart(x: number, z: number, except: Bot | null) {
+    for (let i = 0; i < MAX_BOTS; i++) {
+      const bot = bots[i];
+      if (bot !== except && bot.alive && Math.hypot(bot.x - x, bot.z - z) < SPAWN_GAP) return false;
+    }
+    return true;
+  }
+
+  /**
+   * A reachable node on the ring round the player for a Bot to appear on, or −1. Keeping apart from the
+   * other Bots counts most, then being out of sight, then lying on the wanted side of the player: mostly
+   * ahead and beside, so new streets hold Bots, and sometimes behind.
+   */
+  function spawnNode(player: Actor, moved: Bot | null = null): number {
+    const ahead = random() < AHEAD_SHARE;
+    // The last Bots stay inside the distance they are moved back from.
+    const far = closing ? LAST_FEW_AWAY - 20 : SPAWN_FAR;
+    let best = -1;
+    let bestRank = -1;
+    let rays = 0;
     let node = Math.floor(random() * nav.nodes);
     // A stride prime to the node count visits every node once.
     const stride = nav.nodes % 1009 ? 1009 : 1013;
-    for (let k = 0; k < nav.nodes && checks < 24; k++, node = (node + stride) % nav.nodes) {
+    for (let k = 0; k < nav.nodes && rays < 32 && bestRank < 7; k++, node = (node + stride) % nav.nodes) {
       if (!allowed[node] || nav.distance[node] === Infinity) continue;
       const dx = roads.x[node] - player.x;
       const dz = roads.z[node] - player.z;
       const away = Math.hypot(dx, dz);
-      if (away < SPAWN_NEAR || away > SPAWN_FAR) continue;
-      checks++;
+      if (away < SPAWN_NEAR || away > far) continue;
+      const side = dx * heading.x + dz * heading.z >= 0 === ahead ? 1 : 0;
+      let rank = (apart(roads.x[node], roads.z[node], moved) ? 4 : 0) + side;
+      // Only a node that could still win is worth a ray.
+      if (rank + 2 <= bestRank) continue;
+      rays++;
       // A thin trunk in the way does not hide a Bot.
       const wall = query.raycast(player.x, EYE_HEIGHT, player.z, dx, 0, dz, away);
-      if (wall && wall.kind !== HIT_TRUNK) return node;
-      seen = node;
+      if (wall && wall.kind !== HIT_TRUNK) rank += 2;
+      if (rank <= bestRank) continue;
+      best = node;
+      bestRank = rank;
     }
-    return seen;
+    return best;
+  }
+
+  /** Puts a Bot on a road node, patrolling away from it. */
+  function enter(bot: Bot, node: number) {
+    bot.x = bot.lastX = roads.x[node];
+    bot.z = bot.lastZ = roads.z[node];
+    bot.from = node;
+    bot.node = nav.any(node, random(), -1, allowed);
+    bot.mode = 'patrol';
+    bot.alertTimer = bot.pause = bot.since = bot.seen = bot.stride = bot.flash = bot.look = 0;
+    bot.visible = false;
+    bot.cooldown = level.interval;
+    bot.yaw = Math.atan2(bot.x - roads.x[bot.node], bot.z - roads.z[bot.node]);
   }
 
   function spawn(player: Actor) {
@@ -953,17 +1061,39 @@ export function createCombat(
     const node = spawnNode(player);
     if (node < 0) return;
     bot.kind = botKind(state.wave, state.sent);
-    bot.x = bot.lastX = roads.x[node];
-    bot.z = bot.lastZ = roads.z[node];
-    bot.node = nav.closer(node);
     bot.health = level.health * BOT_KINDS[bot.kind].health;
     bot.alive = true;
-    bot.since = bot.seen = bot.stride = bot.flash = bot.look = 0;
-    bot.visible = false;
-    bot.cooldown = level.interval;
     bot.side = random() < 0.5 ? -1 : 1;
-    bot.yaw = Math.atan2(bot.x - player.x, bot.z - player.z);
+    enter(bot, node);
     state.sent++;
+  }
+
+  /** Moves Bots the player has left far behind, and cannot see, back round the player. */
+  function recycle(player: Actor) {
+    const limit = closing ? LAST_FEW_AWAY : RECYCLE_AWAY;
+    for (let i = 0; i < MAX_BOTS; i++) {
+      const bot = bots[i];
+      if (!bot.alive) continue;
+      const dx = bot.x - player.x;
+      const dz = bot.z - player.z;
+      const away = Math.hypot(dx, dz);
+      if (away <= limit) continue;
+      const wall = query.raycast(player.x, EYE_HEIGHT, player.z, dx, 0, dz, away);
+      if (!wall || wall.kind === HIT_TRUNK) continue;
+      const node = spawnNode(player, bot);
+      if (node >= 0) enter(bot, node);
+    }
+  }
+
+  /** At the end of a street, a patrol picks its way on; the last Bots of a wave head for the player. */
+  function roam(bot: Bot, away: number) {
+    const here = bot.node;
+    let next = closing && away > CLOSE_TO ? nav.closer(here) : here;
+    if (next === here) next = nav.any(here, random(), bot.from, allowed);
+    bot.from = here;
+    bot.node = next;
+    if (!closing && nav.degree(here) > 2 && random() < PAUSE_CHANCE)
+      bot.pause = PAUSE.least + random() * (PAUSE.most - PAUSE.least);
   }
 
   function shoot(bot: Bot, player: Actor, dx: number, dz: number, away: number) {
@@ -1009,8 +1139,17 @@ export function createCombat(
         away < kind.sight &&
         !query.raycast(bot.x, 1.5, bot.z, at.x - bot.x, player.eye - 1.5, at.z - bot.z, flat) &&
         !screened(bot.x, bot.z, at.x, at.z);
+      if (bot.visible) alert(bot, true);
     }
     bot.seen = bot.visible ? bot.seen + dt : Math.max(0, bot.seen - dt);
+    if (bot.mode === 'alert') {
+      if (bot.visible || away <= LOST_AWAY) bot.alertTimer = LOST_SECONDS;
+      else if ((bot.alertTimer -= dt) <= 0) {
+        bot.mode = 'patrol';
+        bot.from = -1;
+      }
+    }
+    let pace = 1;
     let mx = 0;
     let mz = 0;
     if (bot.visible && away < kind.keep + 12) {
@@ -1019,6 +1158,20 @@ export function createCombat(
       const aside = bot.kind === 1 ? 0.7 : 0.4;
       mx = (dx / away) * toward + (-dz / away) * bot.side * aside;
       mz = (dz / away) * toward + (dx / away) * bot.side * aside;
+    } else if (bot.mode === 'patrol') {
+      pace = closing ? CLOSING_PACE : PATROL_PACE;
+      if (bot.pause > 0) {
+        bot.pause -= dt;
+        // Standing about is not being held up.
+        bot.since = 0;
+        bot.lastX = bot.x;
+        bot.lastZ = bot.z;
+      } else {
+        if (Math.hypot(roads.x[bot.node] - bot.x, roads.z[bot.node] - bot.z) < 0.9) roam(bot, away);
+        const length = Math.hypot(roads.x[bot.node] - bot.x, roads.z[bot.node] - bot.z) || 1;
+        mx = (roads.x[bot.node] - bot.x) / length;
+        mz = (roads.z[bot.node] - bot.z) / length;
+      }
     } else {
       let straight = bot.visible;
       if (Math.hypot(roads.x[bot.node] - bot.x, roads.z[bot.node] - bot.z) < 0.9) {
@@ -1033,8 +1186,8 @@ export function createCombat(
       mx = (tx - bot.x) / length;
       mz = (tz - bot.z) / length;
     }
-    if (away < 2) mx = mz = 0;
-    const step = level.speed * kind.speed * dt;
+    if (away < 2 && bot.mode === 'alert') mx = mz = 0;
+    const step = level.speed * kind.speed * pace * dt;
     const fromX = bot.x;
     const fromZ = bot.z;
     if (mx || mz) {
@@ -1053,14 +1206,23 @@ export function createCombat(
       // Held up: change sides, or try another road.
       if ((mx || mz) && Math.hypot(bot.x - bot.lastX, bot.z - bot.lastZ) < 0.8) {
         bot.side = -bot.side;
-        bot.node =
-          nav.distance[bot.node] === Infinity ? nav.nearest(bot.x, bot.z) : nav.any(bot.node, random());
+        if (bot.mode === 'patrol' && bot.from >= 0) {
+          // A patrol goes back the way it came.
+          const back = bot.from;
+          bot.from = bot.node;
+          bot.node = back;
+        } else {
+          bot.node =
+            nav.distance[bot.node] === Infinity ? nav.nearest(bot.x, bot.z) : nav.any(bot.node, random());
+        }
       } else if (bot.visible && random() < 0.5) bot.side = -bot.side;
       bot.since = 0;
       bot.lastX = bot.x;
       bot.lastZ = bot.z;
     }
-    bot.yaw = bot.visible || !(mx || mz) ? Math.atan2(-dx, -dz) : Math.atan2(-mx, -mz);
+    // An alert Bot that stands faces the player; a patrol keeps looking the way it was.
+    if (bot.visible || (bot.mode === 'alert' && !(mx || mz))) bot.yaw = Math.atan2(-dx, -dz);
+    else if (mx || mz) bot.yaw = Math.atan2(-mx, -mz);
 
     bot.cooldown -= dt;
     bot.flash = Math.max(0, bot.flash - dt);
@@ -1263,6 +1425,7 @@ export function createCombat(
     queued.actions = 0;
     queued.weapon = queued.sight = -1;
     cooldown = throwing = calm = retarget = burn = state.raid.warning = 0;
+    closing = false;
     raidIn = level.raid * 0.5;
     state.onTarget = state.blocked = state.scoped = state.crouched = state.prone = false;
     rise = climb = state.lean = 0;
@@ -1306,10 +1469,18 @@ export function createCombat(
       if (state.status === 'off' || state.status === 'over') return;
       moving = intent.right !== 0 || intent.forward !== 0;
       sprinting = moving && intent.sprint && !state.crouched && !state.prone;
+      const walked = Math.hypot(player.x - stood.x, player.z - stood.z);
+      const walking = moving && walked > 1e-4;
+      heading.x = walking ? (player.x - stood.x) / walked : -Math.sin(player.yaw);
+      heading.z = walking ? (player.z - stood.z) / walked : -Math.cos(player.yaw);
+      stood.x = player.x;
+      stood.z = player.z;
+      closing = state.status === 'fighting' && botsLeft() <= LAST_FEW;
       retarget -= dt;
       if (retarget <= 0) {
         retarget = 0.5;
         nav.target(player.x, player.z);
+        recycle(player);
       }
       weapons(player, intent, dt);
       for (let i = 0; i < MAX_PROJECTILES; i++) if (projectiles[i].active) fly(projectiles[i], player, dt);

@@ -1,6 +1,6 @@
 /**
- * Bot paths on the Road Graph: each node's distance to the player over clear edges, so a Bot only has to
- * walk to the neighbour that is closer. All arrays are made once.
+ * Bot paths on the Road Graph: each node's distance to the player over clear edges, so an alert Bot only
+ * has to walk to the neighbour that is closer, while a patrol takes any way on. All arrays are made once.
  */
 import type { WorldData } from '../world/world-pack';
 import type { WorldQuery } from '../world/world-query';
@@ -119,11 +119,30 @@ export function createNav(roads: Roads, query: Pick<WorldQuery, 'raycast'>) {
         if (distance[link[i]] < distance[best]) best = link[i];
       return best;
     },
-    /** A neighbour picked by `roll` in [0, 1), to get round whatever holds a Bot up. */
-    any(node: number, roll: number): number {
-      const count = first[node + 1] - first[node];
-      return count ? link[first[node] + Math.floor(roll * count)] : node;
+    /**
+     * A neighbour picked by `roll` in [0, 1), or `node` itself when it has none. Where there is a choice
+     * it is one `open` marks and, after that, not `from`, the way just come.
+     */
+    any(node: number, roll: number, from = -1, open?: Uint8Array): number {
+      let best = -1;
+      let count = 0;
+      for (let i = first[node]; i < first[node + 1]; i++) {
+        const rank = (!open || open[link[i]] ? 2 : 0) + (link[i] === from ? 0 : 1);
+        if (rank > best) {
+          best = rank;
+          count = 0;
+        }
+        if (rank === best) count++;
+      }
+      let pick = Math.floor(roll * count);
+      for (let i = first[node]; i < first[node + 1]; i++) {
+        const rank = (!open || open[link[i]] ? 2 : 0) + (link[i] === from ? 0 : 1);
+        if (rank === best && pick-- === 0) return link[i];
+      }
+      return node;
     },
+    /** Ways out of `node`: three or more make a junction. */
+    degree: (node: number) => first[node + 1] - first[node],
     linked: (node: number) => first[node + 1] > first[node],
   };
 }
