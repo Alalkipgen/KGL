@@ -61,23 +61,23 @@ const ARMS: Record<Arms, { elbow: [Vec, Vec]; hand: [Vec, Vec] }> = {
 function head(s: Shapes, o: Outfit) {
   const skin = o.skin;
   s.tube([0, 1.42, 0], [0, 1.52, -0.005], 0.062, 0.058, skin);
-  s.ball([0, 1.625, -0.005], [0.108, 0.13, 0.116], skin, {}, 10, 7);
-  s.ball([0, 1.575, -0.028], [0.08, 0.068, 0.086], skin, {}, 8, 4);
+  s.ball([0, 1.625, -0.005], [0.108, 0.13, 0.116], skin, {}, 10, 6);
+  s.ball([0, 1.575, -0.028], [0.08, 0.068, 0.086], skin, {}, 6, 3);
   for (const x of [-0.042, 0.042]) {
     s.box([0.032, 0.015, 0.012], [x, 1.632, -0.113], EYE_WHITE);
     s.box([0.014, 0.014, 0.006], [x, 1.632, -0.121], EYE);
     s.box([0.05, 0.012, 0.014], [x, 1.66, -0.113], o.hair);
   }
-  s.tube([0, 1.635, -0.112], [0, 1.598, -0.128], 0.011, 0.018, skin, {}, 5);
+  s.tube([0, 1.635, -0.112], [0, 1.598, -0.128], 0.011, 0.018, skin, {}, 4);
   s.box([0.046, 0.012, 0.012], [0, 1.563, -0.11], LIP);
-  for (const x of [-0.112, 0.112]) s.ball([x, 1.615, 0.008], [0.018, 0.034, 0.024], skin, {}, 6, 3);
+  for (const x of [-0.112, 0.112]) s.ball([x, 1.615, 0.008], [0.018, 0.034, 0.024], skin, {}, 5, 2);
   // Hair over the top and the back of the head.
-  s.ball([0, 1.678, 0.016], [0.118, 0.086, 0.122], o.hair, {}, 10, 5);
-  s.ball([0, 1.625, 0.04], [0.104, 0.098, 0.088], o.hair, {}, 8, 5);
+  s.ball([0, 1.678, 0.016], [0.118, 0.086, 0.122], o.hair, {}, 9, 4);
+  s.ball([0, 1.625, 0.04], [0.104, 0.098, 0.088], o.hair, {}, 7, 3);
   if (o.cap === undefined) return;
   const cap: { cloth?: boolean } = { cloth: false };
-  s.ball([0, 1.718, 0.004], [0.128, 0.068, 0.134], o.cap, cap, 10, 4);
-  s.tube([0, 1.688, 0.004], [0, 1.716, 0.004], 0.124, 0.122, o.accent ?? o.cap, cap, 10);
+  s.ball([0, 1.718, 0.004], [0.128, 0.068, 0.134], o.cap, cap, 9, 3);
+  s.tube([0, 1.688, 0.004], [0, 1.716, 0.004], 0.124, 0.122, o.accent ?? o.cap, cap, 9);
   s.box([0.15, 0.018, 0.09], [0, 1.69, -0.145], o.cap);
 }
 
@@ -88,11 +88,11 @@ function arms(s: Shapes, o: Outfit, pose: Arms) {
     const x = side ? 0.225 : -0.225;
     const joint = pose !== 'hang' ? JOINT.still : side ? JOINT.rightArm : JOINT.leftArm;
     const look = { joint, cloth };
-    s.ball([x * 0.94, SHOULDER - 0.015, 0], [0.07, 0.072, 0.07], o.jacket, look, 8, 5);
-    s.tube([x, SHOULDER - 0.03, 0], elbow[side], 0.062, 0.05, o.jacket, look, 7);
-    s.tube(elbow[side], hand[side], 0.052, 0.04, o.jacket, look, 7);
+    s.ball([x * 0.94, SHOULDER - 0.015, 0], [0.07, 0.072, 0.07], o.jacket, look, 6, 4);
+    s.tube([x, SHOULDER - 0.03, 0], elbow[side], 0.062, 0.05, o.jacket, look, 6);
+    s.tube(elbow[side], hand[side], 0.052, 0.04, o.jacket, look, 6);
     const [hx, hy, hz] = hand[side];
-    s.ball([hx, hy - (pose === 'hang' ? 0.035 : 0), hz], [0.038, 0.05, 0.044], o.skin, { joint }, 7, 4);
+    s.ball([hx, hy - (pose === 'hang' ? 0.035 : 0), hz], [0.038, 0.05, 0.044], o.skin, { joint }, 6, 3);
   }
 }
 
@@ -101,19 +101,19 @@ export function bodyShapes(o: Outfit, pose: Arms): Shapes {
   const s = createShapes();
   const cloth = { cloth: o.tinted };
   // Hips, belt and chest, wider at the shoulders and flatter front to back.
-  s.ball([0, 0.86, 0], [0.168, 0.12, 0.12], o.pants, cloth, 10, 5);
-  s.tube([0, 0.9, 0], [0, 0.945, 0], 0.166, 0.166, STRAP, {}, 10, 0.68);
-  s.tube([0, 0.96, 0], [0, 1.34, 0], 0.158, 0.21, o.jacket, cloth, 12, 0.62);
-  s.ball([0, 1.34, 0], [0.228, 0.105, 0.128], o.jacket, cloth, 12, 5);
+  s.ball([0, 0.86, 0], [0.168, 0.12, 0.12], o.pants, cloth, 8, 4);
+  s.tube([0, 0.9, 0], [0, 0.945, 0], 0.166, 0.166, STRAP, {}, 8, 0.68);
+  s.tube([0, 0.96, 0], [0, 1.34, 0], 0.158, 0.21, o.jacket, cloth, 10, 0.62);
+  s.ball([0, 1.34, 0], [0.228, 0.105, 0.128], o.jacket, cloth, 10, 4);
   if (o.vest !== undefined) {
-    s.tube([0, 1.0, -0.004], [0, 1.3, -0.004], 0.176, 0.205, o.vest, cloth, 12, 0.68);
+    s.tube([0, 1.0, -0.004], [0, 1.3, -0.004], 0.176, 0.205, o.vest, cloth, 10, 0.68);
     for (const x of [-0.085, 0, 0.085]) s.box([0.07, 0.1, 0.045], [x, 1.06, -0.135], STRAP);
   }
-  if (o.accent !== undefined) s.tube([0, 1.43, 0], [0, 1.475, -0.005], 0.094, 0.082, o.accent, {}, 10);
+  if (o.accent !== undefined) s.tube([0, 1.43, 0], [0, 1.475, -0.005], 0.094, 0.082, o.accent, {}, 8);
   // Pack and straps.
-  s.tube([0, 1.06, 0.17], [0, 1.25, 0.17], 0.148, 0.14, o.pack, {}, 10, 0.46);
-  s.ball([0, 1.3, 0.172], [0.132, 0.062, 0.074], o.flap, {}, 10, 4);
-  s.tube([-0.06, 1.07, 0.235], [0.06, 1.07, 0.235], 0.06, 0.06, o.flap, {}, 8, 0.55);
+  s.tube([0, 1.06, 0.17], [0, 1.25, 0.17], 0.148, 0.14, o.pack, {}, 8, 0.46);
+  s.ball([0, 1.3, 0.172], [0.132, 0.062, 0.074], o.flap, {}, 8, 3);
+  s.tube([-0.06, 1.07, 0.235], [0.06, 1.07, 0.235], 0.06, 0.06, o.flap, {}, 6, 0.55);
   for (const x of [-0.11, 0.11]) {
     s.box([0.045, 0.3, 0.016], [x, 1.24, -0.137], o.flap);
     s.box([0.045, 0.02, 0.27], [x, 1.405, 0.01], o.flap);
@@ -127,13 +127,13 @@ export function bodyShapes(o: Outfit, pose: Arms): Shapes {
 export function legGeometry(o: Outfit): BufferGeometry {
   const s = createShapes();
   const cloth = o.tinted;
-  s.tube([0, -0.02, 0], [0, KNEE, 0], 0.098, 0.072, o.pants, { cloth }, 9);
+  s.tube([0, -0.02, 0], [0, KNEE, 0], 0.098, 0.072, o.pants, { cloth }, 7);
   const shin = { joint: JOINT.knee, cloth };
-  s.ball([0, KNEE, 0], [0.074, 0.074, 0.074], o.pants, shin, 8, 4);
-  s.tube([0, KNEE, 0], [0, -0.66, 0.008], 0.07, 0.054, o.pants, shin, 9);
+  s.ball([0, KNEE, 0], [0.074, 0.074, 0.074], o.pants, shin, 6, 3);
+  s.tube([0, KNEE, 0], [0, -0.66, 0.008], 0.07, 0.054, o.pants, shin, 7);
   const boot = { joint: JOINT.knee };
-  s.tube([0, -0.63, 0.008], [0, -0.73, 0], 0.06, 0.06, o.boot, boot, 9);
-  s.tube([0, -0.745, 0.02], [0, -0.752, -0.13], 0.058, 0.052, o.boot, boot, 9, 0.8);
+  s.tube([0, -0.63, 0.008], [0, -0.73, 0], 0.06, 0.06, o.boot, boot, 7);
+  s.tube([0, -0.745, 0.02], [0, -0.752, -0.13], 0.058, 0.052, o.boot, boot, 7, 0.8);
   s.box([0.11, 0.018, 0.23], [0, -0.791, -0.05], STRAP, boot);
   return s.geometry();
 }

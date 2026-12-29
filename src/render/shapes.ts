@@ -106,22 +106,15 @@ export function createShapes() {
     const low = ring(from, r0, 0, 0);
     const high = ring(to, r1, 0, 0);
     stitch(low, high);
+    // A low point closes each end.
     const cap = (centre: Vec, radius: number, rim: number[], dir: 1 | -1) => {
-      const mid = ring(centre, radius * 0.7, dir * 1.2, dir * radius * 0.45);
-      const tip = vertex(
-        [
-          centre[0] + a[0] * dir * radius * 0.6,
-          centre[1] + a[1] * dir * radius * 0.6,
-          centre[2] + a[2] * dir * radius * 0.6,
-        ],
-        [a[0] * dir, a[1] * dir, a[2] * dir],
-        hex,
-        look,
-      );
+      const reach = dir * radius * 0.55;
+      const at: Vec = [centre[0] + a[0] * reach, centre[1] + a[1] * reach, centre[2] + a[2] * reach];
+      const tip = vertex(at, [a[0] * dir, a[1] * dir, a[2] * dir], hex, look);
       for (let i = 0; i < sides; i++) {
         const j = (i + 1) % sides;
-        if (dir > 0) indices.push(rim[i], rim[j], mid[j], rim[i], mid[j], mid[i], mid[i], mid[j], tip);
-        else indices.push(mid[i], mid[j], rim[j], mid[i], rim[j], rim[i], tip, mid[j], mid[i]);
+        if (dir > 0) indices.push(rim[i], rim[j], tip);
+        else indices.push(rim[j], rim[i], tip);
       }
     };
     cap(from, r0, low, -1);
@@ -129,23 +122,27 @@ export function createShapes() {
   }
 
   /** An ellipsoid of radii (rx, ry, rz). */
-  function ball(at: Vec, [rx, ry, rz]: Vec, hex: number, look: Look = {}, sides = 10, rows = 6) {
-    let below: number[] | null = null;
-    for (let row = 0; row <= rows; row++) {
-      const lat = (row / rows - 0.5) * Math.PI;
-      const ring = Array.from({ length: sides }, (_, i) => {
-        const lon = (i / sides) * Math.PI * 2;
-        const n: Vec = [Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon)];
-        return vertex(
-          [at[0] + n[0] * rx, at[1] + n[1] * ry, at[2] + n[2] * rz],
-          [n[0] / rx, n[1] / ry, n[2] / rz],
-          hex,
-          look,
-        );
-      });
-      if (below) stitch(below, ring);
-      below = ring;
+  function ball(at: Vec, [rx, ry, rz]: Vec, hex: number, look: Look = {}, sides = 8, rows = 4) {
+    const point = (lat: number, lon: number) => {
+      const n: Vec = [Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon)];
+      return vertex(
+        [at[0] + n[0] * rx, at[1] + n[1] * ry, at[2] + n[2] * rz],
+        [n[0] / rx, n[1] / ry, n[2] / rz],
+        hex,
+        look,
+      );
+    };
+    const ring = (row: number) =>
+      Array.from({ length: sides }, (_, i) => point((row / rows - 0.5) * Math.PI, (i / sides) * Math.PI * 2));
+    const [bottom, top] = [point(-Math.PI / 2, 0), point(Math.PI / 2, 0)];
+    let below = ring(1);
+    for (let i = 0; i < sides; i++) indices.push(bottom, below[(i + 1) % sides], below[i]);
+    for (let row = 2; row < rows; row++) {
+      const above = ring(row);
+      stitch(below, above);
+      below = above;
     }
+    for (let i = 0; i < sides; i++) indices.push(below[i], below[(i + 1) % sides], top);
   }
 
   return {
