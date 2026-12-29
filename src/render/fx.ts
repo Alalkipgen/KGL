@@ -7,12 +7,14 @@ import type { Combat } from '../sim/combat';
 import { EVENT, type CombatEvent } from '../sim/events';
 import { RAID, WEAPONS } from '../sim/weapons';
 import { createBatch } from './batch';
+import { FLAME_VERTICES, MUZZLE_CORE, MUZZLE_FLAME, MUZZLE_TIP, muzzleFlame } from './muzzle-flame';
 
 const c = (hex: number) => new Color(hex);
-const TRACER = c(0xffd98a);
-const ENEMY_TRACER = c(0xff7a3d);
-const FLASH = c(0xfff1c0);
-const BLAST = c(0xff9a35);
+const TRACER = c(0xffa630);
+const ENEMY_TRACER = c(0xff5a1f);
+const FLASH = c(0xffc040);
+const BLAST = c(0xff7a14);
+const IMPACT = c(0xffa128);
 const SPARK = c(0xffffff);
 const BLOOD = c(0xff3a2a);
 const FLAME = c(0xff6a14);
@@ -30,6 +32,25 @@ const RED = c(0xc8261c);
 const BLUE = c(0x2a5a9e);
 const OLIVE = c(0x6b6a2e);
 const YELLOW = c(0xe4b320);
+const DUST = c(0xc2a07a);
+/**
+ * How much brighter HD 3D draws the colours of things that give off light. Kept low: the tone mapping turns
+ * anything far brighter than white into white.
+ */
+const HD_GAIN = new Map([
+  [TRACER, 1.3],
+  [ENEMY_TRACER, 1.4],
+  [FLASH, 1.3],
+  [BLAST, 1.1],
+  [IMPACT, 1.3],
+  [SPARK, 1.2],
+  [FLAME, 1.1],
+  [MUZZLE_CORE, 1.6],
+  [MUZZLE_FLAME, 1.2],
+  [MUZZLE_TIP, 1],
+]);
+/** Seconds a muzzle flash shows. */
+const MUZZLE_SECONDS = 0.06;
 
 const GOLDEN = (1 + Math.sqrt(5)) / 2;
 // prettier-ignore
@@ -63,24 +84,59 @@ export function createFx() {
 
   const tracers = pool(48, () => ({ x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, life: 0, enemy: false }));
   const blasts = pool(14, () => ({ x: 0, y: 0, z: 0, radius: 0, life: 0 }));
-  const sparks = pool(24, () => ({ x: 0, y: 0, z: 0, life: 0, size: 0, red: false }));
+  const sparks = pool(24, () => ({ x: 0, y: 0, z: 0, life: 0, size: 0, colour: SPARK }));
+  const muzzles = pool(16, () => ({ x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1, size: 0, roll: 0, life: 0 }));
+  /** Dust where bullets and blasts strike, in HD 3D only. */
+  const puffs = pool(24, () => ({ x: 0, y: 0, z: 0, life: 0, size: 0 }));
+  let nextPuff = 0;
+  /** Whether HD 3D draws: hot colours brighter, and dust where things strike. */
+  let hd = false;
+  let drawWalls: ((walls: Combat['walls']) => void) | undefined;
+  const boost = (colour: Color) => (hd ? (HD_GAIN.get(colour) ?? 1) : 1);
   const jet = { time: -1, x: 0, z: 0, hx: 1, hz: 0 };
   let nextTracer = 0;
   let nextBlast = 0;
   let nextSpark = 0;
+  let nextMuzzle = 0;
   let clock = 0;
   const eye = { x: 0, y: 0, z: 0, yaw: 0 };
   /** Whether the player's shots are drawn from a muzzle in view, not from just below the eye. */
   let third = false;
 
-  function spark(x: number, y: number, z: number, size: number, red: boolean) {
+  function spark(x: number, y: number, z: number, size: number, colour: Color) {
     const s = sparks[nextSpark++ % sparks.length];
     s.x = x;
     s.y = y;
     s.z = z;
     s.size = size;
-    s.red = red;
+    s.colour = colour;
     s.life = 0.15;
+  }
+
+  function muzzle(x: number, y: number, z: number, dx: number, dy: number, dz: number, size: number) {
+    // A shotgun's pellets leave together: one flash for them all.
+    const last = muzzles[(nextMuzzle + muzzles.length - 1) % muzzles.length];
+    if (last.life === MUZZLE_SECONDS && last.x === x && last.z === z) return;
+    const m = muzzles[nextMuzzle++ % muzzles.length];
+    m.x = x;
+    m.y = y;
+    m.z = z;
+    m.dx = dx;
+    m.dy = dy;
+    m.dz = dz;
+    m.size = size;
+    m.roll = nextMuzzle * 1.9;
+    m.life = MUZZLE_SECONDS;
+  }
+
+  function puff(x: number, y: number, z: number, size: number) {
+    if (!hd) return;
+    const p = puffs[nextPuff++ % puffs.length];
+    p.x = x;
+    p.y = y;
+    p.z = z;
+    p.size = size;
+    p.life = 0.5;
   }
 
   function event(e: CombatEvent) {
@@ -108,14 +164,17 @@ export function createFx() {
       t.tz = e.tz;
       t.enemy = enemy;
       t.life = 0.07;
-      if (!enemy && length < WEAPONS[e.value].range - 0.5) spark(e.tx, e.ty, e.tz, 0.08, false);
+      if (!enemy && length < WEAPONS[e.value].range - 0.5) {
+        spark(e.tx, e.ty, e.tz, 0.07, IMPACT);
+        puff(e.tx, e.ty, e.tz, 0.22);
+      }
       // Muzzle flashes of Bots, and of the player's own gun when it is in view.
-      if (enemy) spark(e.x, e.y, e.z, 0.16, false);
-      else if (third) spark(e.x, e.y, e.z, 0.1, false);
-    } else if (e.type === EVENT.hit) spark(e.x, e.y, e.z, 0.16, true);
-    else if (e.type === EVENT.headshot) spark(e.x, e.y, e.z, 0.28, true);
-    else if (e.type === EVENT.kill) spark(e.x, e.y, e.z, 0.45, true);
-    else if (e.type === EVENT.pickup) spark(e.x, e.y, e.z, 0.6, false);
+      if (enemy) muzzle(e.x, e.y, e.z, dx, dy, dz, 0.2);
+      else if (third) muzzle(e.x, e.y, e.z, dx, dy, dz, 0.15);
+    } else if (e.type === EVENT.hit) spark(e.x, e.y, e.z, 0.16, BLOOD);
+    else if (e.type === EVENT.headshot) spark(e.x, e.y, e.z, 0.28, BLOOD);
+    else if (e.type === EVENT.kill) spark(e.x, e.y, e.z, 0.45, BLOOD);
+    else if (e.type === EVENT.pickup) spark(e.x, e.y, e.z, 0.6, SPARK);
     else if (e.type === EVENT.explosion) {
       const b = blasts[nextBlast++ % blasts.length];
       b.x = e.x;
@@ -123,6 +182,7 @@ export function createFx() {
       b.z = e.z;
       b.radius = e.value;
       b.life = 0.45;
+      puff(e.x, e.y + 0.2, e.z, e.value * 0.45);
     } else if (e.type === EVENT.incoming) {
       jet.time = 0;
       jet.x = e.x;
@@ -145,6 +205,7 @@ export function createFx() {
     lump: number,
   ) {
     if (!glow.room(12)) return;
+    light *= boost(colour);
     let first = -1;
     for (let i = 0; i < 12; i++) {
       const r = radius * (1 - lump + lump * (((i * 7) % 12) / 6));
@@ -167,18 +228,25 @@ export function createFx() {
   function quad(
     ax: number, ay: number, az: number, bx: number, by: number, bz: number,
     cx: number, cy: number, cz: number, dx: number, dy: number, dz: number,
-    colour: Color, light: number,
+    colour: Color, light: number, alpha = 0,
   ) {
     if (!glow.room(4)) return;
+    light *= boost(colour);
     const r = colour.r * light;
     const g = colour.g * light;
     const b = colour.b * light;
-    const first = glow.vertex(ax, ay, az, r, g, b, 0);
-    glow.vertex(bx, by, bz, r, g, b, 0);
-    glow.vertex(cx, cy, cz, r, g, b, 0);
-    glow.vertex(dx, dy, dz, r, g, b, 0);
+    const first = glow.vertex(ax, ay, az, r, g, b, alpha);
+    glow.vertex(bx, by, bz, r, g, b, alpha);
+    glow.vertex(cx, cy, cz, r, g, b, alpha);
+    glow.vertex(dx, dy, dz, r, g, b, alpha);
     glow.triangle(first, first + 1, first + 2);
     glow.triangle(first, first + 2, first + 3);
+  }
+
+  /** One vertex of a muzzle flame, premultiplied for the see-through mesh. */
+  function flameVertex(x: number, y: number, z: number, colour: Color, alpha: number) {
+    const k = boost(colour) * alpha;
+    return glow.vertex(x, y, z, colour.r * k, colour.g * k, colour.b * k, alpha);
   }
 
   function streak(t: (typeof tracers)[number]) {
@@ -212,6 +280,7 @@ export function createFx() {
       t.z + sz,
       colour,
       0.9,
+      0.6,
     );
   }
 
@@ -241,7 +310,16 @@ export function createFx() {
   }
 
   /** A card facing the camera's heading. */
-  function card(x: number, y: number, z: number, w: number, h: number, colour: Color, light: number) {
+  function card(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    colour: Color,
+    light: number,
+    alpha: number,
+  ) {
     const rx = (Math.cos(eye.yaw) * w) / 2;
     const rz = (-Math.sin(eye.yaw) * w) / 2;
     quad(
@@ -259,12 +337,14 @@ export function createFx() {
       z - rz * 0.3,
       colour,
       light,
+      alpha,
     );
   }
 
   function things(combat: Combat) {
+    drawWalls?.(combat.walls);
     for (const w of combat.walls) {
-      if (!w.active) continue;
+      if (!w.active || drawWalls) continue;
       const dx = w.bx - w.ax;
       const dz = w.bz - w.az;
       const length = Math.hypot(dx, dz);
@@ -320,7 +400,8 @@ export function createFx() {
           const a = k * 2.4;
           const r = zone.radius * Math.sqrt((k + 0.5) / 18);
           const h = 0.45 + 0.5 * Math.abs(Math.sin(clock * 7 + k * 1.7));
-          card(zone.x + Math.cos(a) * r, h / 2, zone.z + Math.sin(a) * r, 0.55, h, FLAME, 0.7 * fade);
+          const x = zone.x + Math.cos(a) * r;
+          card(x, h / 2, zone.z + Math.sin(a) * r, 0.55, h, FLAME, 0.7 * fade, 0.5 * fade);
         }
         ring(zone.x, zone.z, zone.radius, FLAME, 0.6 * fade);
       } else {
@@ -349,8 +430,16 @@ export function createFx() {
     from(behind: boolean) {
       third = behind;
     },
+    /** For HD 3D: brighter fire that blooms, and dust where things strike. */
+    enrich() {
+      hd = true;
+    },
+    /** Draws the shield walls instead of the boxes here; called each frame with all of them. */
+    useWalls(draw: (walls: Combat['walls']) => void) {
+      drawWalls = draw;
+    },
     reset() {
-      for (const list of [tracers, blasts, sparks]) for (const item of list) item.life = 0;
+      for (const list of [tracers, blasts, sparks, muzzles, puffs]) for (const item of list) item.life = 0;
       jet.time = -1;
     },
     update(combat: Combat, seconds: number, x: number, y: number, z: number, yaw: number) {
@@ -394,8 +483,10 @@ export function createFx() {
         if (b.life <= 0) continue;
         b.life -= seconds;
         const age = 1 - Math.max(0, b.life) / 0.45;
-        ball(b.x, b.y + 0.5, b.z, b.radius * (0.2 + 0.45 * age), BLAST, 1 - age, 0, 0.35);
-        ball(b.x, b.y + 0.8, b.z, b.radius * (0.12 + 0.2 * age), FLASH, Math.max(0, 1 - age * 2), 0, 0.2);
+        const fire = 1 - age;
+        ball(b.x, b.y + 0.5, b.z, b.radius * (0.2 + 0.45 * age), BLAST, fire, 0.5 * fire, 0.35);
+        const core = Math.max(0, 1 - age * 2);
+        ball(b.x, b.y + 0.8, b.z, b.radius * (0.12 + 0.2 * age), FLASH, core, 0.6 * core, 0.2);
         ball(
           b.x,
           b.y + 0.6 + age * 2,
@@ -410,12 +501,22 @@ export function createFx() {
       for (const s of sparks) {
         if (s.life <= 0) continue;
         s.life -= seconds;
-        ball(s.x, s.y, s.z, s.size * (1.4 - s.life * 4), s.red ? BLOOD : SPARK, 0.8, 0, 0.4);
+        // Clamped, so a long frame never swells a spark into a huge ball.
+        const alpha = s.colour === IMPACT ? 0.6 : 0;
+        ball(s.x, s.y, s.z, s.size * (1.4 - Math.max(0, s.life) * 4), s.colour, 0.8, alpha, 0.4);
       }
-      for (let i = 0; i < combat.bots.length; i++) {
-        const bot = combat.bots[i];
-        if (!bot.alive || bot.flash <= 0) continue;
-        ball(bot.x - Math.sin(bot.yaw) * 0.75, 1.2, bot.z - Math.cos(bot.yaw) * 0.75, 0.14, FLASH, 1, 0, 0.5);
+      for (const p of puffs) {
+        if (p.life <= 0) continue;
+        p.life -= seconds;
+        const age = 1 - Math.max(0, p.life) / 0.5;
+        const alpha = 0.5 * (1 - age);
+        ball(p.x, p.y + age * 0.3, p.z, p.size * (0.5 + 1.1 * age), DUST, alpha, alpha, 0.45);
+      }
+      for (const m of muzzles) {
+        if (m.life <= 0) continue;
+        m.life -= seconds;
+        if (!glow.room(FLAME_VERTICES)) continue;
+        muzzleFlame(flameVertex, glow.triangle, m);
       }
       solid.end();
       glow.end();

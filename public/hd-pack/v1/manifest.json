@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "bytes": 1786124,
+  "bytes": 8865589,
   "files": [
     {
       "path": "LICENSES.txt",
-      "bytes": 836,
-      "sha256": "ab66e6c3c6440b7dda30bc4ab90dcb8f7c901575edabcb0d52450005be0c8c56"
+      "bytes": 2210,
+      "sha256": "b4075eb8fef6153d2a7054b1c4ec5c064fe7ad7a1b2412843d3ea14ce1ab1b91"
     },
     {
       "path": "models/bot-rifle.glb",
-      "bytes": 13952,
-      "sha256": "2417c47cca0b62119f78cbd55ee27cf13c0edf84f39c209ac56a9996651bf156"
+      "bytes": 65864,
+      "sha256": "28d0414e2853c4b3885d5789a583cb9abb3b822d2c3f6d3e595556ce8ab8e53e"
     },
     {
       "path": "models/bot.glb",
@@ -18,104 +18,119 @@
       "sha256": "db8f25d27a55be7a7939b70e91008bca9302e87ecbb57b85f19f766c7f178e64"
     },
     {
-      "path": "models/rifle.glb",
-      "bytes": 79324,
-      "sha256": "f12ea5cd6257ed7bbe171828cfc88cfb6e2012d387cd41f6268a4de1f3a8f49d"
-    },
-    {
       "path": "models/soldier.glb",
       "bytes": 756056,
       "sha256": "17c417c7c7d2b2e56f7d1a992490b9d3418c1f5430acf7b9044d5fafb477ae4d"
     },
     {
+      "path": "models/street.glb",
+      "bytes": 654552,
+      "sha256": "a8359cd821f348cb1a4e57fd0d42fe30cc978b7bf9785e8618c4ac08516bf883"
+    },
+    {
+      "path": "models/trees.glb",
+      "bytes": 655940,
+      "sha256": "2cea11bef5018cb685ea855bd82d28688e5d4490ccc15357afe77b2836ccefcc"
+    },
+    {
+      "path": "models/weapons.glb",
+      "bytes": 747100,
+      "sha256": "1c2e7e154e48dd50f36dc99a8d198cd86347ef672769c0b61b60abc49415d343"
+    },
+    {
       "path": "textures/asphalt-color.webp",
-      "bytes": 21848,
-      "sha256": "6d4a735f47c189a974206ae331b04939a8e5c25fff41802a888958634b17993a"
+      "bytes": 273268,
+      "sha256": "c3a6204af0609a97eca66de9994ee82df00bf66073a23d2aefccd9d49da12e6d"
     },
     {
       "path": "textures/asphalt-normal.webp",
-      "bytes": 100852,
-      "sha256": "ff1231b8f2d7516caf2c2b067b4cb91683d2371f96f305d71e121a121a4caad5"
+      "bytes": 636256,
+      "sha256": "e179decfd5525bb6de6c1907f4fe68fced7d9b68d1c0e5b5f52de11a71532deb"
     },
     {
       "path": "textures/asphalt-roughness.webp",
-      "bytes": 9032,
-      "sha256": "58222cb0cd035c8ce538f462fad797b568a4f536906ff9492f2acd31f9ee5764"
+      "bytes": 151870,
+      "sha256": "06baa386a055b55c4d8bc932db0b5ac807a7b8d6f25fa1f349c3b3cb3522460c"
     },
     {
       "path": "textures/dirt-color.webp",
-      "bytes": 71792,
-      "sha256": "aa5a07be1911f09b6222a1b72cd55b187b75f1ae8b99cd2a02bd263ea6955151"
+      "bytes": 495526,
+      "sha256": "ffb00d0e8539882074d31a7bbebca12cdcb7eb65e1f6b39e5ca6aca0bb68d04f"
     },
     {
       "path": "textures/dirt-normal.webp",
-      "bytes": 118656,
-      "sha256": "7c4dc9db53ca40e65e11235f8f9a1322e48a2913492a00ed50e457f14957a52d"
+      "bytes": 670182,
+      "sha256": "6312aa6e103f6c6b2ac5ab9f439686ab5b7d5ee4c81f4b4053699d49a5aef70e"
     },
     {
       "path": "textures/dirt-roughness.webp",
-      "bytes": 19184,
-      "sha256": "8ec2280d20618b42b751d582e811ad09a42915381542e6f0a091892c5c7c7fc3"
+      "bytes": 176608,
+      "sha256": "7ed5091cb7675ddeafd6a02056b4462305e76cc70ca41357dde8020475a69454"
+    },
+    {
+      "path": "textures/foliage.png",
+      "bytes": 295439,
+      "sha256": "0cab10a8425cc4b9af023eda49148d60b98e0f7b801f35c2ec1a877c18c2313f"
     },
     {
       "path": "textures/grass-color.webp",
-      "bytes": 93676,
-      "sha256": "296f2d18fd33cc8e25b3dd20a70fb8b2cb441187d02b3fe09acefe91be341079"
+      "bytes": 603578,
+      "sha256": "46de7a62d21108a4e02850e3ca70561715b8df7cce7611361a0cd23b31b25b4c"
     },
     {
       "path": "textures/grass-normal.webp",
-      "bytes": 133072,
-      "sha256": "d707573c11f6b1e953609bbb482f12d7e11c8ffa4231b1f5d03e2ccd3c8c1832"
+      "bytes": 753944,
+      "sha256": "d277f25e6f5d5ea7cf7453f8683b2abddb90721abe824aa99e3102ab1700e910"
     },
     {
       "path": "textures/grass-roughness.webp",
-      "bytes": 31090,
-      "sha256": "e5cc07fecb721d430d23ea6689a06cf73a2f83f4e90c76d8f2f461a0f85dadb8"
+      "bytes": 271108,
+      "sha256": "5186078e57a1730519d600e56e8e996b5e47bdeb34636da9b10174a68f933cc6"
     },
     {
       "path": "textures/metal-color.webp",
-      "bytes": 18500,
-      "sha256": "b7d3b309fe748fc311561f3587ca2411bff7ba3eba1d44bc88bebc2b1e49604b"
+      "bytes": 186068,
+      "sha256": "6e4eca40070ba1156930972dd1ec851d8b54fe09522d85e545558d91897f4d79"
     },
     {
       "path": "textures/metal-normal.webp",
-      "bytes": 10068,
-      "sha256": "d1cb5e06ab919c3602796b02641cc602beb50a739ba4c98eae69972d0be269a0"
+      "bytes": 96866,
+      "sha256": "8e0561243f2a25955584045f7e7190b31c91901f987ce25677df5144f1c0b76d"
     },
     {
       "path": "textures/metal-roughness.webp",
-      "bytes": 28638,
-      "sha256": "1bebc2d7808f1776c43e1f5afaef6d0aa620ac63559b45ed939a79e12ef05625"
+      "bytes": 193240,
+      "sha256": "65f3a1aa4517cee2c0824def3c63cefb7d571174fd60d10db643f1c0db3290eb"
     },
     {
       "path": "textures/plaster-color.webp",
-      "bytes": 3978,
-      "sha256": "5dcfef8d93ad3eb0db19659879783523c01f7a825ac10407ab545e4fd7a5e506"
+      "bytes": 68864,
+      "sha256": "34febdd4f7571467dd0d9ba9a3fefe8a140b6f2e89742ec53d2697b91a4eafbd"
     },
     {
       "path": "textures/plaster-normal.webp",
-      "bytes": 130898,
-      "sha256": "9a332abe2fb224f976a33eea6991acf70dbf914b9ecf4d04efd1c1ffb1507440"
+      "bytes": 514274,
+      "sha256": "78f67203e56505e1a390dd89bad073d5f5af23159f405791eb41c8526524fa07"
     },
     {
       "path": "textures/plaster-roughness.webp",
-      "bytes": 2676,
-      "sha256": "413b172c0ed38e0b4c909df5854cd3ce5c21c502e8a668296810c586378f75c2"
+      "bytes": 24016,
+      "sha256": "ba5a5e6f32d23bd30d6f70e8a9d58a0cf2f232bea148cd6ac279b1cd8dea7476"
     },
     {
       "path": "textures/wood-color.webp",
-      "bytes": 16918,
-      "sha256": "27e6bd4322e584a61858a864e6ec1317149d900fcd19bbfce84c9318b50f1faf"
+      "bytes": 129176,
+      "sha256": "fddbee1fbad60bb787f8cc71a651b44d8e17b871cc20f553181dbbac5285b41c"
     },
     {
       "path": "textures/wood-normal.webp",
-      "bytes": 43156,
-      "sha256": "7d4afe21aa79734c39f0e3fbd4b64f9e2bec81948e0e56bc8ce80a2267444ab1"
+      "bytes": 325330,
+      "sha256": "09fdecc6ea4572a4540145359b33cc7a640e60423e89f60e0d33cfa05d0130a1"
     },
     {
       "path": "textures/wood-roughness.webp",
-      "bytes": 4202,
-      "sha256": "ef4dadec63e3c9140c71275d93afdee028ea949bb1ddca6ea63994e6c29cbcc3"
+      "bytes": 40534,
+      "sha256": "f6768f1e93bb48cfa15ae06a35608b3234bb784ba4831647df3cbc7956c79459"
     }
   ]
 }

@@ -23,8 +23,10 @@ export interface Settings {
   firstPerson: boolean;
   /** While aiming through a Scope, on top of the slowing that matches the magnification. */
   scopeSensitivity: number;
-  /** Classic, or HD 3D once the HD Pack is downloaded. */
+  /** HD 3D, which downloads the HD Pack on the first visit, or Classic for weaker phones. */
   graphics: GraphicsMode;
+  /** The player picked `graphics` here; otherwise HD 3D is used. */
+  graphicsChosen: boolean;
 }
 
 export function loadSettings(): Settings {
@@ -36,7 +38,8 @@ export function loadSettings(): Settings {
     sound: true,
     firstPerson: false,
     scopeSensitivity: 100,
-    graphics: 'classic' as GraphicsMode,
+    graphics: 'hd' as GraphicsMode,
+    graphicsChosen: false,
   };
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
@@ -49,7 +52,8 @@ export function loadSettings(): Settings {
     settings.sound = kept.sound !== false;
     settings.firstPerson = kept.firstPerson === true;
     settings.scopeSensitivity = inside(kept.scopeSensitivity, SCOPE);
-    settings.graphics = kept.graphics === 'hd' ? 'hd' : 'classic';
+    settings.graphicsChosen = kept.graphicsChosen === true;
+    settings.graphics = settings.graphicsChosen && kept.graphics === 'classic' ? 'classic' : 'hd';
   } catch {
     // No storage, or something else under the key: start from the defaults.
   }
@@ -117,6 +121,7 @@ function graphicsRow(settings: Settings, choice: GraphicsChoice, keep: () => voi
   let busy = false;
   const use = (mode: GraphicsMode) => {
     settings.graphics = mode;
+    settings.graphicsChosen = true;
     keep();
     if (mode !== choice.current) choice.restart();
   };

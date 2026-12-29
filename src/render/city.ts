@@ -6,6 +6,7 @@ import { createDetail, type Detail, type Piece } from './detail';
 import { withEaves } from './eaves';
 import { cityMaterial } from './materials';
 import { addProps } from './props';
+import type { Swapped } from './swap';
 
 export interface City {
   /** One child node per chunk. */
@@ -13,6 +14,8 @@ export interface City {
   ground: Texture;
   /** Street detail, drawn only near the camera. */
   detail: Detail;
+  /** The plants and street things that HD 3D draws as models; empty unless asked for. */
+  swaps: Swapped[];
 }
 
 function expect(buffer: ArrayBuffer, file: string, at: number, magic: string) {
@@ -20,7 +23,8 @@ function expect(buffer: ArrayBuffer, file: string, at: number, magic: string) {
   if (found !== magic) throw new Error(`${file} is not a ${magic.trim()} file`);
 }
 
-export async function loadCity(base: string): Promise<City> {
+/** With `swaps`, the city marks what HD 3D will draw as models. */
+export async function loadCity(base: string, { swaps: marked = false } = {}): Promise<City> {
   const [glb, webp] = await Promise.all([loadPack(base, 'render-pack.glb'), loadPack(base, 'ground.webp')]);
   expect(glb, 'render-pack.glb', 0, 'glTF');
   expect(webp, 'ground.webp', 8, 'WEBP');
@@ -35,12 +39,13 @@ export async function loadCity(base: string): Promise<City> {
     object.geometry = geometry;
     detail.set(object, pieces);
   });
-  addProps(scene, material, detail);
+  const swaps: Swapped[] = [];
+  addProps(scene, material, detail, marked ? swaps : undefined);
   // Kept as the texture's image, so Context Resume can upload it again.
   const ground = new Texture(await createImageBitmap(new Blob([webp], { type: 'image/webp' })));
   ground.colorSpace = SRGBColorSpace;
   ground.flipY = false;
   ground.minFilter = LinearMipmapLinearFilter;
   ground.needsUpdate = true;
-  return { chunks: scene, ground, detail: createDetail(detail) };
+  return { chunks: scene, ground, detail: createDetail(detail), swaps };
 }

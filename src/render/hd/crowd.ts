@@ -1,7 +1,7 @@
 /**
  * The Bots in HD 3D: the soldier's lighter copy, posed by the same code as the player's, all drawn in one
- * call. Each Bot's bone matrices fill one row of a texture that the vertex shader reads, its kind tints the
- * jacket, and a soft round shadow lies under it, since Bots cast no sun shadow.
+ * call. Each Bot's bone matrices fill one row of a texture that the vertex shader reads, and its kind tints
+ * the jacket. Bots near the camera cast real sun shadows; further ones get a soft round shadow instead.
  */
 import {
   BufferAttribute,
@@ -14,14 +14,17 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshDepthMaterial,
   MeshStandardMaterial,
   NearestFilter,
   PlaneGeometry,
   Quaternion,
   RGBAFormat,
   SkinnedMesh,
+  Vector2,
   Vector3,
   type Object3D,
+  type WebGLProgramParametersWithUniforms,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -39,6 +42,8 @@ const QUARTER_RATE = 70;
 const CONE = Math.cos((65 * Math.PI) / 180);
 /** Metres across the round shadow under a Bot. */
 const BLOB = 1;
+/** Bots within this many metres cast real shadows. */
+const SHADOWED = 40;
 
 /** The first skinned mesh of a loaded model. */
 function skinned(scene: Object3D): SkinnedMesh {
@@ -113,15 +118,8 @@ export function mergeRifle(body: BufferGeometry, rifle: BufferGeometry, place: M
 /** How much of its own colour a Bot shows even in shade, so it stands out and its face stays readable. */
 const FILL = 0.3;
 
-/** Lit like the player's soldier, but skinned from the Bot's row of `bones`. */
-function crowdMaterial(bones: DataTexture) {
-  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.05 });
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.crowdBones = { value: bones };
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
+/** Skins the vertex from the Bot's row of `bones`. */
+const SKIN_PARS = /* glsl */ `
 attribute vec4 skinIndex;
 attribute vec4 skinWeight;
 uniform highp sampler2D crowdBones;
@@ -130,17 +128,22 @@ mat4 crowdBone(const in float joint) {
   return mat4(
     texelFetch(crowdBones, ivec2(x, gl_InstanceID), 0), texelFetch(crowdBones, ivec2(x + 1, gl_InstanceID), 0),
     texelFetch(crowdBones, ivec2(x + 2, gl_InstanceID), 0), texelFetch(crowdBones, ivec2(x + 3, gl_InstanceID), 0));
-}`,
-      )
-      // The colour's alpha is how much of the kind's tint a part takes, not an opacity.
-      .replace('#include <color_vertex>', 'vColor = vec4(color.rgb * mix(vec3(1.0), instanceColor, color.a), 1.0);')
-      .replace(
-        '#include <beginnormal_vertex>',
-        `#include <beginnormal_vertex>
+}`;
+const SKIN = /* glsl */ `
 mat4 crowdSkin = skinWeight.x * crowdBone(skinIndex.x) + skinWeight.y * crowdBone(skinIndex.y)
   + skinWeight.z * crowdBone(skinIndex.z) + skinWeight.w * crowdBone(skinIndex.w);
-objectNormal = mat3(crowdSkin) * objectNormal;`,
-      )
+`;
+
+/** Lit like the player's soldier, but skinned from the Bot's row of `bones`. */
+function crowdMaterial(bones: DataTexture) {
+  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.05 });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.crowdBones = { value: bones };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${SKIN_PARS}`)
+      // The colour's alpha is how much of the kind's tint a part takes, not an opacity.
+      .replace('#include <color_vertex>', 'vColor = vec4(color.rgb * mix(vec3(1.0), instanceColor, color.a), 1.0);')
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${SKIN}\nobjectNormal = mat3(crowdSkin) * objectNormal;`)
       .replace('#include <begin_vertex>', 'vec3 transformed = (crowdSkin * vec4(position, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
@@ -149,6 +152,25 @@ totalEmissiveRadiance += diffuseColor.rgb * ${FILL.toFixed(2)};`,
     );
   };
   material.customProgramCacheKey = () => 'kgl-hd-crowd';
+  return material;
+}
+
+/** The shadow pass skins the same way and drops Bots too far from `eye` to cast. */
+function crowdDepthMaterial(bones: DataTexture, eye: { value: Vector2 }) {
+  const material = new MeshDepthMaterial();
+  material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
+    shader.uniforms.crowdBones = { value: bones };
+    shader.uniforms.crowdEye = eye;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nuniform vec2 crowdEye;\n${SKIN_PARS}`)
+      .replace(
+        '#include <begin_vertex>',
+        `${SKIN}
+vec3 transformed = (crowdSkin * vec4(position, 1.0)).xyz;
+if (distance(instanceMatrix[3].xz, crowdEye) > ${SHADOWED.toFixed(1)}) transformed = vec3(0.0);`,
+      );
+  };
+  material.customProgramCacheKey = () => 'kgl-hd-crowd-depth';
   return material;
 }
 
@@ -232,6 +254,9 @@ export function createCrowd(soldier: GLTF, bots: { soldier: GLTF; rifle: GLTF })
   }
   for (let i = 0; i < MAX_BOTS; i++) mesh.setColorAt(i, KIND_TINTS[0]);
   mesh.receiveShadow = true;
+  mesh.castShadow = true;
+  const eye = { value: new Vector2() };
+  mesh.customDepthMaterial = crowdDepthMaterial(texture, eye);
 
   const pose: PlayerPose = { x: 0, z: 0, yaw: 0, eye: EYE_HEIGHT, lean: 0, weapon: -1, down: false, aim: false };
   const world = new Matrix4();
@@ -267,7 +292,9 @@ export function createCrowd(soldier: GLTF, bots: { soldier: GLTF; rifle: GLTF })
       const data = texture.image.data as Float32Array;
       const fx = camera ? -Math.sin(camera.yaw) : 0;
       const fz = camera ? -Math.cos(camera.yaw) : 0;
+      if (camera) eye.value.set(camera.x, camera.z);
       let n = 0;
+      let blobs = 0;
       for (let i = 0; i < list.length && n < MAX_BOTS; i++) {
         const bot = list[i];
         if (!bot.alive && bot.dying < 0) continue;
@@ -285,12 +312,16 @@ export function createCrowd(soldier: GLTF, bots: { soldier: GLTF; rifle: GLTF })
         const sink = bot.alive ? 0 : Math.max(0, bot.dying - 1.3) * 0.7;
         mesh.setMatrixAt(n, world.compose(at.set(bot.x, -sink, bot.z), slot.turn, size.setScalar(scale)));
         mesh.setColorAt(n, KIND_TINTS[bot.kind]);
-        const shade = scale * Math.max(0, 1 - sink * 2);
-        blob.setMatrixAt(n, world.compose(at.set(bot.x, 0.02, bot.z), flat, size.set(shade, 1, shade)));
+        if (away > SHADOWED) {
+          const shade = scale * Math.max(0, 1 - sink * 2);
+          blob.setMatrixAt(blobs++, world.compose(at.set(bot.x, 0.02, bot.z), flat, size.set(shade, 1, shade)));
+        }
         n++;
       }
-      mesh.count = blob.count = n;
-      mesh.visible = blob.visible = n > 0;
+      mesh.count = n;
+      blob.count = blobs;
+      mesh.visible = n > 0;
+      blob.visible = blobs > 0;
       mesh.instanceMatrix.needsUpdate = blob.instanceMatrix.needsUpdate = true;
       mesh.instanceColor!.needsUpdate = true;
       texture.needsUpdate = true;

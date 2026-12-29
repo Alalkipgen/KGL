@@ -10,7 +10,7 @@ test.afterAll(() => server.stop());
 
 test('starts a Free Walk and stays within budget', async ({ page }) => {
   const errors = collectErrors(page);
-  await boot(page, `${server.url}/?e2e=1&debug=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0&debug=1`);
   await page.getByRole('button', { name: 'Free Walk' }).tap();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
 
@@ -29,7 +29,7 @@ test('starts a Free Walk and stays within budget', async ({ page }) => {
 
 test('the World Pack loads and every Spawn Point is free to stand on', async ({ page }) => {
   const errors = collectErrors(page);
-  await boot(page, `${server.url}/?e2e=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
   const world = await page.evaluate(() => window.__kgl!.world());
   expect(world.buildings).toBeGreaterThan(4_000);
   expect(world.spawns).toBeGreaterThan(500);
@@ -43,7 +43,7 @@ for (const pack of ['world-pack.bin', 'render-pack.glb']) {
     const context = await browser.newContext({ serviceWorkers: 'block' });
     const page = await context.newPage();
     await page.route(`**/packs/${pack}`, (route) => route.fulfill({ status: 404 }));
-    await page.goto(`${server.url}/?e2e=1`);
+    await page.goto(`${server.url}/?e2e=1&hd=0`);
     await expect(page.getByText('The map could not be loaded')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Free Walk' })).toBeHidden();
     await context.close();
@@ -53,7 +53,7 @@ for (const pack of ['world-pack.bin', 'render-pack.glb']) {
 for (const name of Object.keys(POSES) as PoseName[]) {
   test(`CI Pose ${name} draws as before and stays within budget`, async ({ page }) => {
     const errors = collectErrors(page);
-    await boot(page, `${server.url}/?e2e=1`);
+    await boot(page, `${server.url}/?e2e=1&hd=0`);
     // Only the city: the overlays above it are covered by their own tests.
     await page.addStyleTag({ content: '#ui { display: none !important }' });
     const stats = await page.evaluate((pose) => window.__kgl!.setPose(pose), name);
@@ -71,7 +71,7 @@ const apart = (a: { x: number; z: number }, b: { x: number; z: number }) => Math
 
 test('the keyboard walks the player, and Pause drops what is held', async ({ page }) => {
   const errors = collectErrors(page);
-  await boot(page, `${server.url}/?e2e=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
   await page.getByRole('button', { name: 'Free Walk' }).tap();
   const start = await player(page);
   await page.keyboard.down('KeyW');
@@ -90,7 +90,7 @@ test('the keyboard walks the player, and Pause drops what is held', async ({ pag
 
 test('one thumb walks while the other looks, and a cancelled touch lets go', async ({ page }) => {
   const errors = collectErrors(page);
-  await boot(page, `${server.url}/?e2e=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
   await page.getByRole('button', { name: 'Free Walk' }).tap();
   const start = await player(page);
   const cdp = await page.context().newCDPSession(page);
@@ -117,7 +117,7 @@ test('one thumb walks while the other looks, and a cancelled touch lets go', asy
 
 test('the touch sensitivity sets how far a thumb turns the view, and is kept', async ({ page }) => {
   const errors = collectErrors(page);
-  await boot(page, `${server.url}/?e2e=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
   await page.getByRole('button', { name: 'Settings' }).tap();
   await page.getByRole('slider', { name: 'Touch sensitivity' }).fill('200');
   await page.getByRole('button', { name: 'Back' }).tap();
@@ -133,7 +133,7 @@ test('the touch sensitivity sets how far a thumb turns the view, and is kept', a
   // 100 dp at twice 0.22° per dp, to the right.
   expect((await player(page)).yaw).toBeCloseTo(still.yaw - (44 * Math.PI) / 180, 2);
 
-  await boot(page, `${server.url}/?e2e=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
   await page.getByRole('button', { name: 'Settings' }).tap();
   await expect(page.getByRole('slider', { name: 'Touch sensitivity' })).toHaveValue('200');
   expect(errors).toEqual([]);
@@ -150,7 +150,7 @@ test('turning the phone turns the view once Gyroscope is on in Settings', async 
     mobile: false,
     screenOrientation: { type: 'landscapePrimary', angle: 90 },
   });
-  await boot(page, `${server.url}/?e2e=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
   const turnPhone = () =>
     page.evaluate(async () => {
       for (let i = 0; i < 4; i++) {
@@ -182,7 +182,7 @@ test('turning the phone turns the view once Gyroscope is on in Settings', async 
   expect(turned.pitch).toBeCloseTo(still.pitch, 5);
 
   // The choice is kept for the next visit.
-  await boot(page, `${server.url}/?e2e=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
   await page.getByRole('button', { name: 'Settings' }).tap();
   await expect(gyroscope).toHaveAttribute('aria-pressed', 'true');
   await expect(sensitivity).toHaveValue('400');
@@ -191,7 +191,7 @@ test('turning the phone turns the view once Gyroscope is on in Settings', async 
 
 test('the Bench Walk walks its loop and hands over the numbers', async ({ page }) => {
   const errors = collectErrors(page);
-  await boot(page, `${server.url}/?e2e=1&bench=1&benchSeconds=2`);
+  await boot(page, `${server.url}/?e2e=1&hd=0&bench=1&benchSeconds=2`);
   const start = await player(page);
   await page.getByRole('button', { name: 'Tap to Start' }).tap();
   await expect(page.getByRole('heading', { name: 'Bench Walk done' })).toBeVisible({ timeout: 30_000 });
@@ -216,7 +216,7 @@ test('the Bench Walk walks its loop and hands over the numbers', async ({ page }
 
 test('Back Guard pauses instead of leaving; Credits Screen opens from Pause', async ({ page }) => {
   const errors = collectErrors(page);
-  await boot(page, `${server.url}/?e2e=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
   await page.getByRole('button', { name: 'Free Walk' }).tap();
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
@@ -235,7 +235,7 @@ test('Back Guard pauses instead of leaving; Credits Screen opens from Pause', as
 
 test('Context Resume: a lost context pauses and the restored one redraws', async ({ page }) => {
   const errors = collectErrors(page);
-  await boot(page, `${server.url}/?e2e=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
   await page.getByRole('button', { name: 'Free Walk' }).tap();
   await page.evaluate(() => window.__kgl!.loseContext());
   const resume = page.getByRole('button', { name: 'Resume' });
@@ -256,7 +256,7 @@ test('Pixel Cap holds a high-density screen near one megapixel', async ({ browse
     hasTouch: true,
   });
   const page = await context.newPage();
-  await boot(page, `${server.url}/?e2e=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
   const { width, height } = await page.evaluate(() => window.__kgl!.stats());
   expect(width * height).toBeGreaterThan(990_000);
   expect(width * height).toBeLessThanOrEqual(1_000_000);
@@ -269,7 +269,7 @@ test('a battle sends Bots in, and the player fires, changes Scope and goes back 
   page,
 }) => {
   const errors = collectErrors(page);
-  await boot(page, `${server.url}/?e2e=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
   await page.getByRole('button', { name: 'Easy' }).tap();
   await step(page, 600);
   const fighting = await battle(page);
@@ -337,7 +337,7 @@ test('a battle sends Bots in, and the player fires, changes Scope and goes back 
 
 test('buttons move where the player drags them, take finger grips, and stay there', async ({ page }) => {
   const errors = collectErrors(page);
-  await boot(page, `${server.url}/?e2e=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
   await page.getByRole('button', { name: 'Settings' }).tap();
   await page.getByRole('button', { name: 'Customize buttons' }).tap();
   const fire = page.locator('.hud-fire').first();
@@ -358,7 +358,7 @@ test('buttons move where the player drags them, take finger grips, and stay ther
   await expect(left).not.toHaveClass(/off/);
   await page.getByRole('button', { name: 'Done' }).tap();
 
-  await boot(page, `${server.url}/?e2e=1`);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
   await page.getByRole('button', { name: 'Easy' }).tap();
   await expect(page.getByRole('button', { name: 'Left fire' })).toBeVisible();
   expect(errors).toEqual([]);

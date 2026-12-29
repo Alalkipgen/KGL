@@ -9,6 +9,7 @@ import { createCombatView } from './render/combat-view';
 import { createBlobShadows } from './render/figure';
 import { createLoop } from './render/loop';
 import { createPlayerModel, type PlayerModel } from './render/player';
+import type { Swapped } from './render/swap';
 import { POSES, isPoseName, type Pose } from './render/poses';
 import { createView, type View } from './render/view';
 import { createCameraRig, type CameraRig } from './sim/camera-rig';
@@ -331,31 +332,30 @@ function run(view: View) {
     onOfflineReady: screens.showOfflineReady,
   });
   /** Swaps in HD 3D, downloading the HD Pack first if needed. Classic stays when that fails. */
-  const enterHd = async (loaded: WorldData) => {
-    const loading = (share: number) => screens.showLoading(`${strings.hdLoading} ${Math.round(share * 100)}%`);
+  const enterHd = async (loaded: WorldData, swaps: readonly Swapped[]) => {
+    const loading = (share: number) =>
+      screens.showLoading(`${strings.hdLoading} ${Math.round(share * 100)}%`, share);
     try {
       loading(0);
       const files = await hdPack.load(loading);
       const { enterHd } = await import('./render/hd/hd');
-      const hd = await enterHd(view, loaded, files);
+      const hd = await enterHd(view, loaded, files, swaps, combatView);
       figure = hd.figure;
-      if (hd.bots) {
-        combatView.useBots(hd.bots);
-        // The HD soldiers bring their own shadows.
-        shadows.mesh.visible = false;
-      }
+      combatView.useBots(hd.bots);
+      // The HD soldiers bring their own shadows.
+      shadows.mesh.visible = false;
       graphics = 'hd';
     } catch (error) {
       console.error(error);
       screens.showNotice(strings.hdFailed);
     }
   };
-  Promise.all([loadWorldPack(base), loadCity(base)]).then(
+  Promise.all([loadWorldPack(base), loadCity(base, { swaps: chosen === 'hd' })]).then(
     async ([loaded, city]) => {
       world = loaded;
       look = createLookProbe(loaded, view.aim);
       view.setCity(city);
-      if (chosen === 'hd') await enterHd(loaded);
+      if (chosen === 'hd') await enterHd(loaded, city.swaps);
       view.add(...figure.meshes, shadows.mesh);
       view.addCombat(combatView);
       if (graphics === 'hd') view.warm();

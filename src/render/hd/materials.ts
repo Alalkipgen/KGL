@@ -1,11 +1,13 @@
 /**
  * HD 3D's chunk material: the Classic surface shader without its baked light, lit for real, with PBR
- * albedo, normal and roughness from the texture arrays picked by the Surface Code.
+ * albedo, normal and roughness from the texture arrays picked by the Surface Code. Walls darken where they
+ * meet the ground, glass and zinc mirror the sky, and props that a 3D model replaces are folded away.
  */
 import {
   MeshDepthMaterial,
   MeshStandardMaterial,
   type DataTexture,
+  type Vector2,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { MAX_BAYS, SURFACE } from '../../world/format';
@@ -59,6 +61,8 @@ const COLOUR = /* glsl */ `
     kglLayer = ${LAYER.plaster}.0;
     kglUv = abs(nw.y) > 0.9 ? vWorld.xz / 3.0 : vec2(along / 3.0, vWorld.y / 1.5);
   }
+  // Contact shade where walls meet the ground, so buildings sit heavily on it.
+  if (!kglLeaf && !solid && abs(nw.y) < 0.9) c *= mix(0.5, 1.0, smoothstep(0.0, 1.8, vWorld.y));
   if (kglLeaf) {
     kglRough = 0.85;
   } else if (solid) {
@@ -69,8 +73,9 @@ const COLOUR = /* glsl */ `
     float strength = (metal ? 0.9 : 0.75) * (1.0 - kglGlass);
     c *= mix(vec3(1.0), tex, strength);
     float rough = texture(kglDetail, vec3(kglUv, kglLayer)).b;
-    kglRough = mix(metal ? clamp(rough, 0.45, 0.8) : clamp(rough * 1.1, 0.7, 1.0), 0.08, kglGlass);
-    kglMetal = metal ? 0.18 : 0.0;
+    kglRough = mix(metal ? clamp(rough * 0.8, 0.32, 0.6) : clamp(rough * 1.1, 0.7, 1.0), 0.05, kglGlass);
+    // Zinc sheets mirror the sky.
+    kglMetal = metal ? 0.42 : 0.0;
     kglBump = 1.0 - kglGlass;
   }
   diffuseColor.rgb = c;
@@ -98,21 +103,34 @@ if (kglLeaf) {
 }
 `;
 
+/** A vertex with an anchor near the swap centre belongs to a prop whose 3D model is drawn instead. */
+const SWAPPED = /* glsl */ `
+if (anchor.z > 0.0 && distance(anchor.xy / 16.0, kglSwap) < anchor.z) transformed = vec3(0.0);
+`;
+
 const vertex = (shader: WebGLProgramParametersWithUniforms) => {
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute vec2 leaf;\nvarying vec2 vLeaf;\nvarying vec3 vWorld;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = leaf;')
+    .replace(
+      '#include <common>',
+      '#include <common>\nattribute vec2 leaf;\nattribute vec3 anchor;\nuniform vec2 kglSwap;\nvarying vec2 vLeaf;\nvarying vec3 vWorld;',
+    )
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLeaf = leaf;\n${SWAPPED}`)
     .replace(
       '#include <project_vertex>',
       '#include <project_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;',
     );
 };
 
-export function hdCityMaterial(assets: HdAssets, leafAtlas: { value: DataTexture }): MeshStandardMaterial {
+export function hdCityMaterial(
+  assets: HdAssets,
+  leafAtlas: { value: DataTexture },
+  swapCentre: { value: Vector2 },
+): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ vertexColors: true, flatShading: true });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       leafAtlas,
+      kglSwap: swapCentre,
       kglColour: { value: assets.colour },
       kglDetail: { value: assets.detail },
       kglMean: { value: assets.means },
@@ -123,7 +141,9 @@ export function hdCityMaterial(assets: HdAssets, leafAtlas: { value: DataTexture
       .replace('#include <color_fragment>', COLOUR)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = kglRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = kglMetal;')
-      .replace('#include <normal_fragment_maps>', NORMAL);
+      .replace('#include <normal_fragment_maps>', NORMAL)
+      // Panes reflect the sky far more than the wall around them.
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 1.0 + 2.5 * kglGlass;');
   };
   material.customProgramCacheKey = () => 'kgl-hd-city';
   return material;

@@ -2,11 +2,25 @@
  * The Weapon in the player's hands: one box model per Weapon, drawn over the world with its own camera,
  * with recoil, reload, switch, swing and walking bob.
  */
-import { AdditiveBlending, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from 'three';
+import {
+  BufferGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  PointLight,
+  Scene,
+  type Material,
+  type Object3D,
+  type Vector3,
+} from 'three';
 import { magnification, type Combat } from '../sim/combat';
 import { EVENT, type CombatEvent } from '../sim/events';
 import { WEAPONS } from '../sim/weapons';
 import { boxes, type Part } from './bots';
+import { muzzleFlame } from './muzzle-flame';
 
 const METAL = 0x2a2c30;
 const DARK = 0x18191c;
@@ -193,39 +207,68 @@ export const MODELS: Record<string, { parts: Part[]; muzzle: [number, number] }>
   ] },
 };
 
+/** A Weapon's 3D model for HD 3D: its muzzle, and where the other hand holds it, if it does. */
+export interface GunModel {
+  geometry: BufferGeometry;
+  muzzle: Vector3;
+  fore?: readonly [number, number, number];
+}
+
+const HAND = new Set([HAND_SKIN, HAND_SLEEVE]);
+
 const HIP = { x: 0.2, y: -0.21, z: -0.52 };
 const SIGHTS = { x: 0, y: -0.155, z: -0.42 };
+
+/** A muzzle flame pointing along −z, for the gun in hand. */
+function flameShape(size: number): BufferGeometry {
+  const positions: number[] = [];
+  const colours: number[] = [];
+  const index: number[] = [];
+  muzzleFlame(
+    (x, y, z, colour, alpha) => {
+      positions.push(x, y, z);
+      colours.push(colour.r, colour.g, colour.b, alpha);
+      return positions.length / 3 - 1;
+    },
+    (a, b, c) => index.push(a, b, c),
+    { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: -1, size, roll: 0 },
+  );
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colours, 4));
+  geometry.setIndex(index);
+  return geometry;
+}
 
 export function createViewModel() {
   const scene = new Scene();
   const camera = new PerspectiveCamera(55, 1, 0.02, 5);
   const rig = new Group();
   const material = new MeshBasicMaterial({ vertexColors: true });
-  const models = WEAPONS.map((w) => {
+  const models: Object3D[] = WEAPONS.map((w) => {
     const mesh = new Mesh(boxes(MODELS[w.name].parts), material);
     mesh.visible = false;
     mesh.frustumCulled = false;
     rig.add(mesh);
     return mesh;
   });
-  // A flash of three crossed boxes at the muzzle, added as light.
+  // A burst of flame at the muzzle, painted over what is behind so it stays orange against the sky.
   const flash = new Mesh(
-    boxes([
-      [0.16, 0.02, 0.03, 0, 0, 0, 0xffc45a],
-      [0.02, 0.16, 0.03, 0, 0, 0, 0xffc45a],
-      [0.06, 0.06, 0.1, 0, 0, -0.04, 0xffe7a8],
-    ]),
+    flameShape(0.065),
     new MeshBasicMaterial({
       vertexColors: true,
-      blending: AdditiveBlending,
       transparent: true,
       depthWrite: false,
+      side: DoubleSide,
     }),
   );
   flash.visible = false;
   flash.frustumCulled = false;
   rig.add(flash);
   scene.add(rig);
+  const muzzles = new Map<string, Vector3>();
+  /** The muzzle's light on the gun and hands, in HD 3D. */
+  let spark: PointLight | undefined;
 
   let shown = -1;
   let kick = 0;
@@ -244,6 +287,29 @@ export function createViewModel() {
     camera,
     /** Whether the last update left something to draw. */
     visible: false,
+    /** Draws the Weapons as `guns` models with lit hands. A Weapon without a model keeps its boxes. */
+    useModels(guns: ReadonlyMap<string, GunModel>, gunMaterial: Material, handMaterial: Material) {
+      WEAPONS.forEach((w, i) => {
+        const gun = guns.get(w.name);
+        if (!gun) return;
+        const parts = MODELS[w.name].parts.filter(([, , , , , , colour]) => HAND.has(colour));
+        const hands = parts.length > RIGHT_HAND.length && gun.fore ? [...RIGHT_HAND, ...leftHand(gun.fore[2], gun.fore[1])] : parts;
+        const group = new Group();
+        for (const mesh of [new Mesh(boxes(hands), handMaterial), new Mesh(gun.geometry, gunMaterial)]) {
+          mesh.frustumCulled = false;
+          group.add(mesh);
+        }
+        group.visible = models[i].visible;
+        rig.remove(models[i]);
+        rig.add(group);
+        models[i] = group;
+        muzzles.set(w.name, gun.muzzle);
+      });
+      // Bright enough for the core to bloom, and no brighter, or the tone mapping turns it white.
+      (flash.material as MeshBasicMaterial).color.setScalar(1.4);
+      spark = new PointLight(0xffaa44, 0, 3, 2);
+      rig.add(spark);
+    },
     resize(aspect: number) {
       camera.aspect = aspect;
       camera.updateProjectionMatrix();
@@ -298,8 +364,15 @@ export function createViewModel() {
       );
       rig.rotation.set(kick * 0.07 - reload * 0.55 - draw * 0.5, slash * 0.9 + reload * 0.35, reload * 0.4);
       flash.visible = flashFor > 0;
+      const muzzle = muzzles.get(weapon.name);
       const [up, ahead] = MODELS[weapon.name].muzzle;
-      flash.position.set(0, up, ahead - 0.03);
+      if (muzzle) flash.position.copy(muzzle);
+      else flash.position.set(0, up, ahead);
+      flash.position.z -= 0.03;
+      if (spark) {
+        spark.intensity = flash.visible ? 1.6 : 0;
+        spark.position.copy(flash.position);
+      }
     },
   };
 }

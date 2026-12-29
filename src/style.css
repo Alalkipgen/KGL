@@ -32,6 +32,12 @@ body {
   display: none !important;
 }
 
+.screen progress {
+  width: min(320px, 70vw);
+  height: 8px;
+  accent-color: #d9894f;
+}
+
 .screen {
   z-index: 3;
   position: fixed;

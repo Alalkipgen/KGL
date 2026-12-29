@@ -1,4 +1,4 @@
-// HD 3D: it boots from `?hd=1`, stays within budget, the Settings Screen downloads it and switches back,
+// HD 3D: it boots by default, stays within budget, the Settings Screen downloads it and switches back,
 // and it is compared with Classic on the same third-person views and on the same moment of a battle.
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,17 +13,19 @@ test.beforeAll(async () => {
 test.afterAll(() => server.stop());
 
 const VIEWS = ['spawn', 'busy', 'market', 'alley'] as const;
+/** AGENTS.md budgets of one frame in each mode; HD 3D counts its shadow and bloom passes. */
+const BUDGET = { classic: { calls: 25, triangles: 200_000 }, hd: { calls: 60, triangles: 500_000 } };
 
-test('HD 3D boots from ?hd=1 and stays within budget', async ({ page }) => {
+test('HD 3D boots by default and stays within budget', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = collectErrors(page);
-  await boot(page, `${server.url}/?e2e=1&hd=1`);
+  await boot(page, `${server.url}/?e2e=1`);
   expect(await page.evaluate(() => window.__kgl!.graphics())).toBe('hd');
   for (const name of VIEWS) {
     const stats = await page.evaluate((view) => window.__kgl!.stand(view), name);
-    expect(stats.calls).toBeLessThanOrEqual(25);
+    expect(stats.calls).toBeLessThanOrEqual(BUDGET.hd.calls);
     expect(stats.triangles).toBeGreaterThan(1_000);
-    expect(stats.triangles).toBeLessThanOrEqual(200_000);
+    expect(stats.triangles).toBeLessThanOrEqual(BUDGET.hd.triangles);
   }
   const [sky, ground] = await page.evaluate(() => window.__kgl!.probe());
   expect(sky).not.toEqual(ground);
@@ -45,6 +47,12 @@ test('Classic downloads nothing of the HD Pack until it is asked for', async ({ 
   const errors = collectErrors(page);
   const asked: string[] = [];
   page.on('request', (request) => request.url().includes('/hd-pack/') && asked.push(request.url()));
+  // A player who chose Classic in Settings, seeded once so the choices made below are kept.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', 'yes');
+    localStorage.setItem('kgl.settings', JSON.stringify({ graphics: 'classic', graphicsChosen: true }));
+  });
   await boot(page, `${server.url}/?e2e=1`);
   expect(await page.evaluate(() => window.__kgl!.graphics())).toBe('classic');
   expect(asked).toEqual([]);
@@ -67,7 +75,7 @@ test('Classic downloads nothing of the HD Pack until it is asked for', async ({ 
 /** Seconds of Bench Walk timed in each mode for the comparison. */
 const BENCH = 10;
 
-/** Bytes the service worker precaches and bytes of the opt-in HD Pack, read from the build. */
+/** Bytes the service worker precaches and bytes of the HD Pack, read from the build. */
 function sizes() {
   const worker = readFileSync('dist/sw.js', 'utf8');
   const precached = new Set([...worker.matchAll(/url:"([^"]+)"/g)].map((match) => match[1]));
@@ -127,8 +135,9 @@ test('Classic and HD 3D side by side, with their costs', async ({ browser }) => 
     cost.calls.push(battle.calls);
     cost.triangles.push(battle.triangles);
     // A full third-person view of a battle holds the budgets too.
-    expect(battle.calls).toBeLessThanOrEqual(25);
-    expect(battle.triangles).toBeLessThanOrEqual(200_000);
+    const budget = hd ? BUDGET.hd : BUDGET.classic;
+    expect(battle.calls).toBeLessThanOrEqual(budget.calls);
+    expect(battle.triangles).toBeLessThanOrEqual(budget.triangles);
     await page.addStyleTag({ content: '#ui { display: none !important }' });
     (shots.battle ??= []).push(await page.screenshot());
     await boot(page, `${server.url}/?e2e=1&hd=${hd}&bench=1&benchSeconds=${BENCH}`);
@@ -161,7 +170,7 @@ test('Classic and HD 3D side by side, with their costs', async ({ browser }) => 
     [
       `| | Classic | HD 3D |`,
       `|---|---|---|`,
-      `| Download | ${mb(precache)} precache | + ${mb(pack)} HD Pack, only when chosen |`,
+      `| Download | ${mb(precache)} precache | + ${mb(pack)} HD Pack, on the first visit |`,
       `| Draw calls (${[...VIEWS, 'battle'].join(', ')}) | ${classic.calls.join(', ')} | ${hd.calls.join(', ')} |`,
       `| Triangles | ${classic.triangles.join(', ')} | ${hd.triangles.join(', ')} |`,
       `| Bench Walk frame p50 / p95 | ${classic.p50} / ${classic.p95} ms | ${hd.p50} / ${hd.p95} ms |`,

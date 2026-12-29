@@ -14,10 +14,15 @@ const PACK_LIMITS = [
 ];
 const PACKS = [...PACK_LIMITS.map(([file]) => file), 'packs/packs.json'];
 // Served from the network only: the service worker itself, the 404 page, CI screenshots and the HD Pack,
-// which has its own budget and is downloaded only by those who choose HD 3D.
+// which has its own budget and is downloaded into the Cache API when HD 3D first starts.
 const NOT_PRECACHED = [/^sw\.js$/, /^workbox-[\w-]+\.js$/, /^404\.html$/, /^ci\//, /^hd-pack\//];
 const HD_DIR = 'hd-pack/v1/';
-const HD_LIMIT = 15_000_000;
+const HD_LIMIT = 60_000_000;
+// Cloudflare Pages Free refuses files of 25 MiB or more.
+const HD_FILE_LIMIT = 25 * 1024 * 1024;
+// Textures decoded on the GPU, four bytes a texel with mipmaps; shadow maps and HDR targets take the rest
+// of the 250 MB that iPhone Safari can be trusted with.
+const HD_TEXTURE_LIMIT = 150_000_000;
 
 const files = readdirSync(DIST, { recursive: true })
   .map((file) => String(file).replaceAll('\\', '/'))
@@ -26,12 +31,27 @@ const worker = readFileSync(join(DIST, 'sw.js'), 'utf8');
 const precached = new Set([...worker.matchAll(/url:"([^"]+)"/g)].map((match) => match[1]));
 const size = (file) => statSync(join(DIST, file)).size;
 
+/** Width and height of a PNG or WebP image. */
+function dimensions(file) {
+  const data = readFileSync(join(DIST, file));
+  if (file.endsWith('.png')) return [data.readUInt32BE(16), data.readUInt32BE(20)];
+  const chunk = data.toString('latin1', 12, 16);
+  if (chunk === 'VP8 ') return [data.readUInt16LE(26) & 0x3fff, data.readUInt16LE(28) & 0x3fff];
+  if (chunk === 'VP8L') {
+    const bits = data.readUInt32LE(21);
+    return [(bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1];
+  }
+  return [data.readUIntLE(24, 3) + 1, data.readUIntLE(27, 3) + 1];
+}
+
 const problems = [];
 // Workbox only warns when it skips a large file, so check every one.
 for (const file of files) {
   const skip = NOT_PRECACHED.some((pattern) => pattern.test(file));
   if (!skip && !precached.has(file)) problems.push(`${file} is not precached`);
-  if (size(file) > FILE_LIMIT) problems.push(`${file} is larger than 8 MiB`);
+  if (file.startsWith('hd-pack/')) {
+    if (size(file) >= HD_FILE_LIMIT) problems.push(`${file} is 25 MiB or larger`);
+  } else if (size(file) > FILE_LIMIT) problems.push(`${file} is larger than 8 MiB`);
 }
 if (!existsSync(join(DIST, '404.html'))) problems.push('404.html is missing');
 // Without the packs the game stops at "The map could not be loaded".
@@ -70,6 +90,11 @@ if (existsSync(join(DIST, HD_DIR, 'manifest.json'))) {
 }
 const hdTotal = hdFiles.reduce((sum, file) => sum + size(file), 0);
 if (hdTotal > HD_LIMIT) problems.push('HD Pack is over budget');
+const decoded = hdFiles
+  .filter((file) => /\.(png|webp)$/.test(file))
+  .map(dimensions)
+  .reduce((sum, [width, height]) => sum + Math.round((width * height * 4 * 4) / 3), 0);
+if (decoded > HD_TEXTURE_LIMIT) problems.push('HD Pack textures are over budget once decoded');
 
 const kb = (bytes) => `${(bytes / 1000).toFixed(1)} KB`;
 const report = [
@@ -79,6 +104,7 @@ const report = [
   `| JavaScript, gzip | ${kb(script)} | ${kb(JS_GZIP_LIMIT)} |`,
   ...packs.map(({ name, bytes, limit }) => `| ${name} | ${kb(bytes)} | ${kb(limit)} |`),
   `| HD Pack, not precached (${hdFiles.length} files) | ${kb(hdTotal)} | ${kb(HD_LIMIT)} |`,
+  `| HD textures decoded on the GPU | ${kb(decoded)} | ${kb(HD_TEXTURE_LIMIT)} |`,
   ...problems.map((problem) => `\n- **Fail:** ${problem}`),
 ].join('\n');
 console.log(report);

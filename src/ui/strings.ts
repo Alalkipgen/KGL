@@ -22,7 +22,7 @@ export const strings = {
     'Some places of worship: Overture Maps Foundation (Meta), CDLA-Permissive-2.0, cdla.dev/permissive-2-0.',
     'The game map packs are a derived database offered under ODbL; the sources and Map Builder are at',
     'github.com/Alalkipgen/KGL.',
-    'HD 3D assets are CC0: soldier and rifle by Quaternius, textures from ambientCG.',
+    'HD 3D assets are CC0: models by Quaternius and AliceCassie, textures from ambientCG.',
   ].join(' '),
   software: 'Open-source software',
   build: 'Build',

@@ -55,7 +55,8 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
   without the World Pack fails.
 - Budgets from AGENTS.md: precache total ≤ 7 MB, each pack within its limit (from World Pack on), JavaScript ≤ 300 KB gzip,
   `dist/404.html` present.
-- HD Pack: not precached, ≤ 15 MB in all, every file listed in its manifest with its exact size.
+- HD Pack: not precached, ≤ 60 MB in all, each file under 25 MiB, textures ≤ 150 MB decoded, every file listed
+  in its manifest with its exact size.
 - The job summary prints every size.
 
 ### `e2e`
@@ -72,7 +73,7 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
 - Also: Tap to Start, budgets, the Look Probe line, Pixel Cap on a high-density screen, Back Guard, Esc,
   Credits Screen, the World Pack loading with every Spawn Point free, the error screen when a pack is
   missing, and the Bench Walk down to its result card.
-- **CI Poses**: spawn on a road; the Bench Walk's heaviest view; long market street view to fog end; narrow alley; Tamu Core edge
+- **CI Poses** (in Classic): spawn on a road; the Bench Walk's heaviest view; long market street view to fog end; narrow alley; Tamu Core edge
   looking out; oblique view 60 m above the centre (catches inside-out roofs). At each: screenshot diff
   against `tests/e2e/baselines/` with a small tolerance, draw calls ≤ 25, triangles ≤ 200k. On failure
   the `e2e-results` artefact holds the new screenshots and differences; when the change is wanted, run
@@ -85,8 +86,9 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
 - Gyro Look: made-up `devicemotion` events turn nothing while it is off and turn the view once it is on
   in the Settings Screen; On and the sensitivity survive a reload.
 - Context Resume: `loseContext()` shows Pause; restore and tap redraw a non-blank frame.
-- HD 3D: `?hd=1` boots it, four third-person views (`stand(name)` hook) stay within budget, and it survives
-  a lost context. Classic asks for nothing of the HD Pack; Settings downloads it, switches to HD 3D and back.
+- Classic is tested with `?hd=0`. HD 3D boots by default, four third-person views (`stand(name)` hook) stay
+  within its budget, and it survives a lost context. With Classic picked in Settings nothing of the HD Pack is
+  asked for; Settings downloads it, switches to HD 3D and back.
 - Graphics Comparison: the same views and the same moment of a battle (the frame loop held, so the same sim
   steps run) in Classic and HD 3D side by side, with draw calls, triangles and a short Bench Walk of each,
   written to `compare-report/` (the `compare-report` artefact). The HD 3D battle stays within budget.
@@ -101,8 +103,8 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
 2. Kill the server process.
 3. Reload. The game must reach `__kgl.ready` and open the Credits Screen; `?debug=1` must open too.
 
-HD 3D is checked the same way: after `?hd=1` has downloaded the HD Pack, a reload with the server gone must
-start in HD 3D.
+HD 3D, the default, is checked the same way: after the first open has downloaded the HD Pack, a reload with
+the server gone must start in HD 3D.
 
 The same job proves the Update Prompt: a changed `sw.js` in a copy of `dist/` shows Update, nothing
 reloads until the tap, and the tap reloads into the new version.
@@ -134,7 +136,7 @@ The Walk-Test Exit Criteria are measured here, on the owner's phone and the low-
 The Bench Walk holds a screen Wake Lock, walks its 90 s Road Graph loop and shows **Copy JSON**. Paste each
 result into one GitHub issue titled `Bench: <phone> <short commit>`.
 
-For HD 3D, run `?bench=1&hd=1` the same way; the Bench JSON names the Graphics Mode.
+`?bench=1` runs HD 3D, the default; run `?bench=1&hd=0` for Classic. The Bench JSON names the Graphics Mode.
 
 **Bench JSON:** app commit, Graphics Mode, run (cold / 5 min / 10 min), timestamp, user agent, GPU string, device pixel
 ratio, CSS size, render size, refresh estimate, load-to-controllable ms, frame time p50/p95/p99, long

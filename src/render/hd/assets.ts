@@ -1,12 +1,15 @@
-/** Turns the HD Pack's bytes into texture arrays, one layer per surface, and parsed models. */
+/** Turns the HD Pack's bytes into texture arrays, one layer per surface, the foliage atlas and models. */
 import {
   DataArrayTexture,
   LinearFilter,
   LinearMipmapLinearFilter,
+  Mesh,
   RepeatWrapping,
   RGBAFormat,
   SRGBColorSpace,
+  Texture,
   Vector3,
+  type BufferGeometry,
 } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -21,10 +24,14 @@ export interface HdAssets {
   detail: DataArrayTexture;
   /** Mean linear albedo of each layer, so a texture can tint by detail without changing the paint. */
   means: Vector3[];
+  /** Leaves in the left half, bark in the right. */
+  foliage: Texture;
   soldier: GLTF;
-  rifle: GLTF;
-  /** The Bots' lighter soldier and rifle; a pack kept from before them has neither. */
-  bots: { soldier: GLTF; rifle: GLTF } | null;
+  bots: { soldier: GLTF; rifle: GLTF };
+  /** The Weapons by name, spaces as underscores: grip at the origin, muzzle towards −z, metres. */
+  weapons: Map<string, BufferGeometry>;
+  /** Street things and trees by model name, their fronts towards +x. */
+  things: Map<string, BufferGeometry>;
 }
 
 /** RGBA bytes of a WebP, bottom row first: texture v runs up the image, as its normal map expects. */
@@ -55,10 +62,33 @@ function array(data: Uint8Array, size: number, anisotropy: number): DataArrayTex
   return texture;
 }
 
+/** The foliage atlas, kept as its image so Context Resume can upload it again. */
+async function atlas(data: ArrayBuffer, anisotropy: number): Promise<Texture> {
+  const bitmap = await createImageBitmap(new Blob([data], { type: 'image/png' }), { premultiplyAlpha: 'none' });
+  const texture = new Texture(bitmap);
+  texture.colorSpace = SRGBColorSpace;
+  texture.flipY = false;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.anisotropy = anisotropy;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 const linear = (byte: number) => {
   const c = byte / 255;
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 };
+
+/** Each named mesh of a model file as one geometry, in the file's space. */
+function geometries(gltf: GLTF, into: Map<string, BufferGeometry>) {
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    object.geometry.applyMatrix4(object.matrixWorld);
+    into.set(object.name, object.geometry);
+  });
+  return into;
+}
 
 export async function loadHdAssets(files: Map<string, ArrayBuffer>, anisotropy: number): Promise<HdAssets> {
   const file = (path: string) => {
@@ -99,11 +129,19 @@ export async function loadHdAssets(files: Map<string, ArrayBuffer>, anisotropy: 
   }
   const loader = new GLTFLoader();
   const model = (path: string) => loader.parseAsync(file(path), '');
-  const [soldier, rifle] = await Promise.all([model('models/soldier.glb'), model('models/rifle.glb')]);
-  const bots = files.has('models/bot.glb')
-    ? { soldier: await model('models/bot.glb'), rifle: await model('models/bot-rifle.glb') }
-    : null;
+  const [soldier, bot, rifle, weapons, street, trees] = await Promise.all(
+    ['soldier', 'bot', 'bot-rifle', 'weapons', 'street', 'trees'].map((name) => model(`models/${name}.glb`)),
+  );
   const colours = array(colour, size, anisotropy);
   colours.colorSpace = SRGBColorSpace;
-  return { colour: colours, detail: array(detail, size, anisotropy), means, soldier, rifle, bots };
+  return {
+    colour: colours,
+    detail: array(detail, size, anisotropy),
+    means,
+    foliage: await atlas(file('textures/foliage.png'), anisotropy),
+    soldier,
+    bots: { soldier: bot, rifle },
+    weapons: geometries(weapons, new Map()),
+    things: geometries(trees, geometries(street, new Map())),
+  };
 }

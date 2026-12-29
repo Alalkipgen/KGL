@@ -1,5 +1,6 @@
 /** Everything Wave Survival adds to the picture: Bots, effects and the Weapon in hand. */
 import { magnification, type Combat } from '../sim/combat';
+import type { CombatEvent } from '../sim/events';
 import type { Pose } from './poses';
 import { createBots, type BotFigures } from './bots';
 import type { BlobShadows } from './figure';
@@ -11,6 +12,7 @@ export function createCombatView(shadows: BlobShadows) {
   const fx = createFx();
   const viewModel = createViewModel();
   let zoom = 1;
+  let listener: ((event: CombatEvent) => void) | undefined;
   return {
     get meshes() {
       return [...bots.meshes, ...fx.meshes];
@@ -20,6 +22,11 @@ export function createCombatView(shadows: BlobShadows) {
       bots = figures;
     },
     viewModel,
+    fx,
+    /** HD 3D lights up the world where guns fire and things blow up. */
+    listen(heard: (event: CombatEvent) => void) {
+      listener = heard;
+    },
     /** Turns this frame's events into effects; the caller clears them after sound and HUD read them. */
     events(combat: Combat) {
       fx.from(combat.state.third && !combat.state.scoped);
@@ -27,6 +34,7 @@ export function createCombatView(shadows: BlobShadows) {
       for (let i = 0; i < count; i++) {
         fx.event(list[i]);
         viewModel.event(list[i]);
+        listener?.(list[i]);
       }
     },
     reset() {

@@ -16,7 +16,7 @@ import { builtIndex } from '../detail';
 
 const CELL = 12;
 /** Triangles the casters may hold; the nearest win when a street holds more. */
-const CAPACITY = 36_000;
+const CAPACITY = 48_000;
 /** Metres the centre moves before the casters are gathered again. */
 const STEP = 5;
 /** Road paint and other marks on the ground cast nothing worth drawing. */
@@ -30,9 +30,12 @@ const key = (cx: number, cz: number) => (cx + 512) * 1024 + (cz + 512);
 function cellsOf(geometry: BufferGeometry): Cells {
   const cells: Cells = new Map();
   const position = geometry.getAttribute('position');
+  const anchor = geometry.getAttribute('anchor');
   const at = builtIndex(geometry);
   for (let k = 0; k < geometry.getIndex()!.count; k += 3) {
     const [a, b, c] = [at(k), at(k + 1), at(k + 2)];
+    // Props drawn as 3D models cast their own shadows.
+    if (anchor && anchor.getZ(a) > 0) continue;
     if (Math.max(position.getY(a), position.getY(b), position.getY(c)) < FLOOR) continue;
     const x = (position.getX(a) + position.getX(b) + position.getX(c)) / 3;
     const z = (position.getZ(a) + position.getZ(b) + position.getZ(c)) / 3;

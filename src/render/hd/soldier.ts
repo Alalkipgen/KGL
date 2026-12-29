@@ -1,7 +1,7 @@
 /**
  * A figure in HD 3D, the player's and each Bot's: a rigged soldier who walks and runs from the pack's clips
- * while the arms hold the rifle, placed by inverse kinematics. Crouching bends the legs, lying down tips the
- * whole figure flat.
+ * while the arms hold the Weapon, placed by inverse kinematics. Crouching bends the legs, lying down tips the
+ * whole figure flat. The player's shows the model of the Weapon held.
  */
 import {
   AnimationMixer,
@@ -14,6 +14,8 @@ import {
   Vector3,
   type AnimationAction,
   type AnimationClip,
+  type BufferGeometry,
+  type Material,
   type Object3D,
 } from 'three';
 import { CROUCH_EYE, EYE_HEIGHT, LEAN, PRONE_EYE } from '../../sim/sim-loop';
@@ -21,6 +23,7 @@ import { WEAPONS } from '../../sim/weapons';
 import type { PlayerModel, PlayerPose } from '../player';
 import type { HdAssets } from './assets';
 import { moveWorld, orientWorld, reach, rotateWorld } from './ik';
+import { FORE, modelName, muzzleOf } from './weapons';
 
 /** Bones the code moves after the mixer, so each frame first puts back what the clips wrote. */
 const POSED = [
@@ -49,8 +52,8 @@ const HOLDS = {
   sprint: { right: 0.1, up: -0.2, ahead: 0.2, left: 1.15, tilt: 0.55 },
   prone: { right: 0.12, up: 0.02, ahead: 0.38, left: 0.05, tilt: 0 },
 };
-/** The other hand holds under the handguard, from the rifle's grip, in the rifle's frame. */
-const FORE = new Vector3(-0.035, 0.0, -0.27);
+/** The RPG rides on the shoulder, higher than a rifle. */
+const SHOULDERED = 0.12;
 const UP = new Vector3(0, 1, 0);
 const X = new Vector3(1, 0, 0);
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
@@ -59,15 +62,19 @@ const ease = (from: number, to: number, seconds: number, rate: number) =>
   from + (to - from) * Math.min(1, seconds * rate);
 const KNIFE = WEAPONS.findIndex((weapon) => weapon.name === 'Knife');
 
-export function createSoldier({ soldier, rifle }: HdAssets): PlayerModel {
-  return createFigure(soldier.scene, soldier.animations, rifle.scene);
+export function createSoldier({ soldier, weapons }: HdAssets, material: Material) {
+  return createFigure(soldier.scene, soldier.animations, { weapons, material }) satisfies PlayerModel;
 }
 
 /**
- * Takes over the skeleton in `figure`. `rifle` rides in its right hand; without one, `holder` still marks
- * where it would sit, as the Bots' merged rifle needs.
+ * Takes over the skeleton in `figure`. The Weapons in `arsenal` ride in its right hand, one shown at a
+ * time; without them, `holder` still marks where one would sit, as the Bots' merged rifle needs.
  */
-export function createFigure(figure: Object3D, clips: AnimationClip[], rifle: Object3D | null) {
+export function createFigure(
+  figure: Object3D,
+  clips: AnimationClip[],
+  arsenal: { weapons: ReadonlyMap<string, BufferGeometry>; material: Material } | null,
+) {
   const root = new Group();
   root.rotation.order = 'YXZ';
   root.add(figure);
@@ -93,14 +100,19 @@ export function createFigure(figure: Object3D, clips: AnimationClip[], rifle: Ob
     return mixer.clipAction(clip);
   };
 
-  // The rifle rides the right hand, its place in the hand measured from the pose that points a gun ahead.
+  // The Weapon rides the right hand, its place in the hand measured from the pose that points a gun ahead.
   const holder = new Group();
-  if (rifle) {
-    holder.add(rifle);
-    rifle.traverse((object) => {
-      if (object instanceof Mesh) object.castShadow = object.receiveShadow = true;
-    });
+  const guns = new Map<string, { mesh: Mesh; muzzle: Vector3 }>();
+  for (const [name, geometry] of arsenal?.weapons ?? []) {
+    const mesh = new Mesh(geometry, arsenal!.material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.visible = false;
+    holder.add(mesh);
+    guns.set(name, { mesh, muzzle: muzzleOf(geometry) });
   }
+  let drawn = '';
+  let held = 'M4';
+  const fore = new Vector3();
   const wrist = bone('WristR');
   {
     const pointing = action('Idle_Gun_Pointing').play();
@@ -199,7 +211,7 @@ export function createFigure(figure: Object3D, clips: AnimationClip[], rifle: Ob
         prone,
       );
     const tilt = of('tilt') + look * Math.max(aiming, prone);
-    grip.set(-of('right'), of('up'), of('ahead'));
+    grip.set(-of('right'), of('up') + (held === 'RPG' ? SHOULDERED : 0), of('ahead'));
     // Aiming up or down swings the hold about the chest.
     grip.applyAxisAngle(X, -look * Math.max(aiming, prone)).applyQuaternion(heading);
     grip.add(chest);
@@ -211,7 +223,7 @@ export function createFigure(figure: Object3D, clips: AnimationClip[], rifle: Ob
     pole.set(-1, -0.7, -0.25).applyQuaternion(heading);
     reach(bone('UpperArmR'), bone('LowerArmR'), wrist, handAt, pole);
     orientWorld(wrist, handTurn);
-    target.copy(FORE).applyQuaternion(gun).add(grip);
+    target.copy(fore.fromArray(FORE[held] ?? FORE.M4)).applyQuaternion(gun).add(grip);
     pole.set(0.9, -1, -0.1).applyQuaternion(heading);
     reach(bone('UpperArmL'), bone('LowerArmL'), bone('WristL'), target, pole);
   }
@@ -220,6 +232,14 @@ export function createFigure(figure: Object3D, clips: AnimationClip[], rifle: Ob
     meshes: [root],
     root,
     holder,
+    /** Where the shown Weapon's muzzle is in the world, or false while none shows. */
+    muzzle(out: Vector3): boolean {
+      const shown = guns.get(drawn);
+      if (!shown || !root.visible) return false;
+      holder.updateWorldMatrix(true, false);
+      out.copy(shown.muzzle).applyMatrix4(holder.matrixWorld);
+      return true;
+    },
     hide() {
       root.visible = false;
     },
@@ -291,7 +311,14 @@ export function createFigure(figure: Object3D, clips: AnimationClip[], rifle: Ob
       root.visible = true;
       root.updateMatrixWorld(true);
       heading.setFromAxisAngle(UP, facing);
-      holder.visible = p.weapon !== KNIFE;
+      held = modelName(p.weapon);
+      if (held !== drawn) {
+        const next = guns.get(held);
+        const last = guns.get(drawn);
+        if (last) last.mesh.visible = false;
+        if (next) next.mesh.visible = true;
+        drawn = held;
+      }
       if (fallen) return;
 
       if (legs) rotateWorld(bone('Abdomen'), step.setFromAxisAngle(UP, legs));

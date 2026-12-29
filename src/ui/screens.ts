@@ -72,7 +72,10 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   startUpdate.hidden = pauseUpdate.hidden = true;
 
   const loadingText = el('p', { text: strings.loading });
-  const loading = screen(el('h1', { text: strings.title }), loadingText);
+  const bar = el('progress');
+  bar.max = 1;
+  bar.hidden = true;
+  const loading = screen(el('h1', { text: strings.title }), loadingText, bar);
   const start = screen(
     el('h1', { text: strings.title }),
     el('p', { text: strings.tagline }),
@@ -142,8 +145,11 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   root.append(offlineReady, pauseButton, gear, loading, start, pause, over, settingsScreen, creditsScreen);
 
   return {
-    showLoading(message: string = strings.loading) {
+    /** With `share`, from 0 to 1, a progress bar under the message. */
+    showLoading(message: string = strings.loading, share?: number) {
       loadingText.textContent = message;
+      bar.hidden = share === undefined;
+      bar.value = share ?? 0;
       loading.hidden = false;
     },
     /** A short message over the start screen, gone after a while. */

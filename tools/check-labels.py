@@ -20,8 +20,8 @@ import sys
 
 # The glossary lists the old labels on purpose; this file holds the patterns.
 EXEMPT_FILES = {"tools/check-labels.py", "docs/GLOSSARY.md", "package-lock.json"}
-# Third-party data kept as fetched, generated packs and screenshot baselines.
-EXEMPT_DIRS = ("data/raw/", "public/packs/", "tests/e2e/baselines/")
+# Third-party data kept as fetched (map data and base64 models), generated packs and screenshot baselines.
+EXEMPT_DIRS = ("data/raw/", "public/packs/", "tests/e2e/baselines/", "tools/hd-pack/models/")
 BINARY_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".svg", ".glb", ".bin", ".gz",
               ".zip", ".woff", ".woff2", ".ttf", ".otf", ".mp3", ".ogg", ".wav", ".pdf")
 

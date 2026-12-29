@@ -1,17 +1,20 @@
-/** A warm afternoon sun from the south-east and the sky's bounce, its shadow map following the view. */
+/** The golden-hour sun from the west-south-west, the cool sky's bounce, and a shadow map following the view. */
 import { DirectionalLight, HemisphereLight, Vector3, type Object3D, type PerspectiveCamera } from 'three';
 
-/** From the same side as the Baked Lighting of Classic. */
-const SUN = new Vector3(0.8, 1.15, 0.62).normalize();
+/** Towards the sun, 28° up. Lit walls face west and south, and streets get long shadows. */
+export const SUN = new Vector3(-0.94, 0.53, 0.34).normalize();
+export const SUN_COLOUR = 0xffc680;
+export const SKY_FILL = 0x7faee8;
+export const GROUND_BOUNCE = 0x5c4632;
 /** Half the side of the ground the shadow map covers, metres. */
-export const SHADOW_HALF = 28;
-const MAP_SIZE = 1024;
+export const SHADOW_HALF = 32;
+const MAP_SIZE = 2048;
 /** Metres the covered square sits ahead of the camera, where the player looks. */
 const AHEAD = 16;
 const BACK = 70;
 
 export function createSun() {
-  const sun = new DirectionalLight(0xffdfb8, 2.9);
+  const sun = new DirectionalLight(SUN_COLOUR, 3.6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(MAP_SIZE, MAP_SIZE);
   const box = sun.shadow.camera;
@@ -21,9 +24,9 @@ export function createSun() {
   box.far = BACK * 2;
   // Layer 1 holds the shadow casters that only the shadow map draws.
   box.layers.enable(1);
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.05;
-  const sky = new HemisphereLight(0xc3d6ee, 0x97785a, 1.5);
+  sun.shadow.bias = -0.0002;
+  sun.shadow.normalBias = 0.04;
+  const sky = new HemisphereLight(SKY_FILL, GROUND_BOUNCE, 0.8);
 
   const right = new Vector3().crossVectors(new Vector3(0, 1, 0), SUN).normalize();
   const up = new Vector3().crossVectors(SUN, right);

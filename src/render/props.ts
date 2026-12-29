@@ -22,6 +22,7 @@ import {
 import type { Piece } from "./detail";
 import { CELL, COLUMNS, ROWS } from "./leaves";
 import { streetModels } from "./street";
+import { SWAP_MODELS, swapReach, type Swapped } from "./swap";
 import { empty, type Template } from "./template";
 
 type Vec = [number, number, number];
@@ -463,6 +464,9 @@ interface Instance {
   green: number;
   /** Drawn only near the camera. */
   detail?: boolean;
+  /** The prop kind and variant, for HD 3D's models. */
+  kind?: number;
+  variant?: number;
 }
 
 /** Landmarks, seen from across town. */
@@ -490,6 +494,8 @@ function instances(
         template,
         turn: heading,
         detail: !ALWAYS_DRAWN.has(kind),
+        kind,
+        variant: prop.getY(i),
       });
       continue;
     }
@@ -508,16 +514,22 @@ function instances(
       // Some plants drier and yellower, some darker.
       red: 0.82 + 0.4 * ((tint * 3) % 1),
       green: 0.85 + 0.3 * tint,
+      kind,
     });
   }
   return found;
 }
 
-/** All props of one points node as one geometry, its detail at the end of the index. */
+/**
+ * All props of one points node as one geometry, its detail at the end of the index. With `swaps`, each
+ * prop that HD 3D draws as a model is listed there, and its vertices carry an `anchor`: its place in
+ * sixteenths of a metre and its reach in metres.
+ */
 export function propGeometry(
   points: BufferGeometry,
   templates = buildTemplates(),
   street = streetModels(),
+  swaps?: Swapped[],
 ): { geometry: BufferGeometry; pieces: Piece[] } {
   const placed = instances(points, templates, street).sort(
     (a, b) => Number(a.detail) - Number(b.detail),
@@ -534,11 +546,18 @@ export function propGeometry(
   const colours = new Uint8Array(vertices * 4);
   const uvs = new Uint16Array(vertices * 2);
   const index = new Uint32Array(indices);
+  const anchors = swaps && new Int16Array(vertices * 3);
   let v = 0;
   let k = 0;
-  for (const { template, x, z, scale, turn, red, green } of placed) {
+  for (const { template, x, z, scale, turn, red, green, kind, variant = 0 } of placed) {
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     const first = v;
+    if (anchors && kind !== undefined && SWAP_MODELS[kind]) {
+      swaps.push({ kind, x, z, scale, turn, red, green, variant });
+      for (let n = first; n < first + template.codes.length; n++) {
+        anchors.set([Math.round(x * 16), Math.round(z * 16), swapReach(kind)], n * 3);
+      }
+    }
     const { positions: from, colours: colour, uvs: uv, normals } = template;
     template.codes.forEach((code, n) => {
       // Solid things are lit by the Baked Lighting sun once their heading is known.
@@ -583,6 +602,7 @@ export function propGeometry(
   geometry.setAttribute("position", new BufferAttribute(positions, 3));
   geometry.setAttribute("color", new BufferAttribute(colours, 4, true));
   geometry.setAttribute("leaf", new BufferAttribute(uvs, 2, true));
+  if (anchors) geometry.setAttribute("anchor", new BufferAttribute(anchors, 3));
   geometry.setIndex(new BufferAttribute(index, 1));
   const pieces = placed
     .filter(({ detail }) => detail)
@@ -653,6 +673,12 @@ function join(
   const uvs = new Uint16Array((pa.count + pb.count) * 2);
   uvs.set(b.getAttribute("leaf").array as Uint16Array, pa.count * 2);
   geometry.setAttribute("leaf", new BufferAttribute(uvs, 2, true));
+  const anchor = b.getAttribute("anchor");
+  if (anchor) {
+    const anchors = new Int16Array((pa.count + pb.count) * 3);
+    anchors.set(anchor.array as Int16Array, pa.count * 3);
+    geometry.setAttribute("anchor", new BufferAttribute(anchors, 3));
+  }
   geometry.setIndex(new BufferAttribute(index, 1));
   return geometry;
 }
@@ -670,12 +696,13 @@ const length = (pieces: Piece[]) =>
 
 /**
  * Replaces each `props-c-r` points node with its props merged into the mesh of `chunk-c-r`, adding their
- * detail to `detail`, which already holds that of the chunks.
+ * detail to `detail`, which already holds that of the chunks. With `swaps`, see `propGeometry`.
  */
 export function addProps(
   scene: Object3D,
   material: Material,
   detail = new Map<Mesh, Piece[]>(),
+  swaps?: Swapped[],
 ) {
   const templates = buildTemplates();
   const street = streetModels();
@@ -683,7 +710,7 @@ export function addProps(
     (node): node is Points => node instanceof Points,
   );
   for (const node of nodes) {
-    const { geometry, pieces } = propGeometry(node.geometry, templates, street);
+    const { geometry, pieces } = propGeometry(node.geometry, templates, street, swaps);
     const name = node.name.replace("props", "chunk");
     const mesh = firstMesh(scene.children.find((child) => child.name === name));
     if (mesh) {

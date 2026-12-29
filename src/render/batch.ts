@@ -49,6 +49,7 @@ export function createBatch(vertices: number, material: Material) {
     mesh,
     vertex,
     room,
+    /** Uses no `this`, so it can be passed on by itself. */
     triangle(a: number, b: number, c: number) {
       index[ni++] = a;
       index[ni++] = b;

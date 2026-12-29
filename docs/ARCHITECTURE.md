@@ -225,21 +225,35 @@ Two runs on the same Raw Map Data produce byte-identical packs; the `map` job ch
 
 ## HD 3D
 
-Classic starts as always; then, if HD 3D is the Graphics Mode (the setting, or `?hd=1`), the HD Pack is
-loaded (from the cache, else the network) before the start screen, and `src/render/hd` upgrades the scene
-once: chunk meshes get byte normals and a `MeshStandardMaterial` that picks one PBR layer per Surface Code,
-while solid Street Things keep their own paint; the Ground Raster mesh is replaced by one plane whose 2048² road, earth and water mask is drawn from the
-World Pack; a sun with a 1024² shadow map follows the view; Shadow Casters copy the near chunk triangles
-into the shadow pass, reading each index as built so Street Detail casts too; and the HD Soldier replaces
-the Player Figure and hides the Blob Shadows. The soldier holds the rifle by
-two-bone IK over its Idle, Walk, Run and Death clips.
+HD 3D is the default Graphics Mode; `?hd=0`, or Classic picked in Settings, turns it off. The start loads
+the Classic city, then the HD Pack (from the Cache API, else the network, under a progress bar), and
+`src/render/hd` upgrades the scene once, compiling its shaders before play. If the pack cannot load, or the
+phone cannot draw float render targets, the game says so and stays Classic. Changing the Graphics Mode
+reloads the page.
 
-HD Bots (`hd/crowd.ts`) replace the Classic Bots with one `InstancedMesh` of the pack's lighter soldier, its
-rifle moved into the right wrist's bind space. Each Bot has its own copy of the soldier's skeleton, posed by
-the same code as the player's; its bone matrices go to one row of a float `DataTexture` that a patched
-`MeshStandardMaterial` skins from, and a second instanced mesh draws the round shadows. Shaders are compiled
-before play. The Viewmodel stays as in Classic. If the pack cannot load, the game says so and stays Classic.
-Changing the Graphics Mode reloads the page.
+- **Surfaces.** Chunk meshes get byte normals and a `MeshStandardMaterial` that picks one PBR layer per
+  Surface Code; walls darken where they meet the ground, windows and zinc roofs mirror the sky. The Ground
+  Raster mesh gives way to one plane whose 2048² road, earth and water mask is drawn from the World Pack, the
+  stream rippling with time.
+- **Light and frame.** A sun with a 2048² texel-snapped shadow map over 64 m, a sky fill, and a `PMREMGenerator`
+  environment of the golden sky (baked again after Context Resume). `hd/post.ts` draws into a half-float MSAA
+  target, blurs what is brighter than white at half and quarter size, adds it back and tone maps with ACES.
+- **Models.** As the city loads, Street Things and trees that a model replaces are marked with an `anchor`
+  attribute (`render/swap.ts`). Within reach of a shared centre the HD material folds them away, and
+  `hd/things.ts` draws instanced models on the same spots, lighter `_far` copies past 40 m; Shield Walls are
+  sandbags. `hd/grass.ts` places instanced tufts around the camera from the ground mask.
+- **Soldiers and Weapons.** The HD Soldier replaces the Player Figure and hides the Blob Shadows. It holds
+  the model of the Weapon in hand by two-bone IK over its Idle, Walk, Run and Death clips, and the Viewmodel
+  draws the same models with lit hands. HD Bots (`hd/crowd.ts`) replace the Classic Bots with one
+  `InstancedMesh`: each Bot has its own copy of the soldier's skeleton, posed by the same code, its bone
+  matrices one row of a float `DataTexture` that a patched `MeshStandardMaterial` skins from. Bots within
+  40 m cast sun shadows; farther ones get a round shadow from a second instanced mesh.
+- **Effects.** A point light flashes at the muzzle or blast (`hd/flash.ts`). Muzzle flames (`muzzle-flame.ts`,
+  both modes), tracers and blasts are fire-coloured and partly cover what is behind, so they stay orange; HD 3D
+  draws them only a little brighter than white, since the tone mapping turns anything brighter into white, and
+  adds dust where shots strike.
+- **Shadow Casters** copy the near chunk triangles into the shadow pass, reading each index as built so
+  Street Detail casts too, and leaving out the anchored ones the models replace.
 
 ## PWA
 
