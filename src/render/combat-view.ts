@@ -1,17 +1,23 @@
 /** Everything Wave Survival adds to the picture: Bots, effects and the Weapon in hand. */
 import { magnification, type Combat } from '../sim/combat';
 import type { Pose } from './poses';
-import { createBots } from './bots';
+import { createBots, type BotFigures } from './bots';
 import { createFx } from './fx';
 import { createViewModel } from './viewmodel';
 
 export function createCombatView() {
-  const bots = createBots();
+  let bots = createBots();
   const fx = createFx();
   const viewModel = createViewModel();
   let zoom = 1;
   return {
-    meshes: [...bots.meshes, ...fx.meshes],
+    get meshes() {
+      return [...bots.meshes, ...fx.meshes];
+    },
+    /** Draws the Bots as HD 3D figures instead. Call before the view adds the meshes. */
+    useBots(figures: BotFigures) {
+      bots = figures;
+    },
     viewModel,
     /** Turns this frame's events into effects; the caller clears them after sound and HUD read them. */
     events(combat: Combat) {
@@ -27,7 +33,7 @@ export function createCombatView() {
     },
     /** Moves everything on by `seconds` and returns the magnification the camera should have now. */
     update(combat: Combat, seconds: number, eye: Pose, camera: Pose): number {
-      bots.update(combat.bots);
+      bots.update(combat.bots, seconds, camera);
       fx.update(combat, seconds, camera.x, camera.y, camera.z, camera.yaw);
       viewModel.update(combat.state, seconds, eye.x, eye.z);
       const aimed = magnification(combat.state);
@@ -39,7 +45,7 @@ export function createCombatView() {
     hide(combat: Combat) {
       zoom = 1;
       fx.reset();
-      bots.update(combat.bots);
+      bots.update(combat.bots, 0);
       fx.update(combat, 0, 0, 0, 0, 0);
       viewModel.hide();
     },

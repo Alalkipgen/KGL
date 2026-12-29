@@ -221,8 +221,14 @@ once: chunk meshes get byte normals and a `MeshStandardMaterial` that picks one 
 the Ground Raster mesh is replaced by one plane whose 2048² road, earth and water mask is drawn from the
 World Pack; a sun with a 1024² shadow map follows the view; Shadow Casters copy the near chunk triangles
 into the shadow pass; and the HD Soldier replaces the Player Figure. The soldier holds the rifle by
-two-bone IK over its Idle, Walk, Run and Death clips. Bots and the Viewmodel stay as in Classic. If the
-pack cannot load, the game says so and stays Classic. Changing the Graphics Mode reloads the page.
+two-bone IK over its Idle, Walk, Run and Death clips.
+
+HD Bots (`hd/crowd.ts`) replace the box Bots with one `InstancedMesh` of the pack's lighter soldier, its
+rifle moved into the right wrist's bind space. Each Bot has its own copy of the soldier's skeleton, posed by
+the same code as the player's; its bone matrices go to one row of a float `DataTexture` that a patched
+`MeshStandardMaterial` skins from, and a second instanced mesh draws the round shadows. Shaders are compiled
+before play. The Viewmodel stays as in Classic. If the pack cannot load, the game says so and stays Classic.
+Changing the Graphics Mode reloads the page.
 
 ## PWA
 

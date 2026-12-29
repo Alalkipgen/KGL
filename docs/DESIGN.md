@@ -176,6 +176,9 @@ The same town and game as Classic, lit and textured like a modern mobile shooter
 - **HD Soldier.** A rigged soldier in a teal jacket, dark vest and helmet, holding a rifle: low ready,
   raised while aiming or just after firing, across the chest while sprinting, crouched and prone. The knife
   hides the rifle; every gun uses the one rifle model for now.
+- **HD Bots.** Soldiers like the player's, in khaki with black gear, a helmet, a face and a rifle; orange
+  helmet and arm bands pick them out, and each kind tints the jacket. They aim when they see the player,
+  walk, run and fall.
 - **Settings.** A Graphics row, Classic or HD 3D, with "Download HD (x MB)" and its progress until the pack
   is on the phone.
 

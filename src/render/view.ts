@@ -165,6 +165,10 @@ export function createView(canvas: HTMLCanvasElement) {
       scene.add(...view.meshes);
       view.viewModel.resize(camera.aspect);
     },
+    /** Compiles every material now, so HD 3D does not stall as the first Bots come into view. */
+    warm() {
+      renderer.compile(scene, camera);
+    },
     /** Three.js's own draw call and triangle counters of the last frame, without a new object. */
     drawn: () => renderer.info.render,
     /** Writes the eye position and the unit view direction, for the Look Probe. */

@@ -1,6 +1,7 @@
 /**
- * The player in HD 3D: a rigged soldier who walks and runs from the pack's clips while the arms hold the
- * rifle, placed by inverse kinematics. Crouching bends the legs, lying down tips the whole figure flat.
+ * A figure in HD 3D, the player's and each Bot's: a rigged soldier who walks and runs from the pack's clips
+ * while the arms hold the rifle, placed by inverse kinematics. Crouching bends the legs, lying down tips the
+ * whole figure flat.
  */
 import {
   AnimationMixer,
@@ -12,6 +13,7 @@ import {
   SkinnedMesh,
   Vector3,
   type AnimationAction,
+  type AnimationClip,
   type Object3D,
 } from 'three';
 import { CROUCH_EYE, EYE_HEIGHT, LEAN, PRONE_EYE } from '../../sim/sim-loop';
@@ -58,9 +60,16 @@ const ease = (from: number, to: number, seconds: number, rate: number) =>
 const KNIFE = WEAPONS.findIndex((weapon) => weapon.name === 'Knife');
 
 export function createSoldier({ soldier, rifle }: HdAssets): PlayerModel {
+  return createFigure(soldier.scene, soldier.animations, rifle.scene);
+}
+
+/**
+ * Takes over the skeleton in `figure`. `rifle` rides in its right hand; without one, `holder` still marks
+ * where it would sit, as the Bots' merged rifle needs.
+ */
+export function createFigure(figure: Object3D, clips: AnimationClip[], rifle: Object3D | null) {
   const root = new Group();
   root.rotation.order = 'YXZ';
-  const figure = soldier.scene;
   root.add(figure);
   const bones = new Map<string, Object3D>();
   figure.traverse((object) => {
@@ -79,17 +88,19 @@ export function createSoldier({ soldier, rifle }: HdAssets): PlayerModel {
 
   const mixer = new AnimationMixer(figure);
   const action = (name: string): AnimationAction => {
-    const clip = soldier.animations.find((c) => c.name === name);
+    const clip = clips.find((c) => c.name === name);
     if (!clip) throw new Error(`The soldier has no ${name} clip`);
     return mixer.clipAction(clip);
   };
 
   // The rifle rides the right hand, its place in the hand measured from the pose that points a gun ahead.
   const holder = new Group();
-  holder.add(rifle.scene);
-  rifle.scene.traverse((object) => {
-    if (object instanceof Mesh) object.castShadow = object.receiveShadow = true;
-  });
+  if (rifle) {
+    holder.add(rifle);
+    rifle.traverse((object) => {
+      if (object instanceof Mesh) object.castShadow = object.receiveShadow = true;
+    });
+  }
   const wrist = bone('WristR');
   {
     const pointing = action('Idle_Gun_Pointing').play();
@@ -207,6 +218,8 @@ export function createSoldier({ soldier, rifle }: HdAssets): PlayerModel {
 
   return {
     meshes: [root],
+    root,
+    holder,
     hide() {
       root.visible = false;
     },

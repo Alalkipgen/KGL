@@ -93,10 +93,11 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 |---|---|---|
 | Graphics Mode | Classic or HD 3D, picked on the Settings Screen or with `?hd=1` / `?hd=0`; changing it restarts | `src/render/graphics-mode.ts` |
 | Classic | The default, precached city: unlit with Baked Lighting and box figures | `src/render/` |
-| HD 3D | Opt-in mode with PBR surfaces, a real sun with shadows and the HD Soldier | `src/render/hd/` |
+| HD 3D | Opt-in mode with PBR surfaces, a real sun with shadows, the HD Soldier and HD Bots | `src/render/hd/` |
 | HD Pack | The CC0 models and textures of HD 3D, downloaded on request into the Cache API | `public/hd-pack/v1/` |
 | HD Pack Builder | Builds the HD Pack from its pinned sources; run by the `HD Pack` workflow | `tools/hd-pack/` |
 | HD Soldier | The Player Figure of HD 3D: a rigged soldier holding a rifle | `src/render/hd/soldier.ts` |
+| HD Bots | The Bots of HD 3D: lighter rigged soldiers, all drawn in one instanced call | `src/render/hd/crowd.ts` |
 | HD Ground | HD 3D's PBR ground plane with a road, earth and water mask drawn from the World Pack | `src/render/hd/ground.ts` |
 | Shadow Casters | The chunk triangles near the player, drawn only into the sun's shadow map | `src/render/hd/casters.ts` |
 

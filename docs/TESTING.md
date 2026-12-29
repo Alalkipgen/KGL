@@ -87,8 +87,9 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
 - Context Resume: `loseContext()` shows Pause; restore and tap redraw a non-blank frame.
 - HD 3D: `?hd=1` boots it, four third-person views (`stand(name)` hook) stay within budget, and it survives
   a lost context. Classic asks for nothing of the HD Pack; Settings downloads it, switches to HD 3D and back.
-- Graphics Comparison: the same views in Classic and HD 3D side by side, with draw calls, triangles and a
-  short Bench Walk of each, written to `compare-report/` (the `compare-report` artefact).
+- Graphics Comparison: the same views and the same moment of a battle (the frame loop held, so the same sim
+  steps run) in Classic and HD 3D side by side, with draw calls, triangles and a short Bench Walk of each,
+  written to `compare-report/` (the `compare-report` artefact). The HD 3D battle stays within budget.
 - No console errors in the run.
 - FPS is never budgeted here: SwiftShader speed says nothing about a phone. The Graphics Comparison's
   frame times only compare the two modes on the same CPU.

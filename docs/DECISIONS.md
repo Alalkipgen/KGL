@@ -156,8 +156,13 @@ line here in the same pull request as the code; replaced lines stay in git histo
   twice. Why: PCF soft shadows are gone from the pinned `three`. (2026-12-29)
 - **Shadow Casters.** Only the chunk triangles near the player are copied into the shadow pass. Why: casting
   whole 250 m chunks would double the triangles drawn. (2026-12-29)
-- **Bots stay boxes in HD 3D** until the look is approved. Draw calls stay ≤ 25 and triangles ≤ 200k with
-  the shadow pass counted. (2026-12-29)
+- **HD Bots.** In HD 3D each Bot is a lighter copy (about 1,800 triangles) of the HD Soldier with its rifle
+  merged in: khaki, with orange helmet and arm bands like the box Bots and a face in place of the visor. All
+  of them are one instanced draw, each Bot's bone matrices a row of a float texture, posed by the HD
+  Soldier's own code; Bots out of view are skipped and far ones posed every second or fourth frame. A round
+  soft shadow lies under each instead of a sun shadow, and they show a little of their colour even in shade.
+  Why: the owner found the box Bots unlike people; draw calls stay ≤ 25 and triangles ≤ 200k with the shadow
+  pass counted. (2026-12-29)
 
 ## Input and UI
 
@@ -207,8 +212,8 @@ line here in the same pull request as the code; replaced lines stay in git histo
 
 - **App:** `three`, `vite`, `vite-plugin-pwa` (with `workbox-window`), TypeScript.
 - **Map Builder:** `earcut`, `polygon-clipping`, `sharp`, `@gltf-transform/core`.
-- **HD Pack Builder:** `@gltf-transform/core` and `sharp`, both already in use, and the system `unzip` of the
-  CI runner. (2026-12-29)
+- **HD Pack Builder:** `@gltf-transform/core` and `sharp`, both already in use, `meshoptimizer` to lighten
+  the HD Bots' copies, and the system `unzip` of the CI runner. (2026-12-29)
 - **Tests and delivery:** `vitest`, `@playwright/test`, `wrangler`.
 - **Tooling.** `@types/three` and `@types/node` for type-checking; `eslint` with `typescript-eslint` for
   the module import rules; `workbox-build` as `vite-plugin-pwa`'s required peer. TypeScript stays on 6.0

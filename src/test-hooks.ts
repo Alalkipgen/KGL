@@ -25,6 +25,8 @@ export interface TestHooks {
   player: () => { x: number; z: number; yaw: number; pitch: number; blocked: boolean };
   /** Exactly `steps` sim steps with what is held right now, then one drawn frame. */
   step: (steps: number) => void;
+  /** Turns the player to a Bot and draws the view; returns its distance in metres, or null without one. */
+  face: () => number | null;
   /** The battle, as far as tests need it. */
   battle: () => {
     status: string;
@@ -89,6 +91,18 @@ export function installTestHooks(
       return { x, z, yaw, pitch, blocked: query.isBlocked(x, z, 0.35) };
     },
     step: walk.step,
+    face: () => {
+      const { bots } = walk.combat();
+      const { x, z } = walk.player;
+      const away = (bot: { x: number; z: number }) => Math.hypot(bot.x - x, bot.z - z);
+      // One that sees the player is in plain view; else the nearest.
+      const best = bots
+        .filter((bot) => bot.alive)
+        .sort((a, b) => Number(b.visible) - Number(a.visible) || away(a) - away(b))[0];
+      if (!best) return null;
+      walk.stand({ x, y: 0, z, yaw: Math.atan2(x - best.x, z - best.z), pitch: 0 });
+      return away(best);
+    },
     battle: () => {
       const combat = walk.combat();
       const { state, bots } = combat;

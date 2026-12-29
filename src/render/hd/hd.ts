@@ -1,6 +1,6 @@
 /**
- * HD 3D, loaded only when the player picks it: real textures, a real sun with shadows and the rigged
- * soldier, on the same town and the same game as Classic.
+ * HD 3D, loaded only when the player picks it: real textures, a real sun with shadows and rigged soldiers,
+ * the player's and the Bots', on the same town and the same game as Classic.
  */
 import {
   InterleavedBuffer,
@@ -12,10 +12,12 @@ import {
   type Material,
 } from 'three';
 import type { WorldData } from '../../world/world-pack';
+import type { BotFigures } from '../bots';
 import type { PlayerModel } from '../player';
 import type { View } from '../view';
 import { loadHdAssets } from './assets';
 import { createCasters } from './casters';
+import { createCrowd } from './crowd';
 import { hdGround } from './ground';
 import { hdCityMaterial, leafDepthMaterial } from './materials';
 import { createSoldier } from './soldier';
@@ -52,9 +54,15 @@ function addNormals(geometry: BufferGeometry) {
   geometry.setAttribute('normal', new InterleavedBufferAttribute(new InterleavedBuffer(bytes, 4), 3, 0, true));
 }
 
-/** Turns the Classic scene into HD 3D and returns the player's figure to draw in it. */
-export async function enterHd(view: View, world: WorldData, files: Map<string, ArrayBuffer>): Promise<PlayerModel> {
+/** Turns the Classic scene into HD 3D and returns the figures to draw in it. */
+export async function enterHd(
+  view: View,
+  world: WorldData,
+  files: Map<string, ArrayBuffer>,
+): Promise<{ figure: PlayerModel; bots: BotFigures | null }> {
   const assets = await loadHdAssets(files, view.anisotropy);
+  // The Bots copy the soldier's skeleton before the player's figure takes it over.
+  const bots = assets.bots && createCrowd(assets.soldier, assets.bots);
   const soldier = createSoldier(assets);
   view.upgrade(({ renderer, scene, chunks, ground }) => {
     const classic = chunks[0].material as Material;
@@ -79,5 +87,5 @@ export async function enterHd(view: View, world: WorldData, files: Map<string, A
     renderer.shadowMap.type = PCFShadowMap;
     return (camera) => casters.follow(sun.follow(camera));
   });
-  return soldier;
+  return { figure: soldier, bots };
 }

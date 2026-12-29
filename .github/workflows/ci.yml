@@ -353,7 +353,7 @@ jobs:
         run: |
           {
             printf '<!-- graphics-compare -->\n## Classic and HD 3D at `%s`\n\n' "${KGL_COMMIT::7}"
-            for VIEW in market spawn busy alley; do
+            for VIEW in battle market spawn busy alley; do
               printf '![%s](%s/ci/compare/%s.png)\n\n' "$VIEW" "$URL" "$VIEW"
             done
             cat compare-report/compare.md

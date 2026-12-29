@@ -8,11 +8,13 @@ import {
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
+  type Object3D,
   Quaternion,
   Vector3,
 } from 'three';
 import { MAX_BOTS, type Bot } from '../sim/combat';
 import { CUBE, FACE_LIGHT } from './batch';
+import type { Pose } from './poses';
 
 /** Half sizes, centre and colour of one box. */
 export type Part = [w: number, h: number, d: number, x: number, y: number, z: number, colour: number];
@@ -76,16 +78,22 @@ const LEG: Part[] = [
   [0.19, 0.14, 0.28, 0, -0.73, -0.04, METAL],
 ];
 
+/** Draws the Bots of a fight. */
+export interface BotFigures {
+  meshes: Object3D[];
+  update(bots: readonly Bot[], seconds: number, camera?: Pose): void;
+}
+
 /** Tints and sizes of the BOT_KINDS: rifle, rusher, heavy and marksman. */
-const TINTS = [
+export const KIND_TINTS = [
   new Color(1, 1, 1),
   new Color(1.5, 0.75, 0.6),
   new Color(0.75, 0.85, 1.3),
   new Color(0.75, 1.25, 0.65),
 ];
-const SIZES = [1, 0.95, 1.16, 1];
+export const KIND_SIZES = [1, 0.95, 1.16, 1];
 
-export function createBots() {
+export function createBots(): BotFigures {
   const material = new MeshBasicMaterial({ vertexColors: true });
   const body = new InstancedMesh(boxes(BODY), material, MAX_BOTS);
   const legs = new InstancedMesh(boxes(LEG), material, MAX_BOTS * 2);
@@ -93,7 +101,7 @@ export function createBots() {
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     mesh.frustumCulled = false;
     mesh.count = 0;
-    for (let i = 0; i < mesh.instanceMatrix.count; i++) mesh.setColorAt(i, TINTS[0]);
+    for (let i = 0; i < mesh.instanceMatrix.count; i++) mesh.setColorAt(i, KIND_TINTS[0]);
   }
   const world = new Matrix4();
   const local = new Matrix4();
@@ -112,7 +120,7 @@ export function createBots() {
       for (let i = 0; i < bots.length; i++) {
         const bot = bots[i];
         if (!bot.alive && bot.dying < 0) continue;
-        const scale = SIZES[bot.kind];
+        const scale = KIND_SIZES[bot.kind];
         // A dead bot topples backwards, then sinks.
         const fall = bot.alive ? 0 : Math.min(Math.PI / 2, bot.dying * 5);
         const sink = bot.alive ? 0 : Math.max(0, bot.dying - 1.3) * 0.7;
@@ -121,14 +129,14 @@ export function createBots() {
         at.set(bot.x, 0.1 * (fall / (Math.PI / 2)) - sink, bot.z);
         world.compose(at, turn, size.set(scale, scale, scale));
         body.setMatrixAt(n, world);
-        body.setColorAt(n, TINTS[bot.kind]);
+        body.setColorAt(n, KIND_TINTS[bot.kind]);
         const swing = bot.alive ? Math.sin(bot.stride * 3.6) * 0.65 : 0;
         for (let side = 0; side < 2; side++) {
           euler.set(side ? swing : -swing, 0, 0);
           local.makeRotationFromEuler(euler);
           local.setPosition(side ? 0.12 : -0.12, 0.8, 0);
           legs.setMatrixAt(n * 2 + side, local.premultiply(world));
-          legs.setColorAt(n * 2 + side, TINTS[bot.kind]);
+          legs.setColorAt(n * 2 + side, KIND_TINTS[bot.kind]);
         }
         n++;
       }

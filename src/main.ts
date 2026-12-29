@@ -334,7 +334,9 @@ function run(view: View) {
       loading(0);
       const files = await hdPack.load(loading);
       const { enterHd } = await import('./render/hd/hd');
-      figure = await enterHd(view, loaded, files);
+      const hd = await enterHd(view, loaded, files);
+      figure = hd.figure;
+      if (hd.bots) combatView.useBots(hd.bots);
       graphics = 'hd';
     } catch (error) {
       console.error(error);
@@ -349,6 +351,7 @@ function run(view: View) {
       if (chosen === 'hd') await enterHd(loaded);
       view.add(...figure.meshes);
       view.addCombat(combatView);
+      if (graphics === 'hd') view.warm();
       hud.setGround(city.ground.image as ImageBitmap);
       // Play starts at the Spawn Point beside Tamu Market.
       const away = (s: { x: number; z: number }) => Math.hypot(s.x - POSES.spawn.x, s.z - POSES.spawn.z);

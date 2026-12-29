@@ -23,6 +23,8 @@ export interface HdAssets {
   means: Vector3[];
   soldier: GLTF;
   rifle: GLTF;
+  /** The Bots' lighter soldier and rifle; a pack kept from before them has neither. */
+  bots: { soldier: GLTF; rifle: GLTF } | null;
 }
 
 /** RGBA bytes of a WebP, bottom row first: texture v runs up the image, as its normal map expects. */
@@ -96,10 +98,12 @@ export async function loadHdAssets(files: Map<string, ArrayBuffer>, anisotropy: 
     means.push(sum.divideScalar(size * size));
   }
   const loader = new GLTFLoader();
-  const [soldier, rifle] = await Promise.all(
-    ['models/soldier.glb', 'models/rifle.glb'].map((path) => loader.parseAsync(file(path), '')),
-  );
+  const model = (path: string) => loader.parseAsync(file(path), '');
+  const [soldier, rifle] = await Promise.all([model('models/soldier.glb'), model('models/rifle.glb')]);
+  const bots = files.has('models/bot.glb')
+    ? { soldier: await model('models/bot.glb'), rifle: await model('models/bot-rifle.glb') }
+    : null;
   const colours = array(colour, size, anisotropy);
   colours.colorSpace = SRGBColorSpace;
-  return { colour: colours, detail: array(detail, size, anisotropy), means, soldier, rifle };
+  return { colour: colours, detail: array(detail, size, anisotropy), means, soldier, rifle, bots };
 }

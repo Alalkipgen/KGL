@@ -1,8 +1,8 @@
 // HD 3D: it boots from `?hd=1`, stays within budget, the Settings Screen downloads it and switches back,
-// and it is compared with Classic on the same third-person views.
+// and it is compared with Classic on the same third-person views and on the same moment of a battle.
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import { boot, collectErrors, startPreview } from './helpers';
 
@@ -76,15 +76,36 @@ function sizes() {
   return { precache, pack: pack.bytes };
 }
 
+/**
+ * A wave under way, stopped where the Bots have closed in. The frame loop is held, so only these sim steps
+ * run and the Bots stand on the same spots in both modes. Returns what drawing it cost.
+ */
+async function toBattle(page: Page) {
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+  });
+  await page.getByRole('button', { name: 'Easy' }).tap();
+  for (let k = 0; k < 40; k++) {
+    await page.evaluate(() => window.__kgl!.step(120));
+    const battle = await page.evaluate(() => window.__kgl!.battle());
+    if ((battle.nearest?.away ?? Infinity) < 15) break;
+  }
+  expect(await page.evaluate(() => window.__kgl!.face())).toBeLessThan(15);
+  return page.evaluate(() => {
+    window.__kgl!.step(1);
+    return window.__kgl!.stats();
+  });
+}
+
 const label = (text: string) =>
   Buffer.from(
     `<svg width="180" height="44"><rect width="180" height="44" rx="8" fill="#000" fill-opacity="0.6"/>` +
       `<text x="90" y="30" font-family="sans-serif" font-size="22" fill="#fff" text-anchor="middle">${text}</text></svg>`,
   );
 
-// Writes compare-report/: the same third-person views side by side, and what each mode costs.
+// Writes compare-report/: the same views and battle side by side, and what each mode costs.
 test('Classic and HD 3D side by side, with their costs', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   mkdirSync('compare-report', { recursive: true });
   const shots: Record<string, Buffer[]> = {};
   const costs: { calls: number[]; triangles: number[]; p50: number; p95: number }[] = [];
@@ -101,6 +122,15 @@ test('Classic and HD 3D side by side, with their costs', async ({ browser }) => 
       cost.triangles.push(stats.triangles);
       (shots[name] ??= []).push(await page.screenshot());
     }
+    await boot(page, `${server.url}/?e2e=1&hd=${hd}`);
+    const battle = await toBattle(page);
+    cost.calls.push(battle.calls);
+    cost.triangles.push(battle.triangles);
+    // A full third-person view of a battle holds the budgets too.
+    expect(battle.calls).toBeLessThanOrEqual(25);
+    expect(battle.triangles).toBeLessThanOrEqual(200_000);
+    await page.addStyleTag({ content: '#ui { display: none !important }' });
+    (shots.battle ??= []).push(await page.screenshot());
     await boot(page, `${server.url}/?e2e=1&hd=${hd}&bench=1&benchSeconds=${BENCH}`);
     await page.getByRole('button', { name: 'Tap to Start' }).tap();
     await expect(page.getByRole('heading', { name: 'Bench Walk done' })).toBeVisible({ timeout: 90_000 });
@@ -132,7 +162,7 @@ test('Classic and HD 3D side by side, with their costs', async ({ browser }) => 
       `| | Classic | HD 3D |`,
       `|---|---|---|`,
       `| Download | ${mb(precache)} precache | + ${mb(pack)} HD Pack, only when chosen |`,
-      `| Draw calls (${VIEWS.join(', ')}) | ${classic.calls.join(', ')} | ${hd.calls.join(', ')} |`,
+      `| Draw calls (${[...VIEWS, 'battle'].join(', ')}) | ${classic.calls.join(', ')} | ${hd.calls.join(', ')} |`,
       `| Triangles | ${classic.triangles.join(', ')} | ${hd.triangles.join(', ')} |`,
       `| Bench Walk frame p50 / p95 | ${classic.p50} / ${classic.p95} ms | ${hd.p50} / ${hd.p95} ms |`,
       ``,
