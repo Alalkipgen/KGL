@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "bytes": 23792058,
+  "bytes": 33495580,
   "files": [
     {
       "path": "LICENSES.txt",
-      "bytes": 2495,
-      "sha256": "b9ea8148176011cb178870e30aab391940c3c2a6b757f61da2df21e125b94cfb"
+      "bytes": 2941,
+      "sha256": "5eddb0c1ca68af60b8558b065b32372fe5122c2e295da3cbec78c7f5b3311788"
     },
     {
       "path": "models/bot-rifle.glb",
@@ -66,6 +66,76 @@
       "path": "models/weapons.glb",
       "bytes": 747100,
       "sha256": "1c2e7e154e48dd50f36dc99a8d198cd86347ef672769c0b61b60abc49415d343"
+    },
+    {
+      "path": "models/weapons/AK.glb",
+      "bytes": 902472,
+      "sha256": "d5e7a9c6c169fe7df09d9b061873cb9a6bf3dbc3cc97bfbd2298efcebae32a06"
+    },
+    {
+      "path": "models/weapons/Frag.glb",
+      "bytes": 180844,
+      "sha256": "4b7a07568c2ab2b0f594f51baddfa02b937f5ed2cdf6ba9e2d0daa619c1615b4"
+    },
+    {
+      "path": "models/weapons/G3.glb",
+      "bytes": 906436,
+      "sha256": "6776b8ba432ea5c3ec561b5cb39b8eaa9553c3f21cca7d13bcffb5888f3bfa07"
+    },
+    {
+      "path": "models/weapons/Knife.glb",
+      "bytes": 422532,
+      "sha256": "42a1607358f678119eb388fc92cc7c7c57231c93f14f34020056c5cae7198489"
+    },
+    {
+      "path": "models/weapons/LMG.glb",
+      "bytes": 1037828,
+      "sha256": "8a2dca5fd289b95a610214870c616b68c68a301db584e73f1e359c075c87ceb3"
+    },
+    {
+      "path": "models/weapons/MK416.glb",
+      "bytes": 1037260,
+      "sha256": "ae6a12f1ea5c1460ec1c4100f1a07c1f97298f60f60aea529f19352a4d26e21e"
+    },
+    {
+      "path": "models/weapons/Magnum.glb",
+      "bytes": 819992,
+      "sha256": "c1178410426fb885e1bf74f7786e7673d37869cf9c023099d5f407392fec41ec"
+    },
+    {
+      "path": "models/weapons/Molotov.glb",
+      "bytes": 162340,
+      "sha256": "c1014c122534aa2ede2fb080e2599c14e6f8067e51da31b15febdd180cbf57d6"
+    },
+    {
+      "path": "models/weapons/Mortar.glb",
+      "bytes": 783996,
+      "sha256": "bee0b9e4d6e3429c9b567457978d03cb921cfd420acb783b123f72727be4cf09"
+    },
+    {
+      "path": "models/weapons/Pistol.glb",
+      "bytes": 711268,
+      "sha256": "975dd000639d70a19268dd9dde285dc1809619934c175ec89933c28d02a2037e"
+    },
+    {
+      "path": "models/weapons/SMG.glb",
+      "bytes": 921716,
+      "sha256": "c94500a6b93f1ca7e12c421e0c3c2c675e5cb322a8db83e06d835ae04a822e88"
+    },
+    {
+      "path": "models/weapons/Shotgun.glb",
+      "bytes": 746336,
+      "sha256": "d42014ef4938a1a4a3a575e5dad9cc2fb7f5ff81c7c089a7ad141e69d06e0e40"
+    },
+    {
+      "path": "models/weapons/Smoke.glb",
+      "bytes": 227800,
+      "sha256": "6fd99c4f67c8583923bbe0e3c082e7263b529bf200ae7a467186416a346bea89"
+    },
+    {
+      "path": "models/weapons/Sniper.glb",
+      "bytes": 842256,
+      "sha256": "f8cec79477babc133d04e172b17bc013f788ccce1767dd1796ceb839ccdcfa35"
     },
     {
       "path": "textures/asphalt-color.webp",

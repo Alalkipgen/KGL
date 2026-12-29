@@ -2,14 +2,19 @@
  * The player's figure in HD 3D: the Playable Character chosen, or the soldier while its model is missing.
  * Choosing another loads that model and frees the last one's buffers and textures.
  */
-import { Group, Mesh, SkinnedMesh, Texture, type BufferGeometry, type Material, type Vector3 } from 'three';
+import { Group, Mesh, SkinnedMesh, Texture, type Material, type Vector3 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { CharacterId } from '../characters';
+import { WEAPONS } from '../../sim/weapons';
 import type { PlayerModel, PlayerPose } from '../player';
+import type { Gun, Rack } from './arsenal';
 import { createMixamoFigure, type MixamoFigure } from './mixamo';
 
 /** Metres a Playable Character stands. */
 const TALL = 1.8;
+/** Metres in front of the figure, and to its right, that the Mortar is set down, clear of it from behind. */
+const SET_DOWN = 0.9;
+const ASIDE = 0.45;
 
 export interface CharacterModel extends PlayerModel {
   /** Where the shown Weapon's muzzle is in the world, or false while none shows. */
@@ -36,22 +41,45 @@ function release(model: GLTF | undefined, figure?: MixamoFigure) {
 export function createCharacterModel(
   fallback: PlayerModel & { muzzle(out: Vector3): boolean },
   load: (id: CharacterId) => Promise<GLTF | undefined>,
-  arsenal: { weapons: ReadonlyMap<string, BufferGeometry>; material: Material },
+  rack: Rack,
+  mortar: () => Gun | undefined,
 ): CharacterModel {
   const root = new Group();
   root.add(...fallback.meshes);
+  // The Mortar stands on the ground before the figure, whose hands are then free.
+  const deployed = new Mesh();
+  deployed.castShadow = deployed.receiveShadow = true;
+  deployed.visible = false;
+  root.add(deployed);
+  let gun: Gun | undefined;
   let figure: MixamoFigure | undefined;
   let model: GLTF | undefined;
   let latest = 0;
 
   return {
     meshes: [root],
-    muzzle: (out) => (figure ?? fallback).muzzle(out),
+    muzzle(out) {
+      if (!deployed.visible || !gun) return (figure ?? fallback).muzzle(out);
+      deployed.updateWorldMatrix(true, false);
+      out.copy(gun.muzzle).applyMatrix4(deployed.matrixWorld);
+      return true;
+    },
     hide() {
+      deployed.visible = false;
       fallback.hide();
       figure?.hide();
     },
     update(pose: PlayerPose, seconds: number) {
+      gun = !pose.down && WEAPONS[pose.weapon]?.kind === 'mortar' ? mortar() : undefined;
+      pose.empty = !!gun;
+      deployed.visible = !!gun;
+      if (gun) {
+        deployed.geometry = gun.geometry;
+        deployed.material = gun.material;
+        const [sin, cos] = [Math.sin(pose.yaw), Math.cos(pose.yaw)];
+        deployed.position.set(pose.x - sin * SET_DOWN + cos * ASIDE, 0, pose.z - cos * SET_DOWN - sin * ASIDE);
+        deployed.rotation.y = pose.yaw;
+      }
       (figure ?? fallback).update(pose, seconds);
     },
     async choose(id: CharacterId) {
@@ -60,7 +88,7 @@ export function createCharacterModel(
       let next: MixamoFigure | undefined;
       try {
         loaded = await load(id);
-        next = loaded && createMixamoFigure(loaded.scene, TALL, arsenal);
+        next = loaded && createMixamoFigure(loaded.scene, TALL, rack);
       } catch (error) {
         console.warn(error);
       }

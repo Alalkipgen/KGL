@@ -70,6 +70,10 @@ export interface PlayerPose {
   lean: number;
   /** The Weapon held, or −1 for none. */
   weapon: number;
+  /** Where the other hand holds this one, when the model in use says. */
+  fore?: readonly [number, number, number];
+  /** The Weapon is not in the hands, as a set down Mortar is not. */
+  empty?: boolean;
   /** The player is down. */
   down: boolean;
   /** Where the eyes point, radians up, and whether the Weapon is raised to shoot; the HD soldier's. */

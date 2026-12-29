@@ -12,6 +12,7 @@ import {
   InterleavedBufferAttribute,
   MeshStandardMaterial,
   PCFShadowMap,
+  PerspectiveCamera,
   Quaternion,
   Vector3,
   type BufferGeometry,
@@ -29,6 +30,7 @@ import { builtIndex } from '../detail';
 import type { Swapped } from '../swap';
 import type { View } from '../view';
 import type { GunModel } from '../viewmodel';
+import { BOT_WEAPONS, createArsenal, THROWN, type Gun, type Rack } from './arsenal';
 import { loadCharacter, loadHdAssets, type HdAssets } from './assets';
 import { createCasters } from './casters';
 import { createCharacterModel, type CharacterModel } from './character';
@@ -44,6 +46,7 @@ import { createSoldier } from './soldier';
 import { createSun, GROUND_BOUNCE, SHADOW_HALF, SKY_FILL, SUN, SUN_COLOUR } from './sun';
 import { foliageMaterials, surfaceMaterial } from './surface';
 import { createThings } from './things';
+import { createThrown } from './thrown';
 import { createWalls } from './walls';
 import { FORE, modelName, muzzleOf } from './weapons';
 
@@ -79,11 +82,16 @@ function addNormals(geometry: BufferGeometry) {
 }
 
 /** The Weapon models for the player's hands in first person; the Mortar keeps its boxes. */
+const RPG_VIEW = { scale: 0.55, at: [0.04, -0.11, -0.2] as const };
+
 function guns({ weapons }: HdAssets): Map<string, GunModel> {
   const models = new Map<string, GunModel>();
   WEAPONS.forEach(({ name }, i) => {
     const geometry = name === 'Mortar' ? undefined : weapons.get(modelName(i));
-    if (geometry) models.set(name, { geometry, muzzle: muzzleOf(geometry), fore: FORE[modelName(i)] });
+    if (!geometry) return;
+    // Shouldered as it is, the RPG's stand-in would fill a third of the screen.
+    const view = name === 'RPG' ? RPG_VIEW : undefined;
+    models.set(name, { geometry, muzzle: muzzleOf(geometry), fore: FORE[modelName(i)], view });
   });
   return models;
 }
@@ -98,13 +106,21 @@ export async function enterHd(
   character: CharacterId,
 ): Promise<{ figure: CharacterModel; bots: BotFigures }> {
   const assets = await loadHdAssets(files, view.anisotropy);
+  const arsenal = createArsenal(files, view.anisotropy);
+  const [botArms, thrownModels] = await Promise.all([arsenal.small(BOT_WEAPONS), arsenal.small(THROWN)]);
   // The Bots copy the soldier's skeleton before the player's figure takes it over.
-  const bots = createCrowd(assets.soldier, assets.bots, assets.variants);
+  const bots = createCrowd(assets.soldier, assets.bots, assets.variants, botArms);
   const weaponMaterial = surfaceMaterial(0.6);
+  // The pack's simple models stand in for a Weapon the owner has not supplied, or one still being read.
+  const standIns = guns(assets);
+  const painted = new Map<string, Gun>([...standIns].map(([name, gun]) => [name, { ...gun, material: weaponMaterial }]));
+  // The figure shoulders the Mortar's stand-in as it does the RPG.
+  const rack: Rack = (name) => arsenal.hold(name) ?? painted.get(name === 'Mortar' ? 'RPG' : name);
   const figure = createCharacterModel(
-    createSoldier(assets, weaponMaterial),
+    createSoldier(assets, rack),
     (id) => loadCharacter(files, CHARACTERS.find((c) => c.id === id)!.file, view.anisotropy),
-    { weapons: assets.weapons, material: weaponMaterial },
+    rack,
+    () => arsenal.hold('Mortar'),
   );
   await figure.choose(character);
   /** Seconds, for the wind and the ripples. */
@@ -169,8 +185,16 @@ export async function enterHd(
     scene.environmentIntensity = hands.environmentIntensity = 0.8;
     lightFromSky(renderer, [scene, hands]);
     const skin = new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8 });
-    combat.viewModel.useModels(guns(assets), weaponMaterial, skin);
+    combat.viewModel.useModels(standIns, weaponMaterial, skin, (name) => arsenal.hold(name));
     combat.fx.enrich();
+    const thrown = createThrown(thrownModels);
+    scene.add(...thrown.meshes);
+    combat.fx.useThrown(thrown);
+    /** The camera of the frame last drawn. */
+    let lens: PerspectiveCamera | undefined;
+    combat.fx.useMuzzle((third, out) =>
+      third ? figure.muzzle(out) : !!lens && combat.viewModel.muzzleAt(lens, out),
+    );
     combat.fx.useWalls(walls.draw);
     combat.listen(flash.event);
 
@@ -178,6 +202,7 @@ export async function enterHd(
     return {
       post: createPost(renderer),
       before(camera) {
+        lens = camera;
         time.value = (performance.now() / 1000) % 3600;
         casters.follow(sun.follow(camera));
         grass.follow(camera);

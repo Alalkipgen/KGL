@@ -259,12 +259,20 @@ reloads the page.
   and hides the Blob Shadows; choosing another loads it and frees the last one's GPU buffers and textures.
   Character models (`models/characters/`) share one Mixamo skeleton of 65 joints and have no clips, so the
   Mixamo Rig (`hd/mixamo.ts`) poses them: two-bone IK for the legs along the way walked and for both hands
-  on the Weapon, which rides the right hand, and turns of the spine and head. The Viewmodel draws the same
-  Weapon models with lit hands. If a model is missing or broken, the CC0 HD Soldier (`hd/soldier.ts`), posed
+  on the Weapon, which rides the right hand, and turns of the spine and head. If a model is missing or broken, the CC0 HD Soldier (`hd/soldier.ts`), posed
   over its own clips, stands in; those files are optional to the HD Pack download.
+- **Weapon Models** (`hd/arsenal.ts`). One table gives each Weapon and throwable its real length, the way
+  its muzzle points in the file, and where its grip, muzzle, other hand and sights are. A model is read and
+  fitted on first use: scaled, turned to −z and moved so the grip is at the origin. The last three held stay
+  read, and only the one in hand keeps its 1024 px textures on the GPU. The Viewmodel puts it where the boxes
+  were, with lit hands refitted to its fore-end, aims down its own sights and starts tracers and flashes at
+  its muzzle; the player's figure holds the same one, and sets the Mortar down on the ground ahead. Bots'
+  Weapons (by kind, riflemen by Bot Variant) and the throwables in flight (`hd/thrown.ts`) are copies with
+  256 px textures, one instanced draw each. A Weapon without a file, or with a broken one, shows the pack's
+  simple model, and a throwable its Classic one.
 - **HD Bots** (`hd/crowd.ts`) replace the Classic Bots with one `InstancedMesh` per Bot Variant: each Bot has
   its own `SkeletonUtils` copy of the skeleton, sharing geometry and textures, its bone matrices one row of a
-  float `DataTexture` that the patched model material skins from, and the variants' rifles are one more
+  float `DataTexture` that the patched model material skins from, and each Weapon carried is one more
   instanced mesh placed from each right hand. Bots within 40 m cast sun shadows; farther ones get a round
   shadow from another instanced mesh. The sim gives each new Bot the variant fewest Bots in play wear,
   without touching its random numbers.

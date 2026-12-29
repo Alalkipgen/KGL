@@ -153,13 +153,21 @@ line here in the same pull request as the code; replaced lines stay in git histo
   Not being built. Why: the owner wants the cinematic look for everyone with a modern phone. (2026-12-29)
 - **HD Pack.** Models and textures live in `public/hd-pack/v1/`, left out of the precache and fetched into the
   Cache API, each file checked against the manifest's SHA-256. At most 60 MB in all, each file under 25 MiB
-  (Cloudflare Pages Free) and its textures at most 175 MB once decoded, checked by `check-build`; the 7 MB
+  (Cloudflare Pages Free) and its textures at most 200 MB once decoded, checked by `check-build`; the 7 MB
   precache limit is unchanged. Textures, shadow map and HDR targets together stay under 250 MB, so iPhone
   Safari does not close the tab. Why: room for real assets without a slow start or a crash. (2026-12-29)
 - **Texture budget raised for the characters.** From 150 to 175 MB decoded: the chosen Playable Character
   and the three Bot Variants each keep 1024 px colour, normal and roughness maps, about 17 MB apiece; only
   one Playable Character is on the GPU at a time. Why: the owner wants their full detail; halving the maps
   would save about 50 MB if an iPhone runs short. (2026-12-30)
+- **The owner's Weapon Models.** HD 3D shows the Weapon and throwable models the owner made with Tripo3D,
+  not CC0, cut by the HD Pack Builder to about 2,500 triangles for side arms and the knife, 5,000 for long
+  Weapons and 1,400 for throwables, with 1024 px textures on firearms and 512 px on throwables. A Weapon
+  without one keeps the pack's simple model. Why: the owner wants their own Weapons in hand. (2026-12-30)
+- **Texture budget raised for the Weapon Models.** From 175 to 200 MB decoded: the Weapon in hand keeps
+  1024 px maps, about 17 MB, and the Bots' Weapons and throwables 256 px copies, about 1 MB each. Why: the
+  held Weapon fills the view; dropping it to 512 px would give back about 13 MB if an iPhone runs short.
+  (2026-12-30)
 - **Real assets, not code-built shapes, in HD 3D.** A rigged soldier, a model for every Weapon, vehicles,
   market stalls, barrels, crates, sandbags and trees, by Quaternius and AliceCassie, and PBR texture sets
   (colour, normal, roughness at 1024 px) from ambientCG, all CC0, and the six character models the owner

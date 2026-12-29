@@ -182,5 +182,21 @@
     "BotA": "5939ae261f59ca2d9148695f21dc9da4f0845013587913ec11c826ce60765aed",
     "BotB": "6d6a7032c14a6404526b01083a25da0d58ac275276dac0b69aee71df75db5188",
     "BotC": "c3cbfc69faede166a2fa55d6d73adf554c80e4a34b168a4bcce9052d6c0d792a"
+  },
+  "weapons": {
+    "weapons/Knife.glb": "eb52c75e7b9be3cbfe8da74367afa59f5d0ffb19d40ac25a389636ff478437f0",
+    "weapons/Pistol.glb": "b09610d98b00f409c53a174b38608a9edb823bb23499e83cd149a8825119301d",
+    "weapons/Magnum.glb": "922b4dd3019601c845159af145b170b15f256c63111f07cfbd80478212605568",
+    "weapons/SMG.glb": "63af9ff9ae4d6840e61565714b7483935f6bb7e77f1c3e468c57aa82445409fb",
+    "weapons/Shotgun.glb": "804723a9d422c94909f85a25d710a121a639a524a609e748be4de60e6a6c00f4",
+    "weapons/MK416.glb": "9e828b7b5c1ef9256933d7c998d89f532f435e899622623b49c28d73fbb8d754",
+    "weapons/AK.glb": "de712b5e0f6902980e8367ff2bccaa627352db45494b5137127b20a95cc966f9",
+    "weapons/G3.glb": "636aba8dd192499db194970272423d6faf34b89e72f77b7d20b6ef7e489bfea7",
+    "weapons/LMG.glb": "db9fded68b0f6c1c9bba694964c75ea95d3b23aa848a8df22dd2fe79ca7a4b1a",
+    "weapons/Sniper.glb": "7ecc3e3d7615cbfb8bcdabe2652de2fdba788a24ce6e2906ea7c2e3897e4f20f",
+    "weapons/Mortar.glb": "4ca5fb22275a0caa7c3acbf6f2c9b6e8647b3d2abfdfdca25419bc7d907850b5",
+    "weapons/Frag.glb": "39a6eb9cc7a305f404bf77e8a8172e3a7588909c77fcb14d2981f14ee3cabfaa",
+    "weapons/Molotov.glb": "79e4df80db8d6abf2c6af731d18d7e97c48265e96433a031e9fdb11d194f05c2",
+    "weapons/Smoke.glb": "6f6110cf239f7f1816a2b6a2cf6672b04e694a69988eb9e73e276b1a788fd184"
   }
 }
