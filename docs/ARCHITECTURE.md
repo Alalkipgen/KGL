@@ -248,8 +248,10 @@ reloads the page.
   `InstancedMesh`: each Bot has its own copy of the soldier's skeleton, posed by the same code, its bone
   matrices one row of a float `DataTexture` that a patched `MeshStandardMaterial` skins from. Bots within
   40 m cast sun shadows; farther ones get a round shadow from a second instanced mesh.
-- **Effects.** A point light flashes at the muzzle or blast (`hd/flash.ts`); tracers, sparks and blasts are
-  drawn brighter than white so they bloom, with dust where they strike.
+- **Effects.** A point light flashes at the muzzle or blast (`hd/flash.ts`). Muzzle flames (`muzzle-flame.ts`,
+  both modes), tracers and blasts are fire-coloured and partly cover what is behind, so they stay orange; HD 3D
+  draws them only a little brighter than white, since the tone mapping turns anything brighter into white, and
+  adds dust where shots strike.
 - **Shadow Casters** copy the near chunk triangles into the shadow pass, reading each index as built so
   Street Detail casts too, and leaving out the anchored ones the models replace.
 

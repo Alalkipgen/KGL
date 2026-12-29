@@ -3,14 +3,15 @@
  * with recoil, reload, switch, swing and walking bob.
  */
 import {
-  AdditiveBlending,
+  BufferGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
   Group,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
   PointLight,
   Scene,
-  type BufferGeometry,
   type Material,
   type Object3D,
   type Vector3,
@@ -19,6 +20,7 @@ import { magnification, type Combat } from '../sim/combat';
 import { EVENT, type CombatEvent } from '../sim/events';
 import { WEAPONS } from '../sim/weapons';
 import { boxes, type Part } from './bots';
+import { muzzleFlame } from './muzzle-flame';
 
 const METAL = 0x2a2c30;
 const DARK = 0x18191c;
@@ -217,6 +219,27 @@ const HAND = new Set([HAND_SKIN, HAND_SLEEVE]);
 const HIP = { x: 0.2, y: -0.21, z: -0.52 };
 const SIGHTS = { x: 0, y: -0.155, z: -0.42 };
 
+/** A muzzle flame pointing along −z, for the gun in hand. */
+function flameShape(size: number): BufferGeometry {
+  const positions: number[] = [];
+  const colours: number[] = [];
+  const index: number[] = [];
+  muzzleFlame(
+    (x, y, z, colour, alpha) => {
+      positions.push(x, y, z);
+      colours.push(colour.r, colour.g, colour.b, alpha);
+      return positions.length / 3 - 1;
+    },
+    (a, b, c) => index.push(a, b, c),
+    { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: -1, size, roll: 0 },
+  );
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colours, 4));
+  geometry.setIndex(index);
+  return geometry;
+}
+
 export function createViewModel() {
   const scene = new Scene();
   const camera = new PerspectiveCamera(55, 1, 0.02, 5);
@@ -229,18 +252,14 @@ export function createViewModel() {
     rig.add(mesh);
     return mesh;
   });
-  // A flash of three crossed boxes at the muzzle, added as light.
+  // A burst of flame at the muzzle, painted over what is behind so it stays orange against the sky.
   const flash = new Mesh(
-    boxes([
-      [0.16, 0.02, 0.03, 0, 0, 0, 0xffc45a],
-      [0.02, 0.16, 0.03, 0, 0, 0, 0xffc45a],
-      [0.06, 0.06, 0.1, 0, 0, -0.04, 0xffe7a8],
-    ]),
+    flameShape(0.065),
     new MeshBasicMaterial({
       vertexColors: true,
-      blending: AdditiveBlending,
       transparent: true,
       depthWrite: false,
+      side: DoubleSide,
     }),
   );
   flash.visible = false;
@@ -286,8 +305,8 @@ export function createViewModel() {
         models[i] = group;
         muzzles.set(w.name, gun.muzzle);
       });
-      // Bright enough to bloom.
-      (flash.material as MeshBasicMaterial).color.setScalar(3);
+      // Bright enough for the core to bloom, and no brighter, or the tone mapping turns it white.
+      (flash.material as MeshBasicMaterial).color.setScalar(1.4);
       spark = new PointLight(0xffaa44, 0, 3, 2);
       rig.add(spark);
     },

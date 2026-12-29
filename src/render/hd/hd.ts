@@ -163,7 +163,7 @@ export async function enterHd(
     lightFromSky(renderer, [scene, hands]);
     const skin = new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8 });
     combat.viewModel.useModels(guns(assets), weaponMaterial, skin);
-    combat.fx.enrich(3);
+    combat.fx.enrich();
     combat.fx.useWalls(walls.draw);
     combat.listen(flash.event);
 

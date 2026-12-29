@@ -108,6 +108,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | HD Grass | Swaying grass tufts on grass and earth within 45 m of the camera | `src/render/hd/grass.ts` |
 | HD Models | Instanced 3D models that stand in for Street Things, trees and Shield Walls near the camera | `src/render/hd/things.ts` |
 | Sky Light | The environment map of the golden sky that glass, roofs, water and metal mirror | `src/render/hd/env.ts` |
+| Muzzle Flame | The fire-coloured burst at a gun's muzzle, in both modes | `src/render/muzzle-flame.ts` |
 | Bloom | The soft glow of light brighter than white, such as the sun, muzzle flashes and blasts | `src/render/hd/post.ts` |
 | Flash Light | The warm point light of a shot or blast in HD 3D | `src/render/hd/flash.ts` |
 | Shadow Casters | The chunk triangles near the player, drawn only into the sun's shadow map | `src/render/hd/casters.ts` |

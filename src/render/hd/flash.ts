@@ -7,8 +7,11 @@ import { EVENT, type CombatEvent } from '../../sim/events';
 import { WEAPONS } from '../../sim/weapons';
 
 const COLOUR = 0xffaa44;
-const SHOT = { power: 28, reach: 8, seconds: 0.065 };
-const BLAST = { power: 140, reach: 18, seconds: 0.24 };
+// Kept low enough that what stands next to the muzzle turns orange, not white.
+const SHOT = { power: 12, reach: 8, seconds: 0.065 };
+const BLAST = { power: 80, reach: 18, seconds: 0.24 };
+/** Metres the light sits ahead of the muzzle, so the soldier firing is not washed out. */
+const AHEAD = 0.35;
 
 export function createFlash(scene: Scene, muzzle: (out: Vector3) => boolean) {
   const light = new PointLight(COLOUR, 0, SHOT.reach, 2);
@@ -40,7 +43,8 @@ export function createFlash(scene: Scene, muzzle: (out: Vector3) => boolean) {
       } else if (e.type === EVENT.enemyShot) {
         if (start(SHOT)) {
           mine = false;
-          light.position.set(e.x, e.y, e.z);
+          forward.set(e.tx - e.x, e.ty - e.y, e.tz - e.z).normalize();
+          light.position.set(e.x, e.y, e.z).addScaledVector(forward, AHEAD);
         }
       } else if (e.type === EVENT.explosion && start(BLAST)) {
         mine = false;
@@ -52,8 +56,9 @@ export function createFlash(scene: Scene, muzzle: (out: Vector3) => boolean) {
       if (left <= 0) return;
       if (mine) {
         mine = false;
-        if (!muzzle(light.position)) {
-          camera.getWorldDirection(forward);
+        camera.getWorldDirection(forward);
+        if (muzzle(light.position)) light.position.addScaledVector(forward, AHEAD);
+        else {
           light.position.copy(camera.position).addScaledVector(forward, 0.9);
           light.position.y -= 0.15;
         }

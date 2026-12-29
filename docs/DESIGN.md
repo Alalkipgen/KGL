@@ -192,7 +192,8 @@ The default look: the same town and game as Classic, lit and textured like a hig
 - **HD Bots.** Soldiers like the player's, in khaki with black gear, a helmet, a face and a rifle; orange
   helmet and arm bands pick them out, and each kind tints the jacket. They aim when they see the player,
   walk, run and fall.
-- **Gunfire** lights the soldier, walls and ground with a short warm flash.
+- **Gunfire** is fire-coloured in both modes: a yellow-orange burst at the muzzle, golden tracers and orange
+  blasts. In HD 3D it also lights the soldier, walls and ground with a short warm flash.
 - **Settings.** A Graphics row, Classic or HD 3D. The first open shows the download with a progress bar.
 
 ## Audio
