@@ -56,11 +56,35 @@ export const SURFACE_SPAN = 32;
 export const MAX_BAYS = SURFACE_SPAN - 2;
 export const surfaceCode = (surface: number, bay = 0) => surface * SURFACE_SPAN + 1 + bay;
 /**
- * Props in the Render Pack: points the game turns into plants and utility poles. Each carries four bytes:
- * the kind, then scale × 100 and tint for a plant, or for a pole the wire length in quarter metres (0 for
- * none) and the heading to the next pole as 16 bits of a turn.
+ * Props in the Render Pack: points the game turns into plants, utility poles and Street Things. Each carries
+ * four bytes. A plant has its kind, scale × 100 and tint; a pole the wire length in quarter metres (0 for
+ * none) and the heading to the next pole as 16 bits of a turn; a Street Thing a variant (paint, or a width in
+ * quarter metres) and the heading its front faces, as 16 bits of a turn.
  */
-export const PROP = { tree: 0, banana: 1, bamboo: 2, palm: 3, shade: 4, pole: 5 } as const;
+export const PROP = {
+  tree: 0,
+  banana: 1,
+  bamboo: 2,
+  palm: 3,
+  shade: 4,
+  pole: 5,
+  bike: 6,
+  tuktuk: 7,
+  truck: 8,
+  cow: 9,
+  stall: 10,
+  post: 11,
+  tower: 12,
+  gate: 13,
+  welcome: 14,
+  shopSign: 15,
+  balcony: 16,
+  goods: 17,
+} as const;
+/** Kinds with a heading and a variant in place of a scale and tint. */
+export const FIRST_STREET_THING = PROP.bike;
+/** Painted shop names, in the atlas's order; a shop sign's variant is the name × 32 plus its width × 4. */
+export const SHOP_NAMES = 8;
 /** Road widths in metres, by class (DESIGN.md › Visual style). */
 export const ROAD_WIDTHS: Record<RoadClass, number> = {
   primary: 8,

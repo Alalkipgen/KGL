@@ -1,4 +1,5 @@
 /** Raw Map Data and Landmark Overrides to a World Pack, in a fixed, deterministic order. */
+import { lonLatToXZ } from '../../src/geo/projection.ts';
 import { ROAD_CLASSES } from '../../src/world/format.ts';
 import type { WorldData } from '../../src/world/world-pack.ts';
 import { createWorldQuery } from '../../src/world/world-query.ts';
@@ -6,11 +7,12 @@ import { alignmentCheck, osmReferences, type Alignment, type Reference } from '.
 import { buildCollisionRings, ringArrays, type CollisionStats, type Ring } from './collision.ts';
 import { prepareFootprints, shiftFootprint, type Footprint, type FootprintStats } from './footprints.ts';
 import { buildGrid } from './grid.ts';
-import { applyLandmarks, type AppliedLandmark, type LandmarkOverride } from './landmarks.ts';
+import { applyLandmarks, type AppliedLandmark, type Feature, type LandmarkOverride } from './landmarks.ts';
 import { neutralSitePlaces, type NeutralSite } from './neutral-sites.ts';
 import { flagNeutral, nearNeutral, osmPlaces, type NeutralMatch, type Place } from './places.ts';
 import type { OsmElement } from './raw.ts';
 import { placeProps, trunksOf, type Prop } from './props.ts';
+import { placeStreet } from './street.ts';
 import { buildRoadGraph, markBlocked, roadWays, type RoadGraph, type RoadWay } from './roads.ts';
 import { blockedCells, placeSpawns, walkableRegions } from './spawns.ts';
 import { buildWater, type Water } from './water.ts';
@@ -45,6 +47,7 @@ export function buildWorld(
   input: BuildInput,
   overrides: readonly LandmarkOverride[],
   neutralSites: readonly NeutralSite[] = [],
+  features: readonly Feature[] = [],
 ): Build {
   const ways = roadWays(input.osm);
   const prepared = prepareFootprints(input.footprints);
@@ -76,7 +79,16 @@ export function buildWorld(
     nearNeutral(x, z, footprints, places),
   );
 
-  const props = placeProps({ footprints, ways, water, places, spawns });
+  const plants = placeProps({
+    footprints,
+    ways,
+    water,
+    places,
+    spawns,
+    features: features.map(({ lon, lat }) => lonLatToXZ(lon, lat)),
+  });
+  const street = placeStreet({ footprints, ways, water, places, spawns, props: plants, features });
+  const props = [...plants, ...street];
 
   const column = <T>(list: readonly T[], value: (item: T) => number) => list.map(value);
   const world: WorldData = {

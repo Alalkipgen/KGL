@@ -1,6 +1,7 @@
 /**
- * Plants and utility poles from the Render Pack's points, built from a few low-poly templates and merged
- * into the chunk meshes while the city loads, so they cost no extra draw calls.
+ * Plants, utility poles and Street Things from the Render Pack's points, built from a few low-poly templates
+ * and merged into the chunk meshes while the city loads, so they cost no extra draw calls. Street Things
+ * other than the Landmark Features are detail, drawn only near the camera.
  */
 import {
   BufferAttribute,
@@ -11,31 +12,33 @@ import {
   type InterleavedBufferAttribute,
   type Material,
   type Object3D,
-} from 'three';
-import { PROP, SURFACE, surfaceCode } from '../world/format';
-import { CELL, COLUMNS, ROWS } from './leaves';
+} from "three";
+import {
+  FIRST_STREET_THING,
+  PROP,
+  SURFACE,
+  surfaceCode,
+} from "../world/format";
+import type { Piece } from "./detail";
+import { CELL, COLUMNS, ROWS } from "./leaves";
+import { streetModels } from "./street";
+import { empty, type Template } from "./template";
 
 type Vec = [number, number, number];
 type Attribute = BufferAttribute | InterleavedBufferAttribute;
 
-/** One prop at scale 1, its trunk or post at the origin; +x is the way a pole's wires run. */
-interface Template {
-  positions: number[];
-  /** Linear r, g, b from 0 to 1. */
-  colours: number[];
-  /** Foliage is cut from the leaf atlas; trunks keep their baked colour. */
-  codes: number[];
-  /** Atlas coordinates of each vertex; zero off the leaves. */
-  uvs: number[];
-  indices: number[];
-}
-
 const FOLIAGE = surfaceCode(SURFACE.foliage);
 const WOOD = surfaceCode(SURFACE.plain);
 
-const empty = (): Template => ({ positions: [], colours: [], codes: [], uvs: [], indices: [] });
-
-function vertex(t: Template, [x, y, z]: Vec, colour: Color, shade = 1, code = WOOD, u = 0, v = 0): number {
+function vertex(
+  t: Template,
+  [x, y, z]: Vec,
+  colour: Color,
+  shade = 1,
+  code = WOOD,
+  u = 0,
+  v = 0,
+): number {
   t.positions.push(x, y, z);
   t.colours.push(colour.r * shade, colour.g * shade, colour.b * shade);
   t.codes.push(code);
@@ -49,23 +52,56 @@ function leafTriangle(t: Template, a: number, b: number, c: number) {
 }
 
 /** A leaf vertex at (s, q) of the atlas cell, each 0 to 1. */
-function leafVertex(t: Template, at: Vec, cell: number, s: number, q: number, colour: Color, shade: number) {
+function leafVertex(
+  t: Template,
+  at: Vec,
+  cell: number,
+  s: number,
+  q: number,
+  colour: Color,
+  shade: number,
+) {
   // A texel in from the cell's edges, so neighbours never bleed in.
   const u = ((cell % COLUMNS) + 0.008 + s * 0.984) / COLUMNS;
   const v = (Math.floor(cell / COLUMNS) + 0.008 + q * 0.984) / ROWS;
   return vertex(t, at, colour, shade, FOLIAGE, u, v);
 }
 
-const add = ([x, y, z]: Vec, [a, b, c]: Vec, k = 1): Vec => [x + a * k, y + b * k, z + c * k];
+const add = ([x, y, z]: Vec, [a, b, c]: Vec, k = 1): Vec => [
+  x + a * k,
+  y + b * k,
+  z + c * k,
+];
 
 /**
  * A square card of leaves at `centre`, its sides `right` and `up` as half vectors. Lower corners are
  * darker, as the crown shades itself.
  */
-function card(t: Template, centre: Vec, right: Vec, up: Vec, cell: number, colour: Color, shade: number) {
+function card(
+  t: Template,
+  centre: Vec,
+  right: Vec,
+  up: Vec,
+  cell: number,
+  colour: Color,
+  shade: number,
+) {
   const corner = (s: number, q: number, light: number) =>
-    leafVertex(t, add(add(centre, right, s * 2 - 1), up, 1 - q * 2), cell, s, q, colour, shade * light);
-  const [a, b, c, d] = [corner(0, 0, 1.15), corner(1, 0, 1.15), corner(1, 1, 0.8), corner(0, 1, 0.8)];
+    leafVertex(
+      t,
+      add(add(centre, right, s * 2 - 1), up, 1 - q * 2),
+      cell,
+      s,
+      q,
+      colour,
+      shade * light,
+    );
+  const [a, b, c, d] = [
+    corner(0, 0, 1.15),
+    corner(1, 0, 1.15),
+    corner(1, 1, 0.8),
+    corner(0, 1, 0.8),
+  ];
   leafTriangle(t, a, b, c);
   leafTriangle(t, a, c, d);
 }
@@ -96,13 +132,29 @@ function clump(
 }
 
 /** A tapered round stem from (0, 0, 0) to the top. */
-function trunk(t: Template, top: Vec, bottom: number, tip: number, sides: number, colour: Color) {
+function trunk(
+  t: Template,
+  top: Vec,
+  bottom: number,
+  tip: number,
+  sides: number,
+  colour: Color,
+) {
   const ring = (at: Vec, radius: number, shade: number) =>
     Array.from({ length: sides }, (_, i) => {
       const angle = (i * Math.PI * 2) / sides;
-      const point: Vec = [at[0] + radius * Math.cos(angle), at[1], at[2] - radius * Math.sin(angle)];
+      const point: Vec = [
+        at[0] + radius * Math.cos(angle),
+        at[1],
+        at[2] - radius * Math.sin(angle),
+      ];
       // Fake roundness: darker on the far side from the sun.
-      return vertex(t, point, colour, shade * (0.85 + 0.15 * Math.cos(angle + Math.PI / 4)));
+      return vertex(
+        t,
+        point,
+        colour,
+        shade * (0.85 + 0.15 * Math.cos(angle + Math.PI / 4)),
+      );
     });
   const low = ring([0, -0.2, 0], bottom, 0.65);
   const high = ring(top, tip, 1);
@@ -139,7 +191,16 @@ function crown(
       centre[2] - Math.sin(around) * out * rx * 0.78,
     ];
     const light = 0.88 + 0.3 * y + 0.08 * (((i * 7) % 3) - 1);
-    clump(t, at, size * (0.85 + (0.3 * ((i * 5) % 4)) / 3), around, 0.35 + y * 0.9, cell, colour, light);
+    clump(
+      t,
+      at,
+      size * (0.85 + (0.3 * ((i * 5) % 4)) / 3),
+      around,
+      0.35 + y * 0.9,
+      cell,
+      colour,
+      light,
+    );
   }
 }
 
@@ -165,12 +226,32 @@ function blade(
     [0.5, rise, 1],
     [1, drop, 1.15],
   ].map(([along, up, light]) => {
-    const [x, y, z] = [from[0] + dx * length * along, from[1] + up, from[2] + dz * length * along];
+    const [x, y, z] = [
+      from[0] + dx * length * along,
+      from[1] + up,
+      from[2] + dz * length * along,
+    ];
     // The two edges sag below the rib.
     return [
-      leafVertex(t, [x - dz * half, y - width * 0.12, z + dx * half], cell, along, 0, colour, light),
+      leafVertex(
+        t,
+        [x - dz * half, y - width * 0.12, z + dx * half],
+        cell,
+        along,
+        0,
+        colour,
+        light,
+      ),
       leafVertex(t, [x, y, z], cell, along, 0.5, colour, light * 1.05),
-      leafVertex(t, [x + dz * half, y - width * 0.12, z - dx * half], cell, along, 1, colour, light * 0.9),
+      leafVertex(
+        t,
+        [x + dz * half, y - width * 0.12, z - dx * half],
+        cell,
+        along,
+        1,
+        colour,
+        light * 0.9,
+      ),
     ];
   });
   for (let i = 0; i < 2; i++) {
@@ -184,7 +265,16 @@ function blade(
 function tree(): Template {
   const t = empty();
   trunk(t, [0, 3, 0], 0.22, 0.14, 5, new Color(0x6b5440));
-  crown(t, [0, 4.2, 0], [2.3, 1.7], 9, 2.1, CELL.broad, new Color(0x55772e), 0.3);
+  crown(
+    t,
+    [0, 4.2, 0],
+    [2.3, 1.7],
+    9,
+    2.1,
+    CELL.broad,
+    new Color(0x55772e),
+    0.3,
+  );
   return t;
 }
 
@@ -217,12 +307,40 @@ function bamboo(): Template {
     const angle = i * 1.26 + 0.2;
     const [dx, dz] = [Math.cos(angle), -Math.sin(angle)];
     const top: Vec = [dx * 1.3, 4.2 + 0.35 * (i % 3), dz * 1.3];
-    const a = vertex(t, [dx * 0.3 - dz * 0.05, -0.2, dz * 0.3 + dx * 0.05], culm, 0.7);
-    const b = vertex(t, [dx * 0.3 + dz * 0.05, -0.2, dz * 0.3 - dx * 0.05], culm, 0.7);
+    const a = vertex(
+      t,
+      [dx * 0.3 - dz * 0.05, -0.2, dz * 0.3 + dx * 0.05],
+      culm,
+      0.7,
+    );
+    const b = vertex(
+      t,
+      [dx * 0.3 + dz * 0.05, -0.2, dz * 0.3 - dx * 0.05],
+      culm,
+      0.7,
+    );
     const c = vertex(t, top, culm, 1);
     leafTriangle(t, a, b, c);
-    clump(t, [top[0], top[1] - 0.2, top[2]], 1.8, angle + 0.9, 0.5, CELL.bamboo, leaves, 1.05);
-    clump(t, [top[0] * 0.75, top[1] * 0.72, top[2] * 0.75], 1.6, angle - 0.7, 0.3, CELL.bamboo, leaves, 0.85);
+    clump(
+      t,
+      [top[0], top[1] - 0.2, top[2]],
+      1.8,
+      angle + 0.9,
+      0.5,
+      CELL.bamboo,
+      leaves,
+      1.05,
+    );
+    clump(
+      t,
+      [top[0] * 0.75, top[1] * 0.72, top[2] * 0.75],
+      1.6,
+      angle - 0.7,
+      0.3,
+      CELL.bamboo,
+      leaves,
+      0.85,
+    );
   }
   return t;
 }
@@ -236,7 +354,17 @@ function palm(): Template {
   clump(t, [0, 6.55, 0], 1.3, 2, 0, CELL.broad, green, 0.6);
   for (let i = 0; i < 9; i++) {
     const up = [0.9, 0.35, 0.6][i % 3];
-    blade(t, [0, 6.6, 0], (i * Math.PI * 2) / 9 + (i % 2) * 0.2, 2.4, 1.1, up, up - 1.35, CELL.frond, green);
+    blade(
+      t,
+      [0, 6.6, 0],
+      (i * Math.PI * 2) / 9 + (i % 2) * 0.2,
+      2.4,
+      1.1,
+      up,
+      up - 1.35,
+      CELL.frond,
+      green,
+    );
   }
   return t;
 }
@@ -245,8 +373,26 @@ function palm(): Template {
 function shade(): Template {
   const t = empty();
   trunk(t, [0, 3.8, 0], 0.34, 0.2, 5, new Color(0x5d4c3a));
-  crown(t, [0, 5.3, 0], [3.6, 1.8], 10, 3, CELL.large, new Color(0x4c7429), 1.7);
-  crown(t, [1.8, 4.3, 1.3], [1.9, 1], 2, 2.2, CELL.large, new Color(0x41652a), 4);
+  crown(
+    t,
+    [0, 5.3, 0],
+    [3.6, 1.8],
+    10,
+    3,
+    CELL.large,
+    new Color(0x4c7429),
+    1.7,
+  );
+  crown(
+    t,
+    [1.8, 4.3, 1.3],
+    [1.9, 1],
+    2,
+    2.2,
+    CELL.large,
+    new Color(0x41652a),
+    4,
+  );
   return t;
 }
 
@@ -315,23 +461,43 @@ interface Instance {
   /** Multiplies red and green, so no two plants look the same. */
   red: number;
   green: number;
+  /** Drawn only near the camera. */
+  detail?: boolean;
 }
 
+/** Landmarks, seen from across town. */
+const ALWAYS_DRAWN = new Set<number>([PROP.gate, PROP.tower, PROP.welcome]);
+
 /** The instances of one points node: each prop, and the wires leaving a pole. */
-function instances(points: BufferGeometry, templates: Record<number, Template>): Instance[] {
-  const at = points.getAttribute('position');
-  const prop = points.getAttribute('_prop');
+function instances(
+  points: BufferGeometry,
+  templates: Record<number, Template>,
+  street: ReturnType<typeof streetModels>,
+): Instance[] {
+  const at = points.getAttribute("position");
+  const prop = points.getAttribute("_prop");
   const found: Instance[] = [];
   for (let i = 0; i < at.count; i++) {
     const kind = prop.getX(i);
     const template = templates[kind];
     const [x, z] = [at.getX(i), at.getZ(i)];
     const plain = { template, x, z, scale: 1, turn: 0, red: 1, green: 1 };
+    const heading = ((prop.getZ(i) * 256 + prop.getW(i)) / 65536) * Math.PI * 2;
+    if (kind >= FIRST_STREET_THING) {
+      const template = street(kind, prop.getY(i));
+      found.push({
+        ...plain,
+        template,
+        turn: heading,
+        detail: !ALWAYS_DRAWN.has(kind),
+      });
+      continue;
+    }
     if (kind === PROP.pole) {
-      const turn = ((prop.getZ(i) * 256 + prop.getW(i)) / 65536) * Math.PI * 2;
-      found.push({ ...plain, turn });
+      found.push({ ...plain, turn: heading });
       const length = prop.getY(i) / 4;
-      if (length) found.push({ ...plain, template: wires(length), turn });
+      if (length)
+        found.push({ ...plain, template: wires(length), turn: heading });
       continue;
     }
     const tint = prop.getZ(i) / 255;
@@ -347,11 +513,23 @@ function instances(points: BufferGeometry, templates: Record<number, Template>):
   return found;
 }
 
-/** All props of one points node as one geometry. */
-export function propGeometry(points: BufferGeometry, templates = buildTemplates()): BufferGeometry {
-  const placed = instances(points, templates);
-  const vertices = placed.reduce((sum, { template }) => sum + template.codes.length, 0);
-  const indices = placed.reduce((sum, { template }) => sum + template.indices.length, 0);
+/** All props of one points node as one geometry, its detail at the end of the index. */
+export function propGeometry(
+  points: BufferGeometry,
+  templates = buildTemplates(),
+  street = streetModels(),
+): { geometry: BufferGeometry; pieces: Piece[] } {
+  const placed = instances(points, templates, street).sort(
+    (a, b) => Number(a.detail) - Number(b.detail),
+  );
+  const vertices = placed.reduce(
+    (sum, { template }) => sum + template.codes.length,
+    0,
+  );
+  const indices = placed.reduce(
+    (sum, { template }) => sum + template.indices.length,
+    0,
+  );
   const positions = new Float32Array(vertices * 3);
   const colours = new Uint8Array(vertices * 4);
   const uvs = new Uint16Array(vertices * 2);
@@ -361,13 +539,38 @@ export function propGeometry(points: BufferGeometry, templates = buildTemplates(
   for (const { template, x, z, scale, turn, red, green } of placed) {
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     const first = v;
-    const { positions: from, colours: colour, uvs: uv } = template;
+    const { positions: from, colours: colour, uvs: uv, normals } = template;
     template.codes.forEach((code, n) => {
-      const [px, py, pz] = [from[n * 3] * scale, from[n * 3 + 1] * scale, from[n * 3 + 2] * scale];
-      positions.set([x + px * cos - pz * sin, py, z + px * sin + pz * cos], v * 3);
-      const byte = (value: number) => Math.round(Math.min(1, value) * 255);
+      // Solid things are lit by the Baked Lighting sun once their heading is known.
+      let light = 1;
+      if (normals) {
+        const [nx, ny, nz] = [
+          normals[n * 3],
+          normals[n * 3 + 1],
+          normals[n * 3 + 2],
+        ];
+        const sun =
+          (nx * cos - nz * sin + ny * 1.5 + nx * sin + nz * cos) / 2.06;
+        light = 0.72 + 0.34 * Math.max(0, sun) + 0.1 * ny;
+      }
+      const [px, py, pz] = [
+        from[n * 3] * scale,
+        from[n * 3 + 1] * scale,
+        from[n * 3 + 2] * scale,
+      ];
+      positions.set(
+        [x + px * cos - pz * sin, py, z + px * sin + pz * cos],
+        v * 3,
+      );
+      const byte = (value: number) =>
+        Math.round(Math.min(1, value * light) * 255);
       colours.set(
-        [byte(colour[n * 3] * red), byte(colour[n * 3 + 1] * green), byte(colour[n * 3 + 2] * green), code],
+        [
+          byte(colour[n * 3] * red),
+          byte(colour[n * 3 + 1] * green),
+          byte(colour[n * 3 + 2] * green),
+          code,
+        ],
         v * 4,
       );
       uvs[v * 2] = Math.round(uv[n * 2] * 65535);
@@ -377,29 +580,48 @@ export function propGeometry(points: BufferGeometry, templates = buildTemplates(
     for (const n of template.indices) index[k++] = first + n;
   }
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new BufferAttribute(colours, 4, true));
-  geometry.setAttribute('leaf', new BufferAttribute(uvs, 2, true));
+  geometry.setAttribute("position", new BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new BufferAttribute(colours, 4, true));
+  geometry.setAttribute("leaf", new BufferAttribute(uvs, 2, true));
   geometry.setIndex(new BufferAttribute(index, 1));
-  return geometry;
+  const pieces = placed
+    .filter(({ detail }) => detail)
+    .map(({ template, x, z }) => ({ x, z, count: template.indices.length }));
+  return { geometry, pieces };
 }
 
 export function buildTemplates(): Record<number, Template> {
-  return Object.fromEntries(Object.entries(TEMPLATES).map(([kind, make]) => [kind, make()]));
+  return Object.fromEntries(
+    Object.entries(TEMPLATES).map(([kind, make]) => [kind, make()]),
+  );
 }
 
 /** Copies an attribute, which GLTFLoader may give interleaved with others, into a tight array. */
-function copy(out: Float32Array | Uint8ClampedArray, at: number, source: Attribute, scale: number) {
+function copy(
+  out: Float32Array | Uint8ClampedArray,
+  at: number,
+  source: Attribute,
+  scale: number,
+) {
   const size = source.itemSize;
   for (let i = 0; i < source.count; i++) {
-    for (let c = 0; c < size; c++) out[(at + i) * size + c] = source.getComponent(i, c) * scale;
+    for (let c = 0; c < size; c++)
+      out[(at + i) * size + c] = source.getComponent(i, c) * scale;
   }
 }
 
-/** A chunk and its props, indexed with positions and RGBA colours, as one; only `b` has atlas coordinates. */
-function join(a: BufferGeometry, b: BufferGeometry): BufferGeometry {
-  const [pa, pb] = [a.getAttribute('position'), b.getAttribute('position')];
-  const [ca, cb] = [a.getAttribute('color'), b.getAttribute('color')];
+/**
+ * A chunk and its props, indexed with positions and RGBA colours, as one; only `b` has atlas coordinates.
+ * Both parts' detail, `aDetail` and `bDetail` indices long, goes to the end of the index.
+ */
+function join(
+  a: BufferGeometry,
+  aDetail: number,
+  b: BufferGeometry,
+  bDetail: number,
+): BufferGeometry {
+  const [pa, pb] = [a.getAttribute("position"), b.getAttribute("position")];
+  const [ca, cb] = [a.getAttribute("color"), b.getAttribute("color")];
   const positions = new Float32Array((pa.count + pb.count) * 3);
   copy(positions, 0, pa, 1);
   copy(positions, pa.count, pb, 1);
@@ -409,14 +631,28 @@ function join(a: BufferGeometry, b: BufferGeometry): BufferGeometry {
   copy(colours, ca.count, cb, 255);
   const [ia, ib] = [a.getIndex()!, b.getIndex()!];
   const index = new Uint32Array(ia.count + ib.count);
-  for (let i = 0; i < ia.count; i++) index[i] = ia.getX(i);
-  for (let i = 0; i < ib.count; i++) index[ia.count + i] = pa.count + ib.getX(i);
+  let k = 0;
+  const take = (
+    from: typeof ia,
+    start: number,
+    end: number,
+    offset: number,
+  ) => {
+    for (let i = start; i < end; i++) index[k++] = offset + from.getX(i);
+  };
+  take(ia, 0, ia.count - aDetail, 0);
+  take(ib, 0, ib.count - bDetail, pa.count);
+  take(ia, ia.count - aDetail, ia.count, 0);
+  take(ib, ib.count - bDetail, ib.count, pa.count);
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new BufferAttribute(new Uint8Array(colours.buffer), 4, true));
+  geometry.setAttribute("position", new BufferAttribute(positions, 3));
+  geometry.setAttribute(
+    "color",
+    new BufferAttribute(new Uint8Array(colours.buffer), 4, true),
+  );
   const uvs = new Uint16Array((pa.count + pb.count) * 2);
-  uvs.set(b.getAttribute('leaf').array as Uint16Array, pa.count * 2);
-  geometry.setAttribute('leaf', new BufferAttribute(uvs, 2, true));
+  uvs.set(b.getAttribute("leaf").array as Uint16Array, pa.count * 2);
+  geometry.setAttribute("leaf", new BufferAttribute(uvs, 2, true));
   geometry.setIndex(new BufferAttribute(index, 1));
   return geometry;
 }
@@ -429,20 +665,41 @@ function firstMesh(node: Object3D | undefined): Mesh | undefined {
   return mesh;
 }
 
-/** Replaces each `props-c-r` points node with its props merged into the mesh of `chunk-c-r`. */
-export function addProps(scene: Object3D, material: Material) {
+const length = (pieces: Piece[]) =>
+  pieces.reduce((sum, { count }) => sum + count, 0);
+
+/**
+ * Replaces each `props-c-r` points node with its props merged into the mesh of `chunk-c-r`, adding their
+ * detail to `detail`, which already holds that of the chunks.
+ */
+export function addProps(
+  scene: Object3D,
+  material: Material,
+  detail = new Map<Mesh, Piece[]>(),
+) {
   const templates = buildTemplates();
-  const nodes = scene.children.filter((node): node is Points => node instanceof Points);
+  const street = streetModels();
+  const nodes = scene.children.filter(
+    (node): node is Points => node instanceof Points,
+  );
   for (const node of nodes) {
-    const geometry = propGeometry(node.geometry, templates);
-    const name = node.name.replace('props', 'chunk');
+    const { geometry, pieces } = propGeometry(node.geometry, templates, street);
+    const name = node.name.replace("props", "chunk");
     const mesh = firstMesh(scene.children.find((child) => child.name === name));
     if (mesh) {
-      mesh.geometry = join(mesh.geometry, geometry);
+      const own = detail.get(mesh) ?? [];
+      mesh.geometry = join(
+        mesh.geometry,
+        length(own),
+        geometry,
+        length(pieces),
+      );
+      detail.set(mesh, [...own, ...pieces]);
     } else {
       const own = new Mesh(geometry, material);
       own.name = name;
       scene.add(own);
+      detail.set(own, pieces);
     }
     scene.remove(node);
   }

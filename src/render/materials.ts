@@ -1,14 +1,14 @@
 /**
  * Unlit materials with procedural surface detail: windows, planks, corrugated metal, stains and grain
  * come from the shader, so the Render Pack needs no textures or UVs. The surface code is in vertex alpha.
- * Only plants use a texture, the leaf atlas their cards are cut from.
+ * Only plants and painted signs use a texture, the atlas drawn in code.
  */
 import {
   MeshBasicMaterial,
   type MeshBasicMaterialParameters,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
-import { SURFACE } from '../world/format';
+import { MAX_BAYS, SURFACE } from '../world/format';
 import { createLeafAtlas, CUT } from './leaves';
 
 const NOISE = /* glsl */ `
@@ -75,6 +75,9 @@ vec3 kglSurface(vec3 base, float code) {
     if (leaf.a < ${CUT}) discard;
     return c * leaf.rgb * 2.0;
   }
+
+  // Vehicles, cows and other solid things carry their own light and take no wall weathering.
+  if (surface == ${SURFACE.plain}.0 && bay > ${MAX_BAYS - 0.5}) return c;
 
   if (surface == ${SURFACE.metal}.0) {
     c *= 0.68 + 0.44 * max(dot(n, SUN), 0.0);

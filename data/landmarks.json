@@ -34,5 +34,31 @@
       "roof": "stupa",
       "source": "Geotagged photo File:Tamu Buddhist Temple.jpg by Neilsatyam on Wikimedia Commons; height estimated"
     }
+  ],
+  "features": [
+    {
+      "name": "Tamu Market gate",
+      "kind": "gate",
+      "lat": 24.214012,
+      "lon": 94.304937,
+      "heading": 186,
+      "width": 6.4,
+      "source": "Guess: where the west lane enters the market; the look from the owner's photos. Move it with a map pin"
+    },
+    {
+      "name": "Water tower by the market",
+      "kind": "tower",
+      "lat": 24.214671,
+      "lon": 94.304927,
+      "source": "Guess: open ground by the market's north-west corner; the look from the owner's photos"
+    },
+    {
+      "name": "Town welcome sign",
+      "kind": "welcome",
+      "lat": 24.207918,
+      "lon": 94.302604,
+      "heading": 90,
+      "source": "Guess: beside the main road coming in from the south; the look from the owner's photos"
+    }
   ]
 }
