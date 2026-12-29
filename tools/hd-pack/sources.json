@@ -1,5 +1,5 @@
 {
-  "note": "Pinned CC0 sources of the HD Pack. build.ts checks every file against its SHA-256. Asset hosts may turn CI runners away, so the soldier comes from a pinned mirror first and the small rifle is kept here as base64.",
+  "note": "Pinned CC0 sources of the HD Pack. build.ts checks every file against its SHA-256. Asset hosts may turn CI runners away, so the soldier comes from a pinned mirror first and the small models are kept here, gzipped and as base64, trimmed of unused parts.",
   "character": {
     "name": "SWAT, by Quaternius",
     "page": "https://poly.pizza/m/Btfn3G5Xv4",
@@ -9,11 +9,145 @@
     ],
     "sha256": "a835107bac833eb916c494e10997ae1709e85957ea6f6c59ace3c9a66f6d1fec"
   },
-  "rifle": {
-    "name": "Assault Rifle, by Quaternius",
-    "page": "https://poly.pizza/m/K2lXTYFSLC",
-    "file": "rifle.glb.base64",
-    "sha256": "5cdb78109f81e2f31cd657bbd133c2c63c3bc0d55a4e7ba4264f09456452a5d7"
+  "models": {
+    "pickup": {
+      "name": "Pickup Truck, by Quaternius",
+      "page": "https://poly.pizza/m/qn4grQgHm8",
+      "file": "models/pickup.glb.gz.base64",
+      "sha256": "da805bad091709b107a5a3e9cdf3cd8bf7753f8714a4bca1c871826fb6a34de8"
+    },
+    "car": {
+      "name": "Car, by Quaternius",
+      "page": "https://poly.pizza/m/unqqkULtRU",
+      "file": "models/car.glb.gz.base64",
+      "sha256": "5cb4164c9c7332d538b5f0704ac3cf19dba86cfbb3e3ead86bf486d477a286a2"
+    },
+    "motorcycle": {
+      "name": "Cartoony Purple Motorcycle, by AliceCassie",
+      "page": "https://poly.pizza/m/j20srJUjpB",
+      "file": "models/motorcycle.glb.gz.base64",
+      "sha256": "69fd05fe6a40402f09d8f8a22cf094a6b838e07167d0882f2acebfaa6ad8ee59"
+    },
+    "stand": {
+      "name": "Market Stand, by Quaternius",
+      "page": "https://poly.pizza/m/DGIM5HGISb",
+      "file": "models/stand.glb.gz.base64",
+      "sha256": "1c909ceb0632631fe26eeaf4b334646a77b0935e59c8dafc96dfd23a3c91a1ae"
+    },
+    "drum": {
+      "name": "Barrel, by Quaternius",
+      "page": "https://poly.pizza/m/MraIiFnpAY",
+      "file": "models/drum.glb.gz.base64",
+      "sha256": "4c4f25c251cca171df58eac756c4b3745058b1a91d198977f43d217de08c865c"
+    },
+    "sandbags": {
+      "name": "Sack Trench Small, by Quaternius",
+      "page": "https://poly.pizza/m/iHyRewQQcN",
+      "file": "models/sandbags.glb.gz.base64",
+      "sha256": "6d945f82079902340ec3efe28c2c9bdee4aa884ced394a3ff7d07dc64f31f4f5"
+    },
+    "crate": {
+      "name": "Crate, by Quaternius",
+      "page": "https://poly.pizza/m/3VGWnZPXmG",
+      "file": "models/crate.glb.gz.base64",
+      "sha256": "0e17bf62ea7e8cbcfe14ff67be0f673d2275b042b8dc2a76b19736dbd3d1f13c"
+    },
+    "tree": {
+      "name": "Trees, by Quaternius",
+      "page": "https://poly.pizza/m/etFGNvsiFv",
+      "file": "models/tree.glb.gz.base64",
+      "sha256": "85e627baed0160d69c43cd4a398218fabca3f7667c576af8a651c9a5cc4428a4"
+    },
+    "shade": {
+      "name": "Tree, by Quaternius",
+      "page": "https://poly.pizza/m/qZtx0AHhcy",
+      "file": "models/shade.glb.gz.base64",
+      "sha256": "e3aef1abb64b197b2567ac436dfd7693f78c664dfe12522a62c50214f3534d77"
+    },
+    "palm": {
+      "name": "Palm Tree, by Quaternius",
+      "page": "https://poly.pizza/m/DsrrAYmucG",
+      "file": "models/palm.glb.gz.base64",
+      "sha256": "f9ee48def36d7bc55ca1a497eef794f42240a5422ee4861424d4ed3917dcd215"
+    },
+    "banana": {
+      "name": "Palm Tree, by Quaternius",
+      "page": "https://poly.pizza/m/A6cKJYFsIb",
+      "file": "models/banana.glb.gz.base64",
+      "sha256": "ce86eb3dc0b89eca76d5fb84755a7a9f5a8a5facb61bd4f96bde439a166c3ecf"
+    },
+    "bamboo": {
+      "name": "Bamboo, by Quaternius",
+      "page": "https://poly.pizza/m/xBPj13w3JQ",
+      "file": "models/bamboo.glb.gz.base64",
+      "sha256": "2677decc9054773a9d333831c0ea53876da3a684db585ba038c4fd6b34141c53"
+    },
+    "pistol": {
+      "name": "Pistol, by Quaternius",
+      "page": "https://poly.pizza/m/J3i9KDQ3kt",
+      "file": "models/pistol.glb.gz.base64",
+      "sha256": "b64bb40f59ea6c2d8fa4c183d3e1495dd409d681f13ef0cf81d130f193be5997"
+    },
+    "magnum": {
+      "name": "Revolver, by Quaternius",
+      "page": "https://poly.pizza/m/E7IaG9TptR",
+      "file": "models/magnum.glb.gz.base64",
+      "sha256": "716f19e368275d26c59bdbb3b7b0dd8fd0d488012695d38ce0cd085c3a1d8676"
+    },
+    "smg": {
+      "name": "Submachine Gun, by Quaternius",
+      "page": "https://poly.pizza/m/7ehatxr7FY",
+      "file": "models/smg.glb.gz.base64",
+      "sha256": "f9890bbc23ba18aafb6d82f75fa77e02455fdcbdaaeb12391f631be1bd187a3c"
+    },
+    "shotgun": {
+      "name": "Shotgun, by Quaternius",
+      "page": "https://poly.pizza/m/ZmPTnh7njL",
+      "file": "models/shotgun.glb.gz.base64",
+      "sha256": "f2bcecba667598bd739fdee5906965a444d42c56301dd2cad2013f6f4f145f87"
+    },
+    "ak": {
+      "name": "Assault Rifle, by Quaternius",
+      "page": "https://poly.pizza/m/K2lXTYFSLC",
+      "file": "models/ak.glb.gz.base64",
+      "sha256": "13f2a803f874f0fa4d4c51ce53f634276f282fabd396e57552d01b228553d294"
+    },
+    "m4": {
+      "name": "Assault Rifle, by Quaternius",
+      "page": "https://poly.pizza/m/Bgvuu4CUMV",
+      "file": "models/m4.glb.gz.base64",
+      "sha256": "60123e8b9af5b0178f9f4464090e58b0c9e3457e6bb630dd8ea110fb5fa59c49"
+    },
+    "type81": {
+      "name": "Assault Rifle, by Quaternius",
+      "page": "https://poly.pizza/m/fpLucho45C",
+      "file": "models/type81.glb.gz.base64",
+      "sha256": "122ec30f249d456e71842b30c1e8865a5a93a702e864ce537d040ad127bd51e1"
+    },
+    "lmg": {
+      "name": "Bullpup, by Quaternius",
+      "page": "https://poly.pizza/m/iKAlIbHUFD",
+      "file": "models/lmg.glb.gz.base64",
+      "sha256": "d521b5f4a3b127da831d46f77b78557f8cd1bb9e89af51049ffd87ece4066122"
+    },
+    "sniper": {
+      "name": "Sniper Rifle, by Quaternius",
+      "page": "https://poly.pizza/m/TKaBjAEofL",
+      "file": "models/sniper.glb.gz.base64",
+      "sha256": "192dd1d4aff0319fb5bff8ae355fd779ca113a44eb1b562c3aff43fe061af93c"
+    },
+    "rpg": {
+      "name": "Rocket Launcher, by Quaternius",
+      "page": "https://poly.pizza/m/GCqUvqleqN",
+      "file": "models/rpg.glb.gz.base64",
+      "sha256": "2cebd08ebfa73d90ecac88c6fe4bdbf519a4539c00b2f288b010563bf39620cb"
+    },
+    "knife": {
+      "name": "Knife, by Quaternius",
+      "page": "https://poly.pizza/m/N9bfPFP1hr",
+      "file": "models/knife.glb.gz.base64",
+      "sha256": "cd55a1495813427da683d13932564497545dcc0a69f6e66743240db095cd6c0b"
+    }
   },
   "textures": {
     "plaster": {

@@ -1,75 +1,19 @@
 /**
- * Builds the HD Pack from its pinned CC0 sources: PBR texture sets as WebP, the rigged soldier and the
- * rifle merged into one primitive each, lighter copies of both for the Bots, the licences and the manifest.
+ * Builds the HD Pack from its pinned CC0 sources: PBR texture sets as WebP, the rigged soldier and its
+ * lighter copy for the Bots, the weapons, street things and trees, the licences and the manifest.
  * `npm run hd-pack` runs it; the "HD Pack" workflow commits what it writes under public/hd-pack/v1/.
  */
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NodeIO, type Document, type Primitive } from '@gltf-transform/core';
-import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
+import { cross, dot, primitiveOf, prune, smooth, sub, thin, unit, type Vec } from './mesh.ts';
+import { composedModels, MODEL_CREDITS } from './models.ts';
+import { hash, OUT, pinned, sources } from './sources.ts';
 
 const VERSION = 1;
-const OUT = 'public/hd-pack/v1';
-const CACHE = join(tmpdir(), 'kgl-hd-sources');
-const TEXTURE_SIZE = 512;
-const AGENT = 'KGL-HD-Pack-Builder (+https://github.com/Alalkipgen/KGL)';
-
-interface Source {
-  name: string;
-  page: string;
-  /** Tried in order. */
-  urls?: string[];
-  /** Beside this builder, as base64. */
-  file?: string;
-  sha256: string;
-}
-interface Sources {
-  character: Source;
-  rifle: Source;
-  textures: Record<string, { asset: string; sha256: string }>;
-}
-
-const sources = JSON.parse(readFileSync('tools/hd-pack/sources.json', 'utf8')) as Sources;
-const hash = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
-
-/** A few tries, naming this builder, since asset hosts may turn an unnamed client away. */
-async function download(url: string): Promise<Uint8Array> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const response = await fetch(url, { headers: { 'user-agent': AGENT } });
-      if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-      return new Uint8Array(await response.arrayBuffer());
-    } catch (error) {
-      if (attempt === 3) throw error;
-      await new Promise((resolve) => setTimeout(resolve, attempt * 2_000));
-    }
-  }
-}
-
-/** The source named `name`, from its stored copy or the first URL that serves it, refused unless it matches. */
-async function pinned({ urls = [], file, sha256 }: Pick<Source, 'urls' | 'file' | 'sha256'>, name: string) {
-  const path = join(CACHE, name);
-  if (existsSync(path) && hash(readFileSync(path)) === sha256) return path;
-  const tried = file
-    ? [async () => Buffer.from(readFileSync(new URL(file, import.meta.url), 'utf8'), 'base64')]
-    : urls.map((url) => () => download(url));
-  let failure: unknown = new Error(`${name} has no source`);
-  for (const from of tried) {
-    try {
-      const data = await from();
-      if (hash(data) !== sha256) throw new Error(`${name} has SHA-256 ${hash(data)}, not ${sha256}`);
-      writeFileSync(path, data);
-      return path;
-    } catch (error) {
-      failure = error;
-    }
-  }
-  throw failure;
-}
+const TEXTURE_SIZE = 1024;
 
 /** albedo, normal and roughness of one ambientCG set, square so the game can stack them in an array. */
 async function textureSet(name: string, asset: string, sha256: string) {
@@ -81,58 +25,10 @@ async function textureSet(name: string, asset: string, sha256: string) {
       { fit: 'fill' },
     );
   const to = (map: string) => join(OUT, 'textures', `${name}-${map}.webp`);
-  await jpg('Color').webp({ quality: 80, effort: 6 }).toFile(to('color'));
+  await jpg('Color').webp({ quality: 90, effort: 6 }).toFile(to('color'));
   // Smart subsampling keeps the two slopes of a normal map apart in lossy WebP.
-  await jpg('NormalGL').webp({ quality: 90, smartSubsample: true, effort: 6 }).toFile(to('normal'));
-  await jpg('Roughness').grayscale().webp({ quality: 75, effort: 6 }).toFile(to('roughness'));
-}
-
-type Vec = [number, number, number];
-const sub = ([a, b, c]: Vec, [x, y, z]: Vec): Vec => [a - x, b - y, c - z];
-const dot = ([a, b, c]: Vec, [x, y, z]: Vec) => a * x + b * y + c * z;
-const cross = ([a, b, c]: Vec, [x, y, z]: Vec): Vec => [b * z - c * y, c * x - a * z, a * y - b * x];
-const unit = (v: Vec): Vec => {
-  const length = Math.hypot(...v) || 1;
-  return [v[0] / length, v[1] / length, v[2] / length];
-};
-
-/**
- * Normals smoothed across faces that meet at less than about 60°, so the figure reads rounded instead of
- * faceted while its hard edges stay.
- */
-function smooth(positions: Float32Array, normals: Float32Array, indices: Uint32Array) {
-  const at = (i: number): Vec => [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]];
-  const keys = Array.from({ length: positions.length / 3 }, (_, i) =>
-    at(i)
-      .map((v) => Math.round(v * 1e7))
-      .join(','),
-  );
-  const faces = new Map<string, { normal: Vec; angle: number }[]>();
-  for (let k = 0; k < indices.length; k += 3) {
-    const corners = [indices[k], indices[k + 1], indices[k + 2]];
-    const [a, b, c] = corners.map(at);
-    const normal = unit(cross(sub(b, a), sub(c, a)));
-    corners.forEach((v, n) => {
-      const here = at(v);
-      const u = unit(sub(at(corners[(n + 1) % 3]), here));
-      const w = unit(sub(at(corners[(n + 2) % 3]), here));
-      const angle = Math.acos(Math.max(-1, Math.min(1, dot(u, w))));
-      const list = faces.get(keys[v]) ?? [];
-      list.push({ normal, angle });
-      faces.set(keys[v], list);
-    });
-  }
-  return new Float32Array(
-    keys.flatMap((key, i) => {
-      const own: Vec = [normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]];
-      const sum: Vec = [0, 0, 0];
-      for (const { normal, angle } of faces.get(key) ?? []) {
-        if (dot(normal, own) < 0.5) continue;
-        for (let c = 0; c < 3; c++) sum[c] += normal[c] * angle;
-      }
-      return Math.hypot(...sum) ? unit(sum) : own;
-    }),
-  );
+  await jpg('NormalGL').webp({ quality: 94, smartSubsample: true, effort: 6 }).toFile(to('normal'));
+  await jpg('Roughness').grayscale().webp({ quality: 88, effort: 6 }).toFile(to('roughness'));
 }
 
 /** One vertex-coloured primitive out of many colour-only ones; `place` moves each position and normal. */
@@ -180,119 +76,6 @@ function merge(doc: Document, parts: Part[], colours: Record<string, Paint>, rou
   return primitiveOf(doc, { positions, normals: smoothed, colour, joints: skinned ? joints : null, weights, index });
 }
 
-interface Arrays {
-  positions: Float32Array;
-  normals: Float32Array;
-  colour: Uint8Array;
-  joints: Uint8Array | null;
-  weights: Uint8Array;
-  index: Uint32Array;
-}
-
-/** A primitive of those vertex arrays, in the game's one figure material. */
-function primitiveOf(doc: Document, { positions, normals, colour, joints, weights, index }: Arrays): Primitive {
-  const buffer = doc.getRoot().listBuffers()[0];
-  const accessor = (name: string, array: ArrayBufferView, type: 'VEC3' | 'VEC4' | 'SCALAR') =>
-    doc
-      .createAccessor(name)
-      .setType(type)
-      .setArray(array as Float32Array<ArrayBuffer>)
-      .setBuffer(buffer);
-  const material = doc
-    .createMaterial('hd')
-    .setBaseColorFactor([1, 1, 1, 1])
-    .setRoughnessFactor(0.72)
-    .setMetallicFactor(0.05);
-  const count = positions.length / 3;
-  const primitive = doc
-    .createPrimitive()
-    .setMaterial(material)
-    .setAttribute('POSITION', accessor('position', positions, 'VEC3'))
-    .setAttribute('NORMAL', accessor('normal', normals, 'VEC3'))
-    .setAttribute('COLOR_0', accessor('colour', colour, 'VEC4').setNormalized(true))
-    .setIndices(accessor('index', count < 65_535 ? new Uint16Array(index) : index, 'SCALAR'));
-  if (joints) {
-    primitive
-      .setAttribute('JOINTS_0', accessor('joints', joints, 'VEC4'))
-      .setAttribute('WEIGHTS_0', accessor('weights', weights, 'VEC4').setNormalized(true));
-  }
-  return primitive;
-}
-
-/**
- * A lighter copy for the Bots: corners at the same place with the same colour are welded, the mesh is
- * simplified to about `triangles` and its normals are taken again from the faces. The two sides of a thin
- * shell, such as the visor, stay apart, or their normals would cancel and show black.
- */
-async function thin(doc: Document, primitive: Primitive, triangles: number): Promise<Primitive> {
-  await MeshoptSimplifier.ready;
-  const from = (name: string) => primitive.getAttribute(name)?.getArray() ?? null;
-  const position = from('POSITION') as Float32Array;
-  const facing = from('NORMAL') as Float32Array;
-  const colour = from('COLOR_0') as Uint8Array;
-  const joints = from('JOINTS_0') as Uint8Array | null;
-  const weights = from('WEIGHTS_0') as Uint8Array | null;
-  const corners = primitive.getIndices()!.getArray()!;
-  const welded = new Map<string, number[]>();
-  const kept: number[] = [];
-  const first = Array.from({ length: position.length / 3 }, (_, i) => {
-    const key = [...position.subarray(i * 3, i * 3 + 3)].map((v) => Math.round(v * 1e5)).join(',');
-    const painted = `${key}|${colour.subarray(i * 4, i * 4 + 4).join(',')}`;
-    let group = welded.get(painted);
-    if (!group) welded.set(painted, (group = []));
-    const normal = (at: number) => [...facing.subarray(at * 3, at * 3 + 3)] as Vec;
-    let v = group.find((k) => dot(normal(kept[k]), normal(i)) > 0);
-    if (v === undefined) {
-      group.push((v = kept.length));
-      kept.push(i);
-    }
-    return v;
-  });
-  const places = new Float32Array(kept.flatMap((i) => [...position.subarray(i * 3, i * 3 + 3)]));
-  const tones = new Float32Array(kept.flatMap((i) => [...colour.subarray(i * 4, i * 4 + 3)].map((c) => c / 255)));
-  const all = Uint32Array.from(corners, (i) => first[i]);
-  const [simple] = MeshoptSimplifier.simplifyWithAttributes(all, places, 3, tones, 3, [1, 1, 1], null, triangles * 3, 1);
-  const used = new Map<number, number>();
-  const index = Uint32Array.from(simple, (v) => {
-    if (!used.has(v)) used.set(v, used.size);
-    return used.get(v)!;
-  });
-  const source = [...used.keys()].map((v) => kept[v]);
-  const pick = <T extends Float32Array | Uint8Array>(array: T, size: number, out: T) => {
-    source.forEach((i, v) => out.set(array.subarray(i * size, i * size + size), v * size));
-    return out;
-  };
-  const positions = pick(position, 3, new Float32Array(source.length * 3));
-  const sums = Array.from({ length: source.length }, (): Vec => [0, 0, 0]);
-  for (let k = 0; k < index.length; k += 3) {
-    const face = [index[k], index[k + 1], index[k + 2]];
-    const [a, b, c] = face.map((v) => [...positions.subarray(v * 3, v * 3 + 3)] as Vec);
-    const normal = cross(sub(b, a), sub(c, a));
-    for (const v of face) normal.forEach((n, axis) => (sums[v][axis] += n));
-  }
-  return primitiveOf(doc, {
-    positions,
-    normals: new Float32Array(sums.flatMap(unit)),
-    colour: pick(colour, 4, new Uint8Array(source.length * 4)),
-    joints: joints && pick(joints, 4, new Uint8Array(source.length * 4)),
-    weights: weights ? pick(weights, 4, new Uint8Array(source.length * 4)) : new Uint8Array(0),
-    index,
-  });
-}
-
-/** Drops whatever nothing but the document itself holds, so it is not written out. */
-function prune(doc: Document) {
-  const root = doc.getRoot();
-  for (const mesh of root.listMeshes()) {
-    if (mesh.listParents().length > 1) continue;
-    for (const primitive of mesh.listPrimitives()) primitive.dispose();
-    mesh.dispose();
-  }
-  for (const skin of root.listSkins()) if (skin.listParents().length <= 1) skin.dispose();
-  for (const material of root.listMaterials()) if (material.listParents().length <= 1) material.dispose();
-  for (const accessor of root.listAccessors()) if (accessor.listParents().length <= 1) accessor.dispose();
-}
-
 /** Linear red, green and blue, and for the Bots how much of their kind's tint the part takes. */
 type Paint = readonly number[];
 /** A teal field jacket unlike any Bot's, dark gear and a warm skin tone. */
@@ -317,16 +100,8 @@ const BOT: Record<string, Paint> = {
 const ACCENT: Paint = [0.69, 0.117, 0.014, 0];
 const ARMBAND = { from: 0.15, to: 0.8 };
 const HELMET_BAND = { from: 0.5, to: 0.72 };
-/** Triangles of the lighter copies, so a full wave of 16 Bots stays within the triangle budget. */
+/** Triangles of the Bots' lighter copy, so a full wave of 16 stays within the triangle budget. */
 const BOT_TRIANGLES = 1_800;
-const BOT_RIFLE_TRIANGLES = 350;
-const RIFLE: Record<string, Paint> = {
-  Wood: [0.17, 0.065, 0.022],
-  DarkWood: [0.09, 0.035, 0.015],
-  Black: [0.012, 0.012, 0.014],
-  DarkMetal: [0.035, 0.037, 0.042],
-  Metal: [0.11, 0.115, 0.12],
-};
 const ANIMATIONS = ['Idle', 'Idle_Gun', 'Idle_Gun_Pointing', 'Walk', 'Run', 'Run_Shoot', 'Death'];
 
 /** The character as one skinned mesh painted in `colours`. */
@@ -509,69 +284,16 @@ function features(doc: Document, primitive: Primitive) {
   indices.setArray(new Uint16Array([...indices.getArray()!, ...quads]));
 }
 
-/** Metres from the butt to the muzzle. */
-const RIFLE_LENGTH = 0.87;
-/** Where the right hand holds the source model, in its own units: the pistol grip. */
-const GRIP: Vec = [0.05, 0.1, 0];
-
-/** The rifle in metres, its grip at the origin, its muzzle towards −z. */
-async function rifle() {
-  const io = new NodeIO();
-  const doc = await io.read(await pinned(sources.rifle, 'rifle.glb'));
-  const root = doc.getRoot();
-  const nodes = root.listNodes().filter((node) => node.getMesh());
-  const world = (m: readonly number[], [x, y, z]: Vec, w: number): Vec => [
-    m[0] * x + m[4] * y + m[8] * z + m[12] * w,
-    m[1] * x + m[5] * y + m[9] * z + m[13] * w,
-    m[2] * x + m[6] * y + m[10] * z + m[14] * w,
-  ];
-  const xs = nodes.flatMap((node) => {
-    const m = node.getWorldMatrix();
-    return node
-      .getMesh()!
-      .listPrimitives()
-      .flatMap((primitive) => {
-        const position = primitive.getAttribute('POSITION')!;
-        return Array.from({ length: position.getCount() }, (_, i) => world(m, position.getElement(i, [0, 0, 0]) as Vec, 1)[0]);
-      });
-  });
-  const scale = RIFLE_LENGTH / (Math.max(...xs) - Math.min(...xs));
-  // The barrel runs along +x in the source: turn it to −z, keeping the right side to the right.
-  const turn = ([x, y, z]: Vec): Vec => [z, y, -x];
-  const parts = nodes.flatMap((node) => {
-    const m = node.getWorldMatrix();
-    return node
-      .getMesh()!
-      .listPrimitives()
-      .map((primitive): Part => ({
-        primitive,
-        place: (p, n) => [
-          turn(sub(world(m, p, 1), GRIP)).map((v) => v * scale) as Vec,
-          turn(unit(world(m, n, 0))),
-        ],
-      }));
-  });
-  const mesh = doc.createMesh('rifle').addPrimitive(merge(doc, parts, RIFLE, false));
-  for (const node of root.listNodes()) node.dispose();
-  const scene = root.listScenes()[0];
-  scene.addChild(doc.createNode('rifle').setMesh(mesh));
-  prune(doc);
-  await io.write(join(OUT, 'models/rifle.glb'), doc);
-  const [full] = mesh.listPrimitives();
-  mesh.removePrimitive(full).addPrimitive(await thin(doc, full, BOT_RIFLE_TRIANGLES));
-  full.dispose();
-  prune(doc);
-  await io.write(join(OUT, 'models/bot-rifle.glb'), doc);
-}
-
 function licences() {
-  const { character: figure, rifle: gun, textures } = sources;
+  const { character: figure, textures } = sources;
   const lines = [
     'HD Pack assets. All are Creative Commons Zero (CC0 1.0): no rights reserved.',
     'https://creativecommons.org/publicdomain/zero/1.0/',
     '',
     `models/soldier.glb, models/bot.glb: ${figure.name}. ${figure.page}`,
-    `models/rifle.glb, models/bot-rifle.glb: ${gun.name}. ${gun.page}`,
+    ...MODEL_CREDITS.map(
+      ([file, names]) => `${file}: ${names.map((name) => `${sources.models[name].name}. ${sources.models[name].page}`).join('; ')}`,
+    ),
     ...Object.entries(textures).map(
       ([name, { asset }]) => `textures/${name}-*.webp: ${asset}, ambientCG. https://ambientcg.com/a/${asset}`,
     ),
@@ -593,7 +315,6 @@ function manifest() {
   console.log(`HD Pack: ${files.length} files, ${(bytes / 1000).toFixed(0)} KB`);
 }
 
-mkdirSync(CACHE, { recursive: true });
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, 'textures'), { recursive: true });
 mkdirSync(join(OUT, 'models'), { recursive: true });
@@ -602,6 +323,6 @@ for (const [name, { asset, sha256 }] of Object.entries(sources.textures)) {
 }
 await soldier();
 await bot();
-await rifle();
+await composedModels();
 licences();
 manifest();
