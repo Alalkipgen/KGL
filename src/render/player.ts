@@ -11,7 +11,6 @@ import {
   Mesh,
   MeshBasicMaterial,
   Vector3,
-  type Object3D,
 } from 'three';
 import { CROUCH_EYE, EYE_HEIGHT, LEAN, PRONE_EYE } from '../sim/sim-loop';
 import { WEAPONS } from '../sim/weapons';
@@ -96,19 +95,9 @@ export interface PlayerPose {
   weapon: number;
   /** The player is down. */
   down: boolean;
-  /** Where the eyes point, radians up, and whether the Weapon is raised to shoot; the HD soldier's. */
-  pitch?: number;
-  aim?: boolean;
 }
 
-/** The player's own body and Weapon as seen in third person: the Player Figure, or the HD soldier. */
-export interface PlayerModel {
-  meshes: Object3D[];
-  hide(): void;
-  update(pose: PlayerPose, seconds: number): void;
-}
-
-export function createPlayerModel(): PlayerModel {
+export function createPlayerModel() {
   const material = new MeshBasicMaterial({ vertexColors: true });
   const bodies: BufferGeometry[] = WEAPONS.map((w) => boxes([...BODY, ...held(w.name)]));
   const flat: BufferGeometry[] = WEAPONS.map((w) => boxes([...BODY, ...resting(w.name)]));
@@ -185,3 +174,5 @@ export function createPlayerModel(): PlayerModel {
     },
   };
 }
+
+export type PlayerModel = ReturnType<typeof createPlayerModel>;

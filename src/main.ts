@@ -4,15 +4,13 @@ import { xzToLonLat } from './geo/projection';
 import { createControls } from './input/controls';
 import { askMotion } from './input/gyro';
 import { loadCity } from './render/city';
-import { createHdPack, graphicsMode, type GraphicsMode } from './render/graphics-mode';
 import { createCombatView } from './render/combat-view';
 import { createLoop } from './render/loop';
-import { createPlayerModel, type PlayerModel } from './render/player';
+import { createPlayerModel } from './render/player';
 import { POSES, isPoseName, type Pose } from './render/poses';
 import { createView, type View } from './render/view';
 import { createCameraRig, type CameraRig } from './sim/camera-rig';
 import { createCombat, seeded, type Combat } from './sim/combat';
-import { EVENT } from './sim/events';
 import { clearIntent, createIntent } from './sim/intent';
 import { createAutoWalk, planRoute } from './sim/route';
 import { createSim, STEP, type Sim } from './sim/sim-loop';
@@ -38,8 +36,6 @@ import { createWorldQuery } from './world/world-query';
 const BENCH_SECONDS = 90;
 /** Seconds the fallen view stays before the Game Over Screen. */
 const FALL_SECONDS = 1.6;
-/** Seconds the HD soldier keeps the rifle raised after a shot. */
-const RAISED_SECONDS = 0.9;
 
 const errors = collectErrors();
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
@@ -70,12 +66,10 @@ function run(view: View) {
   let mode: Mode = 'walk';
   let fallen = 0;
   const combatView = createCombatView();
-  let figure: PlayerModel = createPlayerModel();
-  let raised = 0;
-  let graphics: GraphicsMode = 'classic';
+  const figure = createPlayerModel();
   const audio = createAudio();
   let rig: CameraRig | undefined;
-  const body = { x: 0, z: 0, yaw: 0, eye: 0, lean: 0, weapon: 0, down: false, pitch: 0, aim: false };
+  const body = { x: 0, z: 0, yaw: 0, eye: 0, lean: 0, weapon: 0, down: false };
 
   /**
    * Points the camera from behind the player or through the eyes, draws the player when behind, and
@@ -102,9 +96,6 @@ function run(view: View) {
       body.lean = eye.lean;
       body.weapon = state.status === 'off' ? -1 : state.weapon;
       body.down = state.status === 'over';
-      body.pitch = eye.pitch;
-      raised = Math.max(0, raised - seconds);
-      body.aim = state.scoped || raised > 0;
       figure.update(body, seconds);
     }
     return camera;
@@ -116,7 +107,6 @@ function run(view: View) {
     combatView.events(combat);
     const { list, count } = combat.events;
     for (let i = 0; i < count; i++) {
-      if (list[i].type === EVENT.shot) raised = RAISED_SECONDS;
       audio.event(list[i], sim.player);
       hud.event(list[i]);
     }
@@ -230,9 +220,6 @@ function run(view: View) {
     addFire: controls.addFire,
   });
   const settings = loadSettings();
-  const base = import.meta.env.BASE_URL;
-  const hdPack = createHdPack(base);
-  const chosen = graphicsMode(params, settings.graphics);
   const applySettings = () => {
     controls.setTouch(settings.touchSensitivity / 100);
     controls.setGyro(settings.gyro ? settings.gyroSensitivity / 100 : 0);
@@ -256,18 +243,7 @@ function run(view: View) {
     menu,
     bench: params.has('bench'),
     customize: matchMedia('(pointer: coarse)').matches ? (done) => hud.edit(done) : undefined,
-    settings: settingsRows(settings, applySettings, matchMedia('(pointer: coarse)').matches, ask, {
-      current: chosen,
-      size: () => hdPack.manifest().then((m) => m.bytes),
-      downloaded: hdPack.downloaded,
-      download: (progress) => hdPack.load(progress),
-      // Reloading is the simplest clean switch; a `?hd` in the address would override the choice.
-      restart: () => {
-        const url = new URL(location.href);
-        url.searchParams.delete('hd');
-        location.replace(url);
-      },
-    }),
+    settings: settingsRows(settings, applySettings, matchMedia('(pointer: coarse)').matches, ask),
   });
 
   document.addEventListener('keydown', (event) => event.key === 'Escape' && pause());
@@ -327,31 +303,14 @@ function run(view: View) {
     onUpdate: screens.showUpdate,
     onOfflineReady: screens.showOfflineReady,
   });
-  /** Swaps in HD 3D, downloading the HD Pack first if needed. Classic stays when that fails. */
-  const enterHd = async (loaded: WorldData) => {
-    const loading = (share: number) => screens.showLoading(`${strings.hdLoading} ${Math.round(share * 100)}%`);
-    try {
-      loading(0);
-      const files = await hdPack.load(loading);
-      const { enterHd } = await import('./render/hd/hd');
-      const hd = await enterHd(view, loaded, files);
-      figure = hd.figure;
-      if (hd.bots) combatView.useBots(hd.bots);
-      graphics = 'hd';
-    } catch (error) {
-      console.error(error);
-      screens.showNotice(strings.hdFailed);
-    }
-  };
+  const base = import.meta.env.BASE_URL;
   Promise.all([loadWorldPack(base), loadCity(base)]).then(
-    async ([loaded, city]) => {
+    ([loaded, city]) => {
       world = loaded;
       look = createLookProbe(loaded, view.aim);
       view.setCity(city);
-      if (chosen === 'hd') await enterHd(loaded);
       view.add(...figure.meshes);
       view.addCombat(combatView);
-      if (graphics === 'hd') view.warm();
       hud.setGround(city.ground.image as ImageBitmap);
       // Play starts at the Spawn Point beside Tamu Market.
       const away = (s: { x: number; z: number }) => Math.hypot(s.x - POSES.spawn.x, s.z - POSES.spawn.z);
@@ -373,7 +332,6 @@ function run(view: View) {
         autoWalk = createAutoWalk(loaded.roads, planRoute(loaded.roads, start.node));
         bench = createBench(root, short || BENCH_SECONDS, {
           gpu: view.gpu,
-          graphics,
           errors,
           loadMs: performance.now(),
           renderSize: () => [view.stats().width, view.stats().height],
@@ -384,14 +342,6 @@ function run(view: View) {
         player: sim.player,
         combat: () => combat!,
         hideFigure: () => figure.hide(),
-        graphics: () => graphics,
-        stand: (pose) => {
-          sim!.place({ x: pose.x, z: pose.z, yaw: pose.yaw });
-          rig!.reset();
-          const eye = sim!.eye();
-          show(0, eye, frameCamera(0, eye));
-          view.render();
-        },
         step: (steps) => {
           controls.read(intent, combat!.state.weapon, WEAPONS.length);
           combat!.command(intent);
