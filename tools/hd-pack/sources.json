@@ -1,0 +1,41 @@
+{
+  "note": "Pinned CC0 sources of the HD Pack. build.ts checks every download against its SHA-256.",
+  "character": {
+    "name": "SWAT, by Quaternius",
+    "page": "https://poly.pizza/m/Btfn3G5Xv4",
+    "url": "https://static.poly.pizza/713f6535-f4f3-4367-a4c6-ced126ae0936.glb",
+    "sha256": "a835107bac833eb916c494e10997ae1709e85957ea6f6c59ace3c9a66f6d1fec"
+  },
+  "rifle": {
+    "name": "Assault Rifle, by Quaternius",
+    "page": "https://poly.pizza/m/K2lXTYFSLC",
+    "url": "https://static.poly.pizza/b3e6be61-0299-4866-a227-58f5f3fe610b.glb",
+    "sha256": "5cdb78109f81e2f31cd657bbd133c2c63c3bc0d55a4e7ba4264f09456452a5d7"
+  },
+  "textures": {
+    "plaster": {
+      "asset": "PaintedPlaster017",
+      "sha256": "bae0380d82b6ccac8943b4980417cb3c9de5c896218339c108056f1dfb8e886c"
+    },
+    "wood": {
+      "asset": "Planks023A",
+      "sha256": "0d3e5649dcfd41239c9d34c3214c410faec32175d7d77e7de53fba450e33f669"
+    },
+    "metal": {
+      "asset": "CorrugatedSteel005",
+      "sha256": "4198faced790c75c551750d323ef384ea1ab353463b2067f44f8e5f5ff2d1a09"
+    },
+    "asphalt": {
+      "asset": "Asphalt026C",
+      "sha256": "4f437fd9134fdb810e6e92c16c52aa80eaaefee8d6fe917d8b5a178cb8a1d5fa"
+    },
+    "dirt": {
+      "asset": "Ground067",
+      "sha256": "5889987a3acef3c3f639337ff5b60e585bbb72fb34e4e332b54fbeb7a9aa2142"
+    },
+    "grass": {
+      "asset": "Ground037",
+      "sha256": "4e69db2b7251b1736fa70fe6fe4ab80d64bd220117dd5dd4c7caaead51c2574e"
+    }
+  }
+}

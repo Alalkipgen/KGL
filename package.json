@@ -9,6 +9,7 @@
     "dev": "vite",
     "map": "node tools/map-builder/build.ts",
     "map:fetch": "node tools/map-builder/build.ts --fetch",
+    "hd-pack": "node tools/hd-pack/build.ts",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
