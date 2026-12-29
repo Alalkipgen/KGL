@@ -161,6 +161,12 @@ jobs:
           path: dist
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      # Classic and HD 3D side by side, written by the HD 3D tests.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: compare-report
+          path: compare-report
+          if-no-files-found: error
       # The screenshots and differences, to see why a CI Pose changed.
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -262,9 +268,17 @@ jobs:
         with:
           name: map-report
           path: map-report
-      - name: Serve the map images and the place picker beside the preview (not precached)
+      - uses: actions/download-artifact@v8
         if: steps.cloudflare.outputs.ready
-        run: mkdir -p dist/ci && cp map-report/*.png map-report/pick.html dist/ci/
+        with:
+          name: compare-report
+          path: compare-report
+      - name: Serve the report images and the place picker beside the preview (not precached)
+        if: steps.cloudflare.outputs.ready
+        run: |
+          mkdir -p dist/ci/compare
+          cp map-report/*.png map-report/pick.html dist/ci/
+          cp compare-report/*.png dist/ci/compare/
 
       - name: Deploy the tested dist/
         if: steps.cloudflare.outputs.ready
@@ -324,6 +338,28 @@ jobs:
           } > comment.md
           COMMENTS="repos/$GITHUB_REPOSITORY/issues"
           ID=$(gh api "$COMMENTS/$NUMBER/comments" --paginate -q '.[] | select(.body | startswith("<!-- map-report -->")) | .id' | head -n 1)
+          if [ -n "$ID" ]; then
+            gh api -X PATCH "$COMMENTS/comments/$ID" -F body=@comment.md > /dev/null
+          else
+            gh api "$COMMENTS/$NUMBER/comments" -F body=@comment.md > /dev/null
+          fi
+
+      - name: Put Classic beside HD 3D on the pull request
+        if: steps.cloudflare.outputs.ready && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.pages.outputs.commit_url }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          {
+            printf '<!-- graphics-compare -->\n## Classic and HD 3D at `%s`\n\n' "${KGL_COMMIT::7}"
+            for VIEW in battle market spawn busy alley; do
+              printf '![%s](%s/ci/compare/%s.png)\n\n' "$VIEW" "$URL" "$VIEW"
+            done
+            cat compare-report/compare.md
+          } > comment.md
+          COMMENTS="repos/$GITHUB_REPOSITORY/issues"
+          ID=$(gh api "$COMMENTS/$NUMBER/comments" --paginate -q '.[] | select(.body | startswith("<!-- graphics-compare -->")) | .id' | head -n 1)
           if [ -n "$ID" ]; then
             gh api -X PATCH "$COMMENTS/comments/$ID" -F body=@comment.md > /dev/null
           else

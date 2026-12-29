@@ -6,6 +6,7 @@ import {
   Frustum,
   Matrix4,
   Mesh,
+  Object3D,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
@@ -28,6 +29,15 @@ const FOG_START = 120;
 const FOG_END = 350;
 const NEAR = 0.2;
 const MAX_ANISOTROPY = 8;
+
+/** What HD 3D takes over: it swaps the materials and ground, and adds its lights. */
+export interface SceneParts {
+  renderer: WebGLRenderer;
+  scene: Scene;
+  chunks: readonly Mesh[];
+  /** The Ground Raster's mesh and the plain ground around it. */
+  ground: readonly Mesh[];
+}
 
 export interface RenderStats {
   calls: number;
@@ -73,6 +83,8 @@ export function createView(canvas: HTMLCanvasElement) {
   camera.rotation.order = 'YXZ';
   const forward = new Vector3();
   const chunkMeshes: Mesh[] = [];
+  const groundMeshes: Mesh[] = [];
+  let beforeDraw: ((camera: PerspectiveCamera) => void) | undefined;
   const frustum = new Frustum();
   const clip = new Matrix4();
 
@@ -97,6 +109,7 @@ export function createView(canvas: HTMLCanvasElement) {
   const render = () => {
     detail?.update(camera.position.x, camera.position.z);
     cull();
+    beforeDraw?.(camera);
     renderer.info.reset();
     renderer.render(scene, camera);
     if (!combat?.viewModel.visible) return;
@@ -115,17 +128,18 @@ export function createView(canvas: HTMLCanvasElement) {
   return {
     gpu,
     render,
+    anisotropy: Math.min(MAX_ANISOTROPY, renderer.capabilities.getMaxAnisotropy()),
     /** Adds the chunks and the ground. The geometry and the image stay in memory for Context Resume. */
     setCity({ chunks, ground, detail: near }: City) {
       detail = near;
       ground.anisotropy = Math.min(MAX_ANISOTROPY, renderer.capabilities.getMaxAnisotropy());
-      const floor = new Mesh(flat(CORE_HALF), groundMaterial({ map: ground }));
+      groundMeshes.push(new Mesh(flat(CORE_HALF), groundMaterial({ map: ground })), surround());
       chunks.traverse((object) => {
         if (!(object instanceof Mesh)) return;
         object.geometry.computeBoundingBox();
         chunkMeshes.push(object);
       });
-      scene.add(chunks, floor, surround(), createSky(SKY));
+      scene.add(chunks, ...groundMeshes, createSky(SKY));
       scene.traverse((object) => {
         object.updateMatrix();
         object.matrixAutoUpdate = false;
@@ -141,15 +155,23 @@ export function createView(canvas: HTMLCanvasElement) {
       zoom = to;
       fov();
     },
-    /** Adds meshes to the city, as the player's own figure. */
-    add(...meshes: Mesh[]) {
-      scene.add(...meshes);
+    /** Adds objects to the city, as the player's own figure. */
+    add(...objects: Object3D[]) {
+      scene.add(...objects);
+    },
+    /** Hands the scene to HD 3D; what it returns runs before every frame. Call once, after `setCity`. */
+    upgrade(apply: (parts: SceneParts) => (camera: PerspectiveCamera) => void) {
+      beforeDraw = apply({ renderer, scene, chunks: chunkMeshes, ground: groundMeshes });
     },
     /** Adds the Bots, effects and Weapon of Wave Survival. */
     addCombat(view: CombatView) {
       combat = view;
       scene.add(...view.meshes);
       view.viewModel.resize(camera.aspect);
+    },
+    /** Compiles every material now, so HD 3D does not stall as the first Bots come into view. */
+    warm() {
+      renderer.compile(scene, camera);
     },
     /** Three.js's own draw call and triangle counters of the last frame, without a new object. */
     drawn: () => renderer.info.render,

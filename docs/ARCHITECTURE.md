@@ -23,6 +23,15 @@ render-pack.glb + ground.webp ─► src/render ◄─ reads sim state       src
 A missing or wrong pack (Cloudflare serves `404.html`, never `index.html`, for unknown paths) stops on a
 clear error screen, never a blank canvas.
 
+```text
+pinned CC0 sources (tools/hd-pack/sources.json)
+        │  HD Pack Builder — `npm run hd-pack`, run and committed by the `HD Pack` workflow
+public/hd-pack/v1/  manifest.json · models/*.glb · textures/*.webp · LICENSES.txt   (committed)
+        │  only when HD 3D is picked: fetch, check SHA-256, keep in the Cache API (`kgl-hd-v1`)
+        ▼
+src/render/hd ─► swaps the chunk material, ground and Player Figure of the Classic scene
+```
+
 ## Modules
 
 | Module | Owns | Runs in |
@@ -30,7 +39,8 @@ clear error screen, never a blank canvas.
 | `src/geo/` | Local projection and inverse, map areas, `signedAreaXZ`, winding and segment helpers | browser, Node, Map Builder |
 | `src/world/` | World Pack format, reader and loader; `WorldQuery`: `moveCircle`, `raycast`, `isBlocked`, `spawns` | browser, Node |
 | `src/sim/` | Sim Loop (fixed 60 Hz), Actors, Intent, Camera Rig, Wave Survival: Weapons, Bots and their paths | browser, Node |
-| `src/render/` | WebGLRenderer, camera, fog, Render Pack and Ground Raster loading, Leaf Atlas, Street Things, Street Detail, Combat View, Viewmodel, Player Figure, CI Poses, Pixel Cap, Frame Cap, Context Resume | browser |
+| `src/render/` | WebGLRenderer, camera, fog, Render Pack and Ground Raster loading, Leaf Atlas, Street Things, Street Detail, Combat View, Viewmodel, Player Figure, CI Poses, Pixel Cap, Frame Cap, Context Resume, Graphics Mode and HD Pack loading; `hd/` holds HD 3D, a lazy chunk | browser |
+| `tools/hd-pack/` | Pinned CC0 sources → HD Pack | Node (CI) |
 | `src/input/` | Touch and desktop events → Intent; Floating Joystick, Edge Sprint, Look Drag, Gyro Look, Input Reset | browser |
 | `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Settings Screen, Combat HUD, Button Layout, Scope Overlay, Minimap, Game Sound, Debug HUD, Look Probe, Bench Walk, Update Prompt, Offline Ready, Credits Screen | browser |
 | `tools/map-builder/` | Raw Map Data → packs, Map Report | Node (CI) |
@@ -213,11 +223,30 @@ this order and fails the build on any broken rule:
 
 Two runs on the same Raw Map Data produce byte-identical packs; the `map` job checks it.
 
+## HD 3D
+
+Classic starts as always; then, if HD 3D is the Graphics Mode (the setting, or `?hd=1`), the HD Pack is
+loaded (from the cache, else the network) before the start screen, and `src/render/hd` upgrades the scene
+once: chunk meshes get byte normals and a `MeshStandardMaterial` that picks one PBR layer per Surface Code,
+while solid Street Things keep their own paint; the Ground Raster mesh is replaced by one plane whose 2048² road, earth and water mask is drawn from the
+World Pack; a sun with a 1024² shadow map follows the view; Shadow Casters copy the near chunk triangles
+into the shadow pass, reading each index as built so Street Detail casts too; and the HD Soldier replaces
+the Player Figure and hides the Blob Shadows. The soldier holds the rifle by
+two-bone IK over its Idle, Walk, Run and Death clips.
+
+HD Bots (`hd/crowd.ts`) replace the Classic Bots with one `InstancedMesh` of the pack's lighter soldier, its
+rifle moved into the right wrist's bind space. Each Bot has its own copy of the soldier's skeleton, posed by
+the same code as the player's; its bone matrices go to one row of a float `DataTexture` that a patched
+`MeshStandardMaterial` skins from, and a second instanced mesh draws the round shadows. Shaders are compiled
+before play. The Viewmodel stays as in Classic. If the pack cannot load, the game says so and stays Classic.
+Changing the Graphics Mode reloads the page.
+
 ## PWA
 
 - `vite-plugin-pwa` with `registerType: 'prompt'`, `cleanupOutdatedCaches: true`,
   `globPatterns: ['**/*.{js,css,html,svg,png,webp,glb,bin,json,woff2}']`,
-  `maximumFileSizeToCacheInBytes: 8 * 1024 * 1024`, `globIgnores: ['404.html', 'ci/**']`,
+  `maximumFileSizeToCacheInBytes: 8 * 1024 * 1024`, `globIgnores: ['404.html', 'ci/**', 'hd-pack/**']`
+  (the HD 3D code is precached; its assets are not),
   `clientsClaim: true`, `navigateFallbackDenylist: [/^\/ci\//]`. Other navigations, such as `/?debug=1`,
   open `index.html` offline.
 - Update Prompt: Update sends skip-waiting and reloads that page on `controllerchange`; no other page or

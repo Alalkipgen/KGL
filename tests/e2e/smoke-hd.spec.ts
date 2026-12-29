@@ -1,0 +1,174 @@
+// HD 3D: it boots from `?hd=1`, stays within budget, the Settings Screen downloads it and switches back,
+// and it is compared with Classic on the same third-person views and on the same moment of a battle.
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import sharp from 'sharp';
+import { boot, collectErrors, startPreview } from './helpers';
+
+let server: Awaited<ReturnType<typeof startPreview>>;
+test.beforeAll(async () => {
+  server = await startPreview(4176);
+});
+test.afterAll(() => server.stop());
+
+const VIEWS = ['spawn', 'busy', 'market', 'alley'] as const;
+
+test('HD 3D boots from ?hd=1 and stays within budget', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1&hd=1`);
+  expect(await page.evaluate(() => window.__kgl!.graphics())).toBe('hd');
+  for (const name of VIEWS) {
+    const stats = await page.evaluate((view) => window.__kgl!.stand(view), name);
+    expect(stats.calls).toBeLessThanOrEqual(25);
+    expect(stats.triangles).toBeGreaterThan(1_000);
+    expect(stats.triangles).toBeLessThanOrEqual(200_000);
+  }
+  const [sky, ground] = await page.evaluate(() => window.__kgl!.probe());
+  expect(sky).not.toEqual(ground);
+
+  // Context Resume re-uploads the textures and redraws the shadows.
+  await page.getByRole('button', { name: 'Free Walk' }).tap();
+  await page.evaluate(() => window.__kgl!.loseContext());
+  const resume = page.getByRole('button', { name: 'Resume' });
+  await expect(resume).toBeDisabled();
+  await page.evaluate(() => window.__kgl!.restoreContext());
+  await expect(resume).toBeEnabled();
+  const [skyAfter, groundAfter] = await page.evaluate(() => window.__kgl!.probe());
+  expect(skyAfter).not.toEqual(groundAfter);
+  expect(errors).toEqual([]);
+});
+
+test('Classic downloads nothing of the HD Pack until it is asked for', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  const asked: string[] = [];
+  page.on('request', (request) => request.url().includes('/hd-pack/') && asked.push(request.url()));
+  await boot(page, `${server.url}/?e2e=1`);
+  expect(await page.evaluate(() => window.__kgl!.graphics())).toBe('classic');
+  expect(asked).toEqual([]);
+
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  const download = page.getByRole('button', { name: /^Download HD \(\d+\.\d MB\)$/ });
+  await expect(download).toBeVisible();
+  await download.tap();
+  await page.waitForFunction(() => window.__kgl?.graphics() === 'hd', null, { timeout: 90_000 });
+
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  await page.getByRole('button', { name: 'Classic' }).tap();
+  await page.waitForFunction(() => window.__kgl?.graphics() === 'classic', null, { timeout: 90_000 });
+
+  // The pack stays on the phone, so HD 3D is one tap away.
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  await expect(page.getByRole('button', { name: 'HD 3D' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+/** Seconds of Bench Walk timed in each mode for the comparison. */
+const BENCH = 10;
+
+/** Bytes the service worker precaches and bytes of the opt-in HD Pack, read from the build. */
+function sizes() {
+  const worker = readFileSync('dist/sw.js', 'utf8');
+  const precached = new Set([...worker.matchAll(/url:"([^"]+)"/g)].map((match) => match[1]));
+  const precache = [...precached].reduce((sum, file) => sum + statSync(join('dist', file)).size, 0);
+  const pack = JSON.parse(readFileSync('dist/hd-pack/v1/manifest.json', 'utf8')) as { bytes: number };
+  return { precache, pack: pack.bytes };
+}
+
+/**
+ * A wave under way, stopped where the Bots have closed in. The frame loop is held, so only these sim steps
+ * run and the Bots stand on the same spots in both modes. Returns what drawing it cost.
+ */
+async function toBattle(page: Page) {
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+  });
+  await page.getByRole('button', { name: 'Easy' }).tap();
+  for (let k = 0; k < 40; k++) {
+    await page.evaluate(() => window.__kgl!.step(120));
+    const battle = await page.evaluate(() => window.__kgl!.battle());
+    if ((battle.nearest?.away ?? Infinity) < 15) break;
+  }
+  expect(await page.evaluate(() => window.__kgl!.face())).toBeLessThan(15);
+  return page.evaluate(() => {
+    window.__kgl!.step(1);
+    return window.__kgl!.stats();
+  });
+}
+
+const label = (text: string) =>
+  Buffer.from(
+    `<svg width="180" height="44"><rect width="180" height="44" rx="8" fill="#000" fill-opacity="0.6"/>` +
+      `<text x="90" y="30" font-family="sans-serif" font-size="22" fill="#fff" text-anchor="middle">${text}</text></svg>`,
+  );
+
+// Writes compare-report/: the same views and battle side by side, and what each mode costs.
+test('Classic and HD 3D side by side, with their costs', async ({ browser }) => {
+  test.setTimeout(360_000);
+  mkdirSync('compare-report', { recursive: true });
+  const shots: Record<string, Buffer[]> = {};
+  const costs: { calls: number[]; triangles: number[]; p50: number; p95: number }[] = [];
+  for (const hd of [0, 1]) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const errors = collectErrors(page);
+    await boot(page, `${server.url}/?e2e=1&hd=${hd}`);
+    await page.addStyleTag({ content: '#ui { display: none !important }' });
+    const cost = { calls: [] as number[], triangles: [] as number[], p50: 0, p95: 0 };
+    for (const name of VIEWS) {
+      const stats = await page.evaluate((view) => window.__kgl!.stand(view), name);
+      cost.calls.push(stats.calls);
+      cost.triangles.push(stats.triangles);
+      (shots[name] ??= []).push(await page.screenshot());
+    }
+    await boot(page, `${server.url}/?e2e=1&hd=${hd}`);
+    const battle = await toBattle(page);
+    cost.calls.push(battle.calls);
+    cost.triangles.push(battle.triangles);
+    // A full third-person view of a battle holds the budgets too.
+    expect(battle.calls).toBeLessThanOrEqual(25);
+    expect(battle.triangles).toBeLessThanOrEqual(200_000);
+    await page.addStyleTag({ content: '#ui { display: none !important }' });
+    (shots.battle ??= []).push(await page.screenshot());
+    await boot(page, `${server.url}/?e2e=1&hd=${hd}&bench=1&benchSeconds=${BENCH}`);
+    await page.getByRole('button', { name: 'Tap to Start' }).tap();
+    await expect(page.getByRole('heading', { name: 'Bench Walk done' })).toBeVisible({ timeout: 90_000 });
+    const result = JSON.parse(await page.getByRole('textbox').inputValue());
+    Object.assign(cost, { p50: result.frameMs.p50, p95: result.frameMs.p95 });
+    costs.push(cost);
+    expect(errors).toEqual([]);
+    await context.close();
+  }
+
+  for (const [name, [classic, hd]] of Object.entries(shots)) {
+    const { width = 915, height = 412 } = await sharp(classic).metadata();
+    await sharp({ create: { width: width * 2 + 6, height, channels: 3, background: '#ffffff' } })
+      .composite([
+        { input: classic, left: 0, top: 0 },
+        { input: hd, left: width + 6, top: 0 },
+        { input: label('Classic'), left: 10, top: 10 },
+        { input: label('HD 3D'), left: width + 16, top: 10 },
+      ])
+      .png()
+      .toFile(`compare-report/${name}.png`);
+  }
+  const mb = (bytes: number) => `${(bytes / 1e6).toFixed(2)} MB`;
+  const { precache, pack } = sizes();
+  const [classic, hd] = costs;
+  writeFileSync(
+    'compare-report/compare.md',
+    [
+      `| | Classic | HD 3D |`,
+      `|---|---|---|`,
+      `| Download | ${mb(precache)} precache | + ${mb(pack)} HD Pack, only when chosen |`,
+      `| Draw calls (${[...VIEWS, 'battle'].join(', ')}) | ${classic.calls.join(', ')} | ${hd.calls.join(', ')} |`,
+      `| Triangles | ${classic.triangles.join(', ')} | ${hd.triangles.join(', ')} |`,
+      `| Bench Walk frame p50 / p95 | ${classic.p50} / ${classic.p95} ms | ${hd.p50} / ${hd.p95} ms |`,
+      ``,
+      `Frame times are from SwiftShader on the runner's CPU: compare the two, not the numbers to a phone.`,
+      `Draw calls and triangles include the HD 3D shadow pass.`,
+      ``,
+    ].join('\n'),
+  );
+});

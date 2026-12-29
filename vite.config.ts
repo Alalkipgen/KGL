@@ -30,8 +30,9 @@ export default defineConfig({
         // Control the first visit too, so Offline Ready shows without a reload.
         clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,png,webp,glb,bin,json,woff2}'],
-        // Cloudflare Pages redirects 404.html, and it is only ever needed from the network.
-        globIgnores: ['404.html', 'ci/**'],
+        // Cloudflare Pages redirects 404.html, and it is only ever needed from the network. The HD Pack
+        // is downloaded only by those who choose HD 3D.
+        globIgnores: ['404.html', 'ci/**', 'hd-pack/**'],
         navigateFallbackDenylist: [/^\/ci\//],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
       },

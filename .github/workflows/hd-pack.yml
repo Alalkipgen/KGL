@@ -1,0 +1,39 @@
+name: HD Pack
+
+# Builds public/hd-pack/ from its pinned sources when the tool changes, and commits it to the branch.
+# The game never downloads from the sources; they are only read here.
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['tools/hd-pack/**', '.github/workflows/hd-pack.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hd-pack-${{ github.ref }}
+
+jobs:
+  hd-pack:
+    name: hd-pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run hd-pack 2>&1 | tee "$RUNNER_TEMP/hd-pack.log"
+        shell: bash
+      - name: Say why the pack did not build
+        if: failure()
+        run: echo "::error::$(grep -m4 -iE 'error|sha' "$RUNNER_TEMP/hd-pack.log" | cut -c1-300 | tr '\n' ' ')"
+      - name: Commit the pack to the branch
+        run: |
+          git add public/hd-pack
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
+            commit -m "Vendor the HD Pack built from its pinned sources"
+          git push

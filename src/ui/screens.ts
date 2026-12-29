@@ -71,7 +71,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   const pauseUpdate = updateButton();
   startUpdate.hidden = pauseUpdate.hidden = true;
 
-  const loading = screen(el('h1', { text: strings.title }), el('p', { text: strings.loading }));
+  const loadingText = el('p', { text: strings.loading });
+  const loading = screen(el('h1', { text: strings.title }), loadingText);
   const start = screen(
     el('h1', { text: strings.title }),
     el('p', { text: strings.tagline }),
@@ -141,8 +142,15 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   root.append(offlineReady, pauseButton, gear, loading, start, pause, over, settingsScreen, creditsScreen);
 
   return {
-    showLoading() {
+    showLoading(message: string = strings.loading) {
+      loadingText.textContent = message;
       loading.hidden = false;
+    },
+    /** A short message over the start screen, gone after a while. */
+    showNotice(message: string) {
+      const notice = el('div', { class: 'offline-ready', text: message });
+      root.append(notice);
+      setTimeout(() => notice.remove(), 8000);
     },
     showStart() {
       loading.hidden = pause.hidden = over.hidden = settingsScreen.hidden = creditsScreen.hidden = true;

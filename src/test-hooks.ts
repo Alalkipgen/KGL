@@ -1,4 +1,5 @@
-import { POSES, type PoseName } from './render/poses';
+import type { GraphicsMode } from './render/graphics-mode';
+import { POSES, type Pose, type PoseName } from './render/poses';
 import type { RenderStats, View } from './render/view';
 import type { Combat } from './sim/combat';
 import type { Actor } from './sim/sim-loop';
@@ -12,6 +13,10 @@ export interface TestHooks {
   probe: () => number[][];
   /** Moves the camera to a CI Pose, draws it and returns what that frame cost. */
   setPose: (name: PoseName) => RenderStats;
+  /** The Graphics Mode that is drawing. */
+  graphics: () => GraphicsMode;
+  /** Stands the player on a CI Pose's spot, draws the third-person view and returns what it cost. */
+  stand: (name: PoseName) => RenderStats;
   loseContext: () => void;
   restoreContext: () => void;
   /** Counts from the loaded World Pack, and the spawns a player-sized circle cannot stand on. */
@@ -20,6 +25,8 @@ export interface TestHooks {
   player: () => { x: number; z: number; yaw: number; pitch: number; blocked: boolean };
   /** Exactly `steps` sim steps with what is held right now, then one drawn frame. */
   step: (steps: number) => void;
+  /** Turns the player to a Bot and draws the view; returns its distance in metres, or null without one. */
+  face: () => number | null;
   /** The battle, as far as tests need it. */
   battle: () => {
     status: string;
@@ -45,7 +52,14 @@ declare global {
 export function installTestHooks(
   view: View,
   world: WorldData,
-  walk: { player: Actor; step: (steps: number) => void; combat: () => Combat; hideFigure: () => void },
+  walk: {
+    player: Actor;
+    step: (steps: number) => void;
+    combat: () => Combat;
+    hideFigure: () => void;
+    graphics: () => GraphicsMode;
+    stand: (pose: Pose) => void;
+  },
 ) {
   if (!new URLSearchParams(location.search).has('e2e')) return;
   const query = createWorldQuery(world);
@@ -53,6 +67,11 @@ export function installTestHooks(
     ready: true,
     stats: view.stats,
     probe: view.probe,
+    graphics: walk.graphics,
+    stand: (name) => {
+      walk.stand(POSES[name]);
+      return view.stats();
+    },
     setPose: (name) => {
       walk.hideFigure();
       view.setPose(POSES[name]);
@@ -72,6 +91,18 @@ export function installTestHooks(
       return { x, z, yaw, pitch, blocked: query.isBlocked(x, z, 0.35) };
     },
     step: walk.step,
+    face: () => {
+      const { bots } = walk.combat();
+      const { x, z } = walk.player;
+      const away = (bot: { x: number; z: number }) => Math.hypot(bot.x - x, bot.z - z);
+      // One that sees the player is in plain view; else the nearest.
+      const best = bots
+        .filter((bot) => bot.alive)
+        .sort((a, b) => Number(b.visible) - Number(a.visible) || away(a) - away(b))[0];
+      if (!best) return null;
+      walk.stand({ x, y: 0, z, yaw: Math.atan2(x - best.x, z - best.z), pitch: 0 });
+      return away(best);
+    },
     battle: () => {
       const combat = walk.combat();
       const { state, bots } = combat;

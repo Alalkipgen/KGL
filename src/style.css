@@ -259,6 +259,18 @@ button.chosen {
   text-align: right;
 }
 
+/* The Graphics row and the line under it saying that a change restarts the game. */
+.graphics {
+  width: min(520px, 100%);
+}
+
+.graphics .hint {
+  margin: 2px 0 0 172px;
+  text-align: left;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
 /* The other place text can be selected, to copy the Bench Walk result by hand. */
 .bench-json {
   width: min(600px, 100%);
