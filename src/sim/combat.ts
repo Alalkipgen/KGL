@@ -35,6 +35,9 @@ import {
 } from './weapons';
 
 export const MAX_BOTS = 16;
+/** The looks Bots come in, one character model each; they fight the same. */
+export const BOT_VARIANTS = ['sac', 'pla', 'nscn'] as const;
+export type BotVariant = (typeof BOT_VARIANTS)[number];
 export const MAX_PROJECTILES = 24;
 export const MAX_ZONES = 8;
 export const MAX_WALLS = 3;
@@ -103,6 +106,7 @@ export interface Bot {
   yaw: number;
   /** Index into BOT_KINDS. */
   kind: number;
+  variant: BotVariant;
   health: number;
   alive: boolean;
   /** Seconds since death while the body is still drawn, else −1. */
@@ -234,7 +238,7 @@ export function createCombat(
 
   // prettier-ignore
   const bots = pool<Bot>(MAX_BOTS, () => ({
-    x: 0, z: 0, yaw: 0, kind: 0, health: 0, alive: false, dying: -1, node: 0, from: -1, mode: 'patrol',
+    x: 0, z: 0, yaw: 0, kind: 0, variant: 'sac', health: 0, alive: false, dying: -1, node: 0, from: -1, mode: 'patrol',
     alertTimer: 0, pause: 0, lastX: 0, lastZ: 0, since: 0, seen: 0, visible: false, look: 0, cooldown: 0,
     side: 1, stride: 0, flash: 0,
   }));
@@ -1055,12 +1059,29 @@ export function createCombat(
     bot.yaw = Math.atan2(bot.x - roads.x[bot.node], bot.z - roads.z[bot.node]);
   }
 
+  /**
+   * The variant fewest of the Bots in play wear, so the three stay evenly mixed; ties go round in turn. No
+   * random numbers, so a seeded fight plays out as before.
+   */
+  function nextVariant(): BotVariant {
+    let best: BotVariant = BOT_VARIANTS[0];
+    let fewest = Infinity;
+    for (let k = 0; k < BOT_VARIANTS.length; k++) {
+      const variant = BOT_VARIANTS[(state.sent + k) % BOT_VARIANTS.length];
+      let count = 0;
+      for (const bot of bots) if ((bot.alive || bot.dying >= 0) && bot.variant === variant) count++;
+      if (count < fewest) [best, fewest] = [variant, count];
+    }
+    return best;
+  }
+
   function spawn(player: Actor) {
     const bot = bots.find((b) => !b.alive && b.dying < 0);
     if (!bot) return;
     const node = spawnNode(player);
     if (node < 0) return;
     bot.kind = botKind(state.wave, state.sent);
+    bot.variant = nextVariant();
     bot.health = level.health * BOT_KINDS[bot.kind].health;
     bot.alive = true;
     bot.side = random() < 0.5 ? -1 : 1;

@@ -23,14 +23,15 @@ import {
 import { WEAPONS } from '../../sim/weapons';
 import type { WorldData } from '../../world/world-pack';
 import type { BotFigures } from '../bots';
+import { CHARACTERS, type CharacterId } from '../characters';
 import type { CombatView } from '../combat-view';
 import { builtIndex } from '../detail';
-import type { PlayerModel } from '../player';
 import type { Swapped } from '../swap';
 import type { View } from '../view';
 import type { GunModel } from '../viewmodel';
-import { loadHdAssets, type HdAssets } from './assets';
+import { loadCharacter, loadHdAssets, type HdAssets } from './assets';
 import { createCasters } from './casters';
+import { createCharacterModel, type CharacterModel } from './character';
 import { createCrowd } from './crowd';
 import { lightFromSky } from './env';
 import { createFlash } from './flash';
@@ -94,12 +95,18 @@ export async function enterHd(
   files: Map<string, ArrayBuffer>,
   swaps: readonly Swapped[],
   combat: CombatView,
-): Promise<{ figure: PlayerModel; bots: BotFigures }> {
+  character: CharacterId,
+): Promise<{ figure: CharacterModel; bots: BotFigures }> {
   const assets = await loadHdAssets(files, view.anisotropy);
   // The Bots copy the soldier's skeleton before the player's figure takes it over.
-  const bots = createCrowd(assets.soldier, assets.bots);
+  const bots = createCrowd(assets.soldier, assets.bots, assets.variants);
   const weaponMaterial = surfaceMaterial(0.6);
-  const soldier = createSoldier(assets, weaponMaterial);
+  const figure = createCharacterModel(
+    createSoldier(assets, weaponMaterial),
+    (id) => loadCharacter(files, CHARACTERS.find((c) => c.id === id)!.file, view.anisotropy),
+    { weapons: assets.weapons, material: weaponMaterial },
+  );
+  await figure.choose(character);
   /** Seconds, for the wind and the ripples. */
   const time = { value: 0 };
   view.upgrade(({ renderer, scene, sky, chunks, ground }) => {
@@ -134,7 +141,7 @@ export async function enterHd(
     const sun = createSun();
     const casters = createCasters(chunks, leafDepthMaterial(leafAtlas), SHADOW_HALF * 1.45);
     const walls = createWalls(assets.things.get('wall')!, surfaceMaterial(0.1));
-    const flash = createFlash(scene, soldier.muzzle);
+    const flash = createFlash(scene, figure.muzzle);
     scene.add(earth, grass.mesh, ...sun.objects, casters.mesh, ...things.meshes, walls.mesh);
 
     // Golden hour: a warm haze to the horizon, a deeper blue overhead and the sun low in the west.
@@ -183,5 +190,5 @@ export async function enterHd(
       },
     };
   });
-  return { figure: soldier, bots };
+  return { figure, bots };
 }

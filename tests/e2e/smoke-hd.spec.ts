@@ -42,6 +42,52 @@ test('HD 3D boots by default and stays within budget', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('Character Select switches the Playable Character and keeps the choice', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  page.on('console', (message) => message.type() === 'warning' && errors.push(message.text()));
+  const models = new Set<string>();
+  page.on('response', (response) => {
+    const [, name] = response.url().match(/characters\/(\w+)\.glb$/) ?? [];
+    if (name && response.ok()) models.add(name);
+  });
+  await boot(page, `${server.url}/?e2e=1`);
+  expect([...models].sort()).toEqual(['BotA', 'BotB', 'BotC', 'John', 'Peter', 'Samuel']);
+
+  const choice = (name: string) => page.getByRole('button', { name, exact: true });
+  await expect(choice('John')).toHaveAttribute('aria-pressed', 'true');
+  for (const name of ['Peter', 'Samuel']) {
+    await choice(name).tap();
+    await expect(choice(name)).toHaveAttribute('aria-pressed', 'true');
+    await expect(choice('John')).toHaveAttribute('aria-pressed', 'false');
+    // The figure behind the start screen is the one chosen, once its model is read.
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 1500)));
+    const stats = await page.evaluate(() => window.__kgl!.stand('market'));
+    expect(stats.triangles).toBeLessThanOrEqual(BUDGET.hd.triangles);
+  }
+  await boot(page, `${server.url}/?e2e=1`);
+  await expect(choice('Samuel')).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('HD 3D plays on with the soldier when the character models are missing', async ({ browser }) => {
+  test.setTimeout(180_000);
+  // Routes are not seen by a service worker's requests, so there is none here.
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const crashes: string[] = [];
+  page.on('pageerror', (error) => crashes.push(error.message));
+  await page.route('**/models/characters/*', (route) => route.fulfill({ status: 404 }));
+  await boot(page, `${server.url}/?e2e=1`);
+  expect(await page.evaluate(() => window.__kgl!.graphics())).toBe('hd');
+  await expect(page.getByRole('button', { name: 'John', exact: true })).toBeHidden();
+  const battle = await toBattle(page);
+  expect(battle.calls).toBeLessThanOrEqual(BUDGET.hd.calls);
+  expect(battle.triangles).toBeLessThanOrEqual(BUDGET.hd.triangles);
+  expect(crashes).toEqual([]);
+  await context.close();
+});
+
 test('Classic downloads nothing of the HD Pack until it is asked for', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = collectErrors(page);

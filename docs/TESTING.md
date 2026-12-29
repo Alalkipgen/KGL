@@ -89,6 +89,9 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
 - Classic is tested with `?hd=0`. HD 3D boots by default, four third-person views (`stand(name)` hook) stay
   within its budget, and it survives a lost context. With Classic picked in Settings nothing of the HD Pack is
   asked for; Settings downloads it, switches to HD 3D and back.
+- Character Select loads all six character models with no console error or warning, switches between John,
+  Peter and Samuel and keeps the choice over a reload; with the models missing, HD 3D still plays a battle
+  with the HD Soldier.
 - Graphics Comparison: the same views and the same moment of a battle (the frame loop held, so the same sim
   steps run) in Classic and HD 3D side by side, with draw calls, triangles and a short Bench Walk of each,
   written to `compare-report/` (the `compare-report` artefact). The HD 3D battle stays within budget.

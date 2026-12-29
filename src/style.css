@@ -200,6 +200,32 @@ pre {
   min-width: 96px;
 }
 
+.characters {
+  display: flex;
+  gap: 8px;
+}
+
+.characters button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 112px;
+  padding: 0 14px 0 4px;
+}
+
+.characters img {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+}
+
+/* A phone held sideways: the start screen closes up to fit Character Select. */
+@media (max-height: 460px) {
+  .screen {
+    gap: 8px;
+  }
+}
+
 button.chosen {
   border-color: #fff;
   background: #a1503a;

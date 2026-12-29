@@ -1,3 +1,4 @@
+import { CHARACTERS, type CharacterId } from '../render/characters';
 import threeLicense from '../../node_modules/three/LICENSE?raw';
 import workboxLicense from '../../node_modules/workbox-window/LICENSE?raw';
 import { press } from './combat-hud';
@@ -67,6 +68,34 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     return node;
   };
 
+  /** Character Select, filled once HD 3D can draw the characters. */
+  const characters = el('div', { class: 'characters' });
+  characters.hidden = true;
+  const showCharacters = (current: CharacterId, choose: (id: CharacterId) => void) => {
+    const buttons = CHARACTERS.map(({ id, name }) => {
+      const portrait = el('img');
+      portrait.src = `${import.meta.env.BASE_URL}portraits/${id}.webp`;
+      portrait.alt = '';
+      const button = el('button', { onClick: () => pick(id) }, portrait, el('span', { text: name }));
+      return [id, button] as const;
+    });
+    const mark = (chosen: CharacterId) => {
+      for (const [id, button] of buttons) {
+        button.classList.toggle('chosen', id === chosen);
+        button.setAttribute('aria-pressed', String(id === chosen));
+      }
+    };
+    const pick = (id: CharacterId) => {
+      mark(id);
+      choose(id);
+    };
+    mark(current);
+    characters.setAttribute('role', 'group');
+    characters.setAttribute('aria-label', strings.character);
+    characters.replaceChildren(...buttons.map(([, button]) => button));
+    characters.hidden = false;
+  };
+
   const startUpdate = updateButton();
   const pauseUpdate = updateButton();
   startUpdate.hidden = pauseUpdate.hidden = true;
@@ -82,6 +111,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     ...(actions.bench
       ? [mode('walk', strings.start, true)]
       : [
+          characters,
           el('h3', { text: strings.battle }),
           row(mode('easy', strings.easy), mode('normal', strings.normal, true), mode('hard', strings.hard)),
           mode('walk', strings.freeWalk),
@@ -145,6 +175,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   root.append(offlineReady, pauseButton, gear, loading, start, pause, over, settingsScreen, creditsScreen);
 
   return {
+    showCharacters,
     /** With `share`, from 0 to 1, a progress bar under the message. */
     showLoading(message: string = strings.loading, share?: number) {
       loadingText.textContent = message;

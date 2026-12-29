@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  BOT_VARIANTS,
   createCombat,
   LAST_FEW,
   LOST_SECONDS,
@@ -138,6 +139,23 @@ describe('Wave Survival', () => {
     expect(combat.state.wave).toBe(1);
     expect(combat.state.total).toBe(LEVELS.easy.bots);
     expect(seen.size).toBe(LEVELS.easy.bots);
+  });
+
+  it('mixes the three Bot Variants evenly, the same way each time', () => {
+    const wave = () => {
+      const { combat, run } = fight(grid());
+      combat.start('normal');
+      for (let t = 0; t < 200; t++) {
+        run(0.1);
+        combat.state.health = PLAYER_HEALTH;
+      }
+      return combat.bots.filter((bot) => bot.alive).map((bot) => bot.variant);
+    };
+    const variants = wave();
+    expect(variants.length).toBeGreaterThan(3);
+    const counts = BOT_VARIANTS.map((variant) => variants.filter((v) => v === variant).length);
+    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+    expect(wave()).toEqual(variants);
   });
 
   it('spends ammunition, reloads, and counts a kill', () => {

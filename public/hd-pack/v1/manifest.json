@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "bytes": 8865589,
+  "bytes": 23792058,
   "files": [
     {
       "path": "LICENSES.txt",
-      "bytes": 2210,
-      "sha256": "b4075eb8fef6153d2a7054b1c4ec5c064fe7ad7a1b2412843d3ea14ce1ab1b91"
+      "bytes": 2495,
+      "sha256": "b9ea8148176011cb178870e30aab391940c3c2a6b757f61da2df21e125b94cfb"
     },
     {
       "path": "models/bot-rifle.glb",
@@ -16,6 +16,36 @@
       "path": "models/bot.glb",
       "bytes": 77720,
       "sha256": "db8f25d27a55be7a7939b70e91008bca9302e87ecbb57b85f19f766c7f178e64"
+    },
+    {
+      "path": "models/characters/BotA.glb",
+      "bytes": 2258888,
+      "sha256": "3e30a46dc8b270f002000378aad77875c4dd6ce6e2baae30c8900251b26b67bb"
+    },
+    {
+      "path": "models/characters/BotB.glb",
+      "bytes": 2108380,
+      "sha256": "fcc0acff40c4e0e3fb5c0998aa76cefd2059c009cb974a2fab3edb01fa4b165d"
+    },
+    {
+      "path": "models/characters/BotC.glb",
+      "bytes": 2179476,
+      "sha256": "40c75d31d9976ba815ffe0c2001ba220e0e980c9da27e8e40c29f5dad4be537e"
+    },
+    {
+      "path": "models/characters/John.glb",
+      "bytes": 2813828,
+      "sha256": "74c8b366d8f405d7ee02f312f9570227900fd6eb7ed4b7eeb2ffa8c1b2d33f60"
+    },
+    {
+      "path": "models/characters/Peter.glb",
+      "bytes": 2662956,
+      "sha256": "e2ccc1104ffac0a93ebe10ac2a0c3d8c9d6a0662732bcede887c297e4c823dad"
+    },
+    {
+      "path": "models/characters/Samuel.glb",
+      "bytes": 2902656,
+      "sha256": "112e7e619a2b790ccba298f8854049da661ccc676dec724ec33dd13e47cd383c"
     },
     {
       "path": "models/soldier.glb",

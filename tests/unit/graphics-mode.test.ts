@@ -72,6 +72,17 @@ describe('HD Pack', () => {
     expect(await pack.downloaded()).toBe(0);
   });
 
+  it('plays on without a character model that fails, but not without any other file', async () => {
+    const net = server({ ...files, 'models/characters/John.glb': 'john' });
+    const disk = storage();
+    const missing = (async (input: string, init?: RequestInit) =>
+      String(input).endsWith('John.glb') ? new Response('', { status: 404 }) : net.get(input, init)) as typeof fetch;
+    const pack = createHdPack(BASE, missing, disk.caches);
+    const loaded = await pack.load();
+    expect([...loaded.keys()]).toEqual(Object.keys(files));
+    expect(await pack.downloaded()).toBeGreaterThan(0);
+  });
+
   it('refuses a file that does not match the manifest, and fetches a damaged kept one again', async () => {
     const net = server(files);
     const disk = storage();

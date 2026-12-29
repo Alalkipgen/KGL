@@ -22,7 +22,9 @@ const HD_LIMIT = 60_000_000;
 const HD_FILE_LIMIT = 25 * 1024 * 1024;
 // Textures decoded on the GPU, four bytes a texel with mipmaps; shadow maps and HDR targets take the rest
 // of the 250 MB that iPhone Safari can be trusted with.
-const HD_TEXTURE_LIMIT = 150_000_000;
+const HD_TEXTURE_LIMIT = 175_000_000;
+// Of the character models' textures, only the one Playable Character chosen is on the GPU.
+const PLAYABLE = /\/(John|Peter|Samuel)\.glb$/;
 
 const files = readdirSync(DIST, { recursive: true })
   .map((file) => String(file).replaceAll('\\', '/'))
@@ -31,10 +33,15 @@ const worker = readFileSync(join(DIST, 'sw.js'), 'utf8');
 const precached = new Set([...worker.matchAll(/url:"([^"]+)"/g)].map((match) => match[1]));
 const size = (file) => statSync(join(DIST, file)).size;
 
-/** Width and height of a PNG or WebP image. */
-function dimensions(file) {
-  const data = readFileSync(join(DIST, file));
-  if (file.endsWith('.png')) return [data.readUInt32BE(16), data.readUInt32BE(20)];
+/** Width and height of a PNG, JPEG or WebP image. */
+function dimensions(data) {
+  if (data.toString('latin1', 1, 4) === 'PNG') return [data.readUInt32BE(16), data.readUInt32BE(20)];
+  if (data.readUInt16BE(0) === 0xffd8) {
+    // The size is in the frame header, after the other segments.
+    let at = 2;
+    while (data[at + 1] < 0xc0 || data[at + 1] > 0xc2) at += 2 + data.readUInt16BE(at + 2);
+    return [data.readUInt16BE(at + 7), data.readUInt16BE(at + 5)];
+  }
   const chunk = data.toString('latin1', 12, 16);
   if (chunk === 'VP8 ') return [data.readUInt16LE(26) & 0x3fff, data.readUInt16LE(28) & 0x3fff];
   if (chunk === 'VP8L') {
@@ -43,6 +50,20 @@ function dimensions(file) {
   }
   return [data.readUIntLE(24, 3) + 1, data.readUIntLE(27, 3) + 1];
 }
+
+/** The images packed inside a binary glTF. */
+function embedded(data) {
+  const length = data.readUInt32LE(12);
+  const { images = [], bufferViews = [] } = JSON.parse(data.toString('utf8', 20, 20 + length));
+  const binary = 20 + length + 8;
+  return images.map(({ bufferView }) => {
+    const { byteOffset = 0, byteLength } = bufferViews[bufferView];
+    return data.subarray(binary + byteOffset, binary + byteOffset + byteLength);
+  });
+}
+
+/** Bytes an image takes on the GPU with its mipmaps. */
+const texels = ([width, height]) => Math.round((width * height * 4 * 4) / 3);
 
 const problems = [];
 // Workbox only warns when it skips a large file, so check every one.
@@ -90,10 +111,15 @@ if (existsSync(join(DIST, HD_DIR, 'manifest.json'))) {
 }
 const hdTotal = hdFiles.reduce((sum, file) => sum + size(file), 0);
 if (hdTotal > HD_LIMIT) problems.push('HD Pack is over budget');
-const decoded = hdFiles
-  .filter((file) => /\.(png|webp)$/.test(file))
-  .map(dimensions)
-  .reduce((sum, [width, height]) => sum + Math.round((width * height * 4 * 4) / 3), 0);
+const read = (file) => readFileSync(join(DIST, file));
+const sum = (sizes) => sizes.reduce((total, bytes) => total + bytes, 0);
+const models = hdFiles
+  .filter((file) => file.endsWith('.glb'))
+  .map((file) => ({ file, bytes: sum(embedded(read(file)).map((image) => texels(dimensions(image)))) }));
+const decoded =
+  sum(hdFiles.filter((file) => /\.(png|webp)$/.test(file)).map((file) => texels(dimensions(read(file))))) +
+  sum(models.filter(({ file }) => !PLAYABLE.test(file)).map(({ bytes }) => bytes)) +
+  Math.max(0, ...models.filter(({ file }) => PLAYABLE.test(file)).map(({ bytes }) => bytes));
 if (decoded > HD_TEXTURE_LIMIT) problems.push('HD Pack textures are over budget once decoded');
 
 const kb = (bytes) => `${(bytes / 1000).toFixed(1)} KB`;

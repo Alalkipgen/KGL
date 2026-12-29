@@ -22,9 +22,10 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Bots across the town.** Bots appear spread around the player, mostly ahead, patrol the streets and hunt
   only once they see or hear the player; ones left far behind move back round the player. Why: the owner's
   call, to run into Bots anywhere in Tamu rather than meet them in one crowd. (2026-12-29)
-- **Fictional enemy.** Bots are a made-up faction: no real army or armed group, flag, emblem or uniform,
-  and the enemy jet carries no mark. Enemy Airstrikes never fall near a Neutral Site. Why: a public game
-  set in a real town. (2026-12-28)
+- **Bot Variants.** In HD 3D, Bots wear one of three models the owner supplied, named after the armed groups
+  SAC, PLA and NSCN. They fight alike, no group name appears on screen, and the models carry no flag or
+  emblem; the enemy jet carries no mark and Enemy Airstrikes never fall near a Neutral Site. This replaces
+  the made-up faction of 2026-12-28. Why: the owner's call. (2026-12-30)
 - **Popular battle games** give ideas for mechanics and HUD layout only (Scopes, finger grips, streaks);
   never their code, art, sounds or names. Why: their work is theirs. (2026-12-28)
 - **Neutral Sites.** Religious buildings appear as they are but are never a spawn, bot target, objective
@@ -130,7 +131,8 @@ line here in the same pull request as the code; replaced lines stay in git histo
   triangles. (2026-12-29)
 - **Weapons, Bots and the player built in code,** instanced or batched: at most 6 more draw calls, the
   player's figure 2 of them in place of the Viewmodel. Why: no model downloads. (2026-12-29) In HD 3D the
-  player's figure and the Bots are HD Soldiers instead. (2026-12-29)
+  player's figure and the Bots are HD Soldiers instead. (2026-12-29) Since then, the owner's character
+  models where they load. (2026-12-30)
 - **Scopes** narrow the camera's FOV by their magnification; the Viewmodel is hidden from 2× up.
   (2026-12-28)
 - **Camera.** Horizontal FOV 95°, near 0.2 m, far = fog end. Why: no fisheye on 20:9 screens, depth
@@ -151,12 +153,17 @@ line here in the same pull request as the code; replaced lines stay in git histo
   Not being built. Why: the owner wants the cinematic look for everyone with a modern phone. (2026-12-29)
 - **HD Pack.** Models and textures live in `public/hd-pack/v1/`, left out of the precache and fetched into the
   Cache API, each file checked against the manifest's SHA-256. At most 60 MB in all, each file under 25 MiB
-  (Cloudflare Pages Free) and its textures at most 150 MB once decoded, checked by `check-build`; the 7 MB
+  (Cloudflare Pages Free) and its textures at most 175 MB once decoded, checked by `check-build`; the 7 MB
   precache limit is unchanged. Textures, shadow map and HDR targets together stay under 250 MB, so iPhone
   Safari does not close the tab. Why: room for real assets without a slow start or a crash. (2026-12-29)
-- **Real CC0 assets, not code-built shapes, in HD 3D.** A rigged soldier, a model for every Weapon, vehicles,
+- **Texture budget raised for the characters.** From 150 to 175 MB decoded: the chosen Playable Character
+  and the three Bot Variants each keep 1024 px colour, normal and roughness maps, about 17 MB apiece; only
+  one Playable Character is on the GPU at a time. Why: the owner wants their full detail; halving the maps
+  would save about 50 MB if an iPhone runs short. (2026-12-30)
+- **Real assets, not code-built shapes, in HD 3D.** A rigged soldier, a model for every Weapon, vehicles,
   market stalls, barrels, crates, sandbags and trees, by Quaternius and AliceCassie, and PBR texture sets
-  (colour, normal, roughness at 1024 px) from ambientCG, all CC0, credited on the Credits Screen and in the
+  (colour, normal, roughness at 1024 px) from ambientCG, all CC0, and the six character models the owner
+  made with Tripo3D, which are not CC0; credited on the Credits Screen and in the
   pack's LICENSES.txt. Sources are pinned by SHA-256. Asset hosts may refuse CI runners, so the soldier is
   read from a pinned GitHub mirror and the small models are kept in the repository, gzipped and as base64.
   No Draco. (2026-12-29)
@@ -182,11 +189,16 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **HD 3D budgets.** At most 60 draw calls and 500k triangles a frame, counting the shadow and bloom passes,
   on any view or battle that CI draws. Why: modern phones draw them at 60 fps; Classic keeps 25 and 200k.
   (2026-12-29)
-- **HD Bots.** In HD 3D each Bot is a lighter copy (about 1,800 triangles) of the HD Soldier with its rifle
-  merged in: khaki, with orange helmet and arm bands like the Classic Bots and a face in place of the visor. All
-  of them are one instanced draw, each Bot's bone matrices a row of a float texture, posed by the HD
-  Soldier's own code; Bots out of view are skipped and far ones posed every second or fourth frame. They show
-  a little of their colour even in shade. Why: the owner found box Bots unlike people. (2026-12-29)
+- **HD Bots.** Each Bot Variant is one instanced draw of its character model, each Bot's bone matrices a row
+  of a float texture, posed by the Mixamo Rig; their rifles are one more instanced draw. Bots out of view are
+  skipped and far ones posed every second or fourth frame, and they show a little of their colour even in
+  shade. A variant whose model is missing is drawn as a lighter copy (about 1,800 triangles) of the HD
+  Soldier with orange helmet and arm bands, its kind tinting the jacket; textured variants keep their own
+  colours, so only size tells their kinds apart. Why: the owner's models. (2026-12-30)
+- **Characters.** The Playable Characters ship as supplied; the Bot models are cut to about 7,000 triangles
+  by the HD Pack Builder, keeping all 65 joints, their weights and 1024 px textures, since up to 16 are on
+  screen. The models carry no clips, so the Mixamo Rig poses them in code. Why: a full wave at 60 fps.
+  (2026-12-30)
 
 ## Input and UI
 

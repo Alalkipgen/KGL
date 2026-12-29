@@ -1,4 +1,5 @@
 /** What the player set, kept on the phone, and the Settings Screen rows that change it. */
+import { CHARACTERS, type CharacterId } from '../render/characters';
 import type { GraphicsMode } from '../render/graphics-mode';
 import { el } from './dom';
 import { strings } from './strings';
@@ -27,6 +28,8 @@ export interface Settings {
   graphics: GraphicsMode;
   /** The player picked `graphics` here; otherwise HD 3D is used. */
   graphicsChosen: boolean;
+  /** The Playable Character of HD 3D, picked on the start screen. */
+  character: CharacterId;
 }
 
 export function loadSettings(): Settings {
@@ -40,6 +43,7 @@ export function loadSettings(): Settings {
     scopeSensitivity: 100,
     graphics: 'hd' as GraphicsMode,
     graphicsChosen: false,
+    character: CHARACTERS[0].id as CharacterId,
   };
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
@@ -54,13 +58,14 @@ export function loadSettings(): Settings {
     settings.scopeSensitivity = inside(kept.scopeSensitivity, SCOPE);
     settings.graphicsChosen = kept.graphicsChosen === true;
     settings.graphics = settings.graphicsChosen && kept.graphics === 'classic' ? 'classic' : 'hd';
+    settings.character = CHARACTERS.find((c) => c.id === kept.character)?.id ?? settings.character;
   } catch {
     // No storage, or something else under the key: start from the defaults.
   }
   return settings;
 }
 
-function save(settings: Settings) {
+export function save(settings: Settings) {
   try {
     localStorage.setItem(KEY, JSON.stringify(settings));
   } catch {

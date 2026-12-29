@@ -2,6 +2,7 @@ import './style.css';
 import { CHUNKS_PER_SIDE, chunkOf } from './geo/areas';
 import { xzToLonLat } from './geo/projection';
 import { createControls } from './input/controls';
+import { CHARACTERS, type CharacterId } from './render/characters';
 import { askMotion } from './input/gyro';
 import { loadCity } from './render/city';
 import { createHdPack, graphicsMode, type GraphicsMode } from './render/graphics-mode';
@@ -31,7 +32,7 @@ import { enterFullscreen } from './ui/fullscreen';
 import { createLookProbe } from './ui/look-probe';
 import { createScreens, showError, type Mode } from './ui/screens';
 import { startServiceWorker } from './ui/service-worker';
-import { keepBest, loadSettings, settingsRows } from './ui/settings';
+import { keepBest, loadSettings, save, settingsRows } from './ui/settings';
 import { strings } from './ui/strings';
 import { loadWorldPack } from './world/load';
 import type { WorldData } from './world/world-pack';
@@ -76,10 +77,12 @@ function run(view: View) {
   const combatView = createCombatView(shadows);
   let figure: PlayerModel = createPlayerModel(shadows);
   let raised = 0;
+  /** A shot since the last frame, for the figure's recoil. */
+  let fired = false;
   let graphics: GraphicsMode = 'classic';
   const audio = createAudio();
   let rig: CameraRig | undefined;
-  const body = { x: 0, z: 0, yaw: 0, eye: 0, lean: 0, weapon: 0, down: false, pitch: 0, aim: false };
+  const body = { x: 0, z: 0, yaw: 0, eye: 0, lean: 0, weapon: 0, down: false, pitch: 0, aim: false, fired: false };
 
   /**
    * Points the camera from behind the player or through the eyes, draws the player when behind, and
@@ -109,6 +112,8 @@ function run(view: View) {
       body.pitch = eye.pitch;
       raised = Math.max(0, raised - seconds);
       body.aim = state.scoped || raised > 0;
+      body.fired = fired;
+      fired = false;
       figure.update(body, seconds);
     }
     return camera;
@@ -120,7 +125,10 @@ function run(view: View) {
     combatView.events(combat);
     const { list, count } = combat.events;
     for (let i = 0; i < count; i++) {
-      if (list[i].type === EVENT.shot) raised = RAISED_SECONDS;
+      if (list[i].type === EVENT.shot) {
+        raised = RAISED_SECONDS;
+        fired = true;
+      }
       audio.event(list[i], sim.player);
       hud.event(list[i]);
     }
@@ -339,8 +347,21 @@ function run(view: View) {
       loading(0);
       const files = await hdPack.load(loading);
       const { enterHd } = await import('./render/hd/hd');
-      const hd = await enterHd(view, loaded, files, swaps, combatView);
+      const hd = await enterHd(view, loaded, files, swaps, combatView, settings.character);
       figure = hd.figure;
+      // Without the models there is only the soldier, so nothing to choose.
+      if (CHARACTERS.some(({ file }) => files.has(file))) {
+        screens.showCharacters(settings.character, (id: CharacterId) => {
+          settings.character = id;
+          save(settings);
+          void hd.figure.choose(id).then(() => {
+            if (sim && !playing) {
+              frameCamera(0, sim.eye());
+              view.render();
+            }
+          });
+        });
+      }
       combatView.useBots(hd.bots);
       // The HD soldiers bring their own shadows.
       shadows.mesh.visible = false;

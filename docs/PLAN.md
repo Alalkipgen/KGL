@@ -21,7 +21,7 @@ names in [GLOSSARY.md](GLOSSARY.md).
   Chunks are now 250 m: at most 113k triangles and 17 draw calls from any road node (computed).
 - Gyro Look is merged, with a Settings Screen for touch sensitivity, Gyroscope On/Off and gyro
   sensitivity.
-- Wave Survival is built: Easy, Normal and Hard against fictional Bots, 14 Weapons, Scopes, throwables,
+- Wave Survival is built: Easy, Normal and Hard against Bots, 14 Weapons, Scopes, throwables,
   Shield Wall, medkits, Kill Streaks, Enemy Airstrikes, Combat HUD, Minimap, synthesised sound and Button
   Layout with finger grips. Free Walk stays beside it. Plants are leaf cards. The gear button opens the
   Settings Screen during play.
@@ -35,8 +35,10 @@ names in [GLOSSARY.md](GLOSSARY.md).
   The three Landmark Features stand at guessed places until the owner pins them.
 - HD 3D is the default Graphics Mode, for modern mid-to-high phones and desktop browsers: golden-hour light
   and sun shadows, sky reflections, Bloom, 1024 px PBR surfaces, HD Grass, 3D vehicles, stalls, cover and
-  trees, a model for every Weapon and gunfire that lights the scene, about 9 MB of HD Pack. Classic stays in
+  trees, a model for every Weapon and gunfire that lights the scene, about 24 MB of HD Pack. Classic stays in
   Settings for low-spec phones.
+- The owner's characters are in HD 3D: Character Select for John, Peter and Samuel, and three Bot Variants,
+  posed by the Mixamo Rig.
 - Next: the phone checks below, then tune Difficulty and controls from what they show.
 
 ## Phone checks waiting
@@ -71,7 +73,9 @@ Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro u
 - [ ] HD 3D: does it look high-end? Golden light, shadows, reflections, grass, stream, vehicles, stalls, trees
 - [ ] HD 3D Weapons look right in third and first person; muzzle flashes and blasts glow without glare
 - [ ] HD 3D runs on an iPhone 12 or newer: first-open download, no tab reload, smooth in a full wave
-- [ ] HD Bots in a full wave: do they look like soldiers, stand out from walls and ground, and stay smooth?
+- [ ] HD Bots in a full wave: do the three looks stand out from walls and ground, and stay smooth?
+- [ ] Character Select: each character looks right walking, aiming, crouched, prone and falling
+- [ ] iPhone 12: a full wave with the characters does not close the tab (textures about 171 MB decoded)
 - [ ] HD 3D Bench Walk (`?bench=1`) beside the Classic one (`?bench=1&hd=0`): frame p95 and heat
 - [ ] First open downloads HD 3D with a progress bar; it starts in airplane mode; Settings switches to
   Classic and back
@@ -158,6 +162,12 @@ Later, after Wave Survival ships.
 
 ## Risks
 
+- The Bot Variants are named after real armed groups in a public game set in a real town. No group name is
+  shown on screen, but the looks and the public repository say them, which could draw unwanted attention to
+  the owner or players in Myanmar.
+- The character models come from Tripo3D. Its terms of 13 November 2026 let anyone use free-plan output
+  without attribution and leave paid output to its maker, but its help pages still call free-plan models
+  non-commercial; the owner should note which plan made them before the game earns anything.
 - Microsoft footprints and OSM roads may be offset by metres; the Alignment Check measures it before the
   Render Pack is built.
 - Low-end phones throttle after ~10 min; the third Bench Walk is the number that counts.

@@ -75,6 +75,8 @@ export interface PlayerPose {
   /** Where the eyes point, radians up, and whether the Weapon is raised to shoot; the HD soldier's. */
   pitch?: number;
   aim?: boolean;
+  /** A shot went off since the last frame, for the recoil kick. */
+  fired?: boolean;
 }
 
 /** The player's own body and Weapon as seen in third person: the Player Figure, or the HD soldier. */

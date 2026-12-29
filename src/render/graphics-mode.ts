@@ -2,10 +2,15 @@
  * Graphics Mode: Classic, the precached unlit city, or HD 3D, which also needs the HD Pack. The pack is kept
  * in the Cache API beside the precache, so HD 3D runs offline once it is downloaded.
  */
+import { CHARACTER_ROOT } from './characters';
+
 export type GraphicsMode = 'classic' | 'hd';
 
 export const HD_ROOT = 'hd-pack/v1/';
 export const HD_CACHE = 'kgl-hd-v1';
+
+/** A character model that fails to download leaves HD 3D with its soldier, rather than without it. */
+const optional = (path: string) => path.startsWith(CHARACTER_ROOT);
 
 export interface HdFile {
   path: string;
@@ -84,7 +89,12 @@ export function createHdPack(
       let done = 0;
       progress?.(0);
       for (const entry of listed.files) {
-        files.set(entry.path, await file(entry));
+        try {
+          files.set(entry.path, await file(entry));
+        } catch (error) {
+          if (!optional(entry.path)) throw error;
+          console.warn(error);
+        }
         done += entry.bytes;
         progress?.(done / listed.bytes);
       }
@@ -97,7 +107,7 @@ export function createHdPack(
       const kept = await cache?.match(url('manifest.json'));
       if (!cache || !kept) return 0;
       const { files, bytes } = (await kept.json()) as HdManifest;
-      for (const { path } of files) if (!(await cache.match(url(path)))) return 0;
+      for (const { path } of files) if (!optional(path) && !(await cache.match(url(path)))) return 0;
       return bytes;
     },
   };

@@ -186,12 +186,14 @@ The default look: the same town and game as Classic, lit and textured like a hig
   fades to the textures' average colour so tiles never show.
 - **Street life.** Pickups, cars, motorcycles, market stalls, crates, barrels and sandbags, and trees with
   trunks and leaves that cast their own shadows, as 3D models near the camera. Grass tufts sway underfoot.
-- **HD Soldier.** A rigged soldier in a teal jacket, dark vest and helmet, holding the model of the Weapon in
-  hand: low ready, raised while aiming or just after firing, across the chest while sprinting, crouched and
-  prone.
-- **HD Bots.** Soldiers like the player's, in khaki with black gear, a helmet, a face and a rifle; orange
-  helmet and arm bands pick them out, and each kind tints the jacket. They aim when they see the player,
-  walk, run and fall.
+- **Playable Characters.** John (the default), Peter and Samuel, in woodland camouflage and plate carriers,
+  holding the model of the Weapon in both hands: low ready, raised while aiming, kicking on each shot, across
+  the chest while sprinting, crouched and prone. Standing, they breathe.
+- **Character Select.** Three buttons with a portrait and name above Battle on the start screen; the chosen
+  one shows behind the menu and is kept for next time.
+- **HD Bots.** Three looks, mixed evenly: brown camouflage with an olive helmet and a bamboo basket; green
+  field camouflage with a patrol cap; dark emerald camouflage with a black helmet and mask. They aim when
+  they see the player, walk, run and fall; kinds differ by size.
 - **Gunfire** is fire-coloured in both modes: a yellow-orange burst at the muzzle, golden tracers and orange
   blasts. In HD 3D it also lights the soldier, walls and ground with a short warm flash.
 - **Settings.** A Graphics row, Classic or HD 3D. The first open shows the download with a progress bar.

@@ -22,3 +22,22 @@ describe('Graphics Mode setting', () => {
     expect(loadSettings().graphics).toBe('classic');
   });
 });
+
+describe('Character setting', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is John until another is picked', () => {
+    keep();
+    expect(loadSettings().character).toBe('john');
+  });
+
+  it('keeps the one picked', () => {
+    keep({ character: 'samuel' });
+    expect(loadSettings().character).toBe('samuel');
+  });
+
+  it('ignores a name it does not know', () => {
+    keep({ character: 'nobody' });
+    expect(loadSettings().character).toBe('john');
+  });
+});
