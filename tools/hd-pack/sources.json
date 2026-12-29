@@ -174,5 +174,13 @@
       "asset": "Ground037",
       "sha256": "4e69db2b7251b1736fa70fe6fe4ab80d64bd220117dd5dd4c7caaead51c2574e"
     }
+  },
+  "characters": {
+    "John": "74c8b366d8f405d7ee02f312f9570227900fd6eb7ed4b7eeb2ffa8c1b2d33f60",
+    "Peter": "e2ccc1104ffac0a93ebe10ac2a0c3d8c9d6a0662732bcede887c297e4c823dad",
+    "Samuel": "112e7e619a2b790ccba298f8854049da661ccc676dec724ec33dd13e47cd383c",
+    "BotA": "5939ae261f59ca2d9148695f21dc9da4f0845013587913ec11c826ce60765aed",
+    "BotB": "6d6a7032c14a6404526b01083a25da0d58ac275276dac0b69aee71df75db5188",
+    "BotC": "c3cbfc69faede166a2fa55d6d73adf554c80e4a34b168a4bcce9052d6c0d792a"
   }
 }

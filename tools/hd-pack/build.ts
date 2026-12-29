@@ -1,6 +1,7 @@
 /**
- * Builds the HD Pack from its pinned CC0 sources: PBR texture sets as WebP, the rigged soldier and its
- * lighter copy for the Bots, the weapons, street things and trees, the licences and the manifest.
+ * Builds the HD Pack from its pinned sources: PBR texture sets as WebP, the rigged soldier and its
+ * lighter copy for the Bots, the owner's characters, the weapons, street things and trees, the licences and
+ * the manifest.
  * `npm run hd-pack` runs it; the "HD Pack" workflow commits what it writes under public/hd-pack/v1/.
  */
 import { execFileSync } from 'node:child_process';
@@ -8,6 +9,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync }
 import { join } from 'node:path';
 import { NodeIO, type Document, type Primitive } from '@gltf-transform/core';
 import sharp from 'sharp';
+import { BOTS, CHARACTER_DIR, characters, PLAYABLE } from './characters.ts';
 import { cross, dot, primitiveOf, prune, smooth, sub, thin, unit, type Vec } from './mesh.ts';
 import { composedModels, MODEL_CREDITS } from './models.ts';
 import { hash, OUT, pinned, sources } from './sources.ts';
@@ -287,7 +289,12 @@ function features(doc: Document, primitive: Primitive) {
 function licences() {
   const { character: figure, textures } = sources;
   const lines = [
-    'HD Pack assets. All are Creative Commons Zero (CC0 1.0): no rights reserved.',
+    'HD Pack assets.',
+    '',
+    `${[...PLAYABLE, ...BOTS].map((name) => `${CHARACTER_DIR}/${name}.glb`).join(', ')}: characters supplied by`,
+    'the game owner, made with Tripo3D and rigged with a Mixamo skeleton. Not CC0.',
+    '',
+    'Everything else is Creative Commons Zero (CC0 1.0): no rights reserved.',
     'https://creativecommons.org/publicdomain/zero/1.0/',
     '',
     `models/soldier.glb, models/bot.glb: ${figure.name}. ${figure.page}`,
@@ -324,5 +331,6 @@ for (const [name, { asset, sha256 }] of Object.entries(sources.textures)) {
 await soldier();
 await bot();
 await composedModels();
+await characters();
 licences();
 manifest();

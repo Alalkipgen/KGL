@@ -12,6 +12,8 @@ import {
   type BufferGeometry,
 } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { BOT_VARIANTS, type BotVariant } from '../../sim/combat';
+import { BOT_FILES } from '../characters';
 
 /** The layers of both texture arrays, in this order. */
 export const LAYERS = ['plaster', 'wood', 'metal', 'asphalt', 'dirt', 'grass'] as const;
@@ -28,6 +30,8 @@ export interface HdAssets {
   foliage: Texture;
   soldier: GLTF;
   bots: { soldier: GLTF; rifle: GLTF };
+  /** The character models of the Bot Variants, those that loaded. */
+  variants: Partial<Record<BotVariant, GLTF>>;
   /** The Weapons by name, spaces as underscores: grip at the origin, muzzle towards −z, metres. */
   weapons: Map<string, BufferGeometry>;
   /** Street things and trees by model name, their fronts towards +x. */
@@ -90,6 +94,29 @@ function geometries(gltf: GLTF, into: Map<string, BufferGeometry>) {
   return into;
 }
 
+/** A character model from the pack, or undefined when it is missing or broken. */
+export async function loadCharacter(
+  files: Map<string, ArrayBuffer>,
+  path: string,
+  anisotropy: number,
+): Promise<GLTF | undefined> {
+  const data = files.get(path);
+  if (!data) return undefined;
+  try {
+    const gltf = await new GLTFLoader().parseAsync(data, '');
+    gltf.scene.traverse((object) => {
+      if (!(object instanceof Mesh)) return;
+      for (const value of Object.values(object.material)) {
+        if (value instanceof Texture) value.anisotropy = anisotropy;
+      }
+    });
+    return gltf;
+  } catch (error) {
+    console.warn(`${path} could not be read`, error);
+    return undefined;
+  }
+}
+
 export async function loadHdAssets(files: Map<string, ArrayBuffer>, anisotropy: number): Promise<HdAssets> {
   const file = (path: string) => {
     const data = files.get(path);
@@ -132,6 +159,10 @@ export async function loadHdAssets(files: Map<string, ArrayBuffer>, anisotropy: 
   const [soldier, bot, rifle, weapons, street, trees] = await Promise.all(
     ['soldier', 'bot', 'bot-rifle', 'weapons', 'street', 'trees'].map((name) => model(`models/${name}.glb`)),
   );
+  const variants: HdAssets['variants'] = {};
+  for (const variant of BOT_VARIANTS) {
+    variants[variant] = await loadCharacter(files, BOT_FILES[variant], anisotropy);
+  }
   const colours = array(colour, size, anisotropy);
   colours.colorSpace = SRGBColorSpace;
   return {
@@ -141,6 +172,7 @@ export async function loadHdAssets(files: Map<string, ArrayBuffer>, anisotropy: 
     foliage: await atlas(file('textures/foliage.png'), anisotropy),
     soldier,
     bots: { soldier: bot, rifle },
+    variants,
     weapons: geometries(weapons, new Map()),
     things: geometries(trees, geometries(street, new Map())),
   };

@@ -255,12 +255,19 @@ reloads the page.
   attribute (`render/swap.ts`). Within reach of a shared centre the HD material folds them away, and
   `hd/things.ts` draws instanced models on the same spots, lighter `_far` copies past 40 m; Shield Walls are
   sandbags. `hd/grass.ts` places instanced tufts around the camera from the ground mask.
-- **Soldiers and Weapons.** The HD Soldier replaces the Player Figure and hides the Blob Shadows. It holds
-  the model of the Weapon in hand by two-bone IK over its Idle, Walk, Run and Death clips, and the Viewmodel
-  draws the same models with lit hands. HD Bots (`hd/crowd.ts`) replace the Classic Bots with one
-  `InstancedMesh`: each Bot has its own copy of the soldier's skeleton, posed by the same code, its bone
-  matrices one row of a float `DataTexture` that a patched `MeshStandardMaterial` skins from. Bots within
-  40 m cast sun shadows; farther ones get a round shadow from a second instanced mesh.
+- **Characters and Weapons.** The chosen Playable Character (`hd/character.ts`) replaces the Player Figure
+  and hides the Blob Shadows; choosing another loads it and frees the last one's GPU buffers and textures.
+  Character models (`models/characters/`) share one Mixamo skeleton of 65 joints and have no clips, so the
+  Mixamo Rig (`hd/mixamo.ts`) poses them: two-bone IK for the legs along the way walked and for both hands
+  on the Weapon, which rides the right hand, and turns of the spine and head. The Viewmodel draws the same
+  Weapon models with lit hands. If a model is missing or broken, the CC0 HD Soldier (`hd/soldier.ts`), posed
+  over its own clips, stands in; those files are optional to the HD Pack download.
+- **HD Bots** (`hd/crowd.ts`) replace the Classic Bots with one `InstancedMesh` per Bot Variant: each Bot has
+  its own `SkeletonUtils` copy of the skeleton, sharing geometry and textures, its bone matrices one row of a
+  float `DataTexture` that the patched model material skins from, and the variants' rifles are one more
+  instanced mesh placed from each right hand. Bots within 40 m cast sun shadows; farther ones get a round
+  shadow from another instanced mesh. The sim gives each new Bot the variant fewest Bots in play wear,
+  without touching its random numbers.
 - **Effects.** A point light flashes at the muzzle or blast (`hd/flash.ts`). Muzzle flames (`muzzle-flame.ts`,
   both modes), tracers and blasts are fire-coloured and partly cover what is behind, so they stay orange; HD 3D
   draws them only a little brighter than white, since the tone mapping turns anything brighter into white, and

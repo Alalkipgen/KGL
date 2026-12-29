@@ -3,7 +3,8 @@ import { Matrix4, Vector3, type InstancedMesh, type MeshStandardMaterial } from 
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createCrowd } from '../../src/render/hd/crowd.ts';
-import { MAX_BOTS, type Bot } from '../../src/sim/combat.ts';
+import { BOT_VARIANTS, MAX_BOTS, type Bot, type BotVariant } from '../../src/sim/combat.ts';
+import { characterModel } from './models.ts';
 
 const model = (path: string) => {
   const data = new Uint8Array(readFileSync(`public/hd-pack/v1/models/${path}`));
@@ -11,7 +12,7 @@ const model = (path: string) => {
 };
 
 const bot = (over: Partial<Bot> = {}) =>
-  ({ x: 0, z: -10, yaw: 0, kind: 0, alive: true, dying: -1, visible: false, ...over }) as Bot;
+  ({ x: 0, z: -10, yaw: 0, kind: 0, variant: 'sac', alive: true, dying: -1, visible: false, flash: 0, ...over }) as Bot;
 /** Looking along -z from the origin, as yaw 0 does. */
 const CAMERA = { x: 0, y: 1.6, z: 0, yaw: 0, pitch: 0 };
 
@@ -92,5 +93,62 @@ describe('HD Bots', () => {
     expect(mesh.count).toBe(1);
     figures.update([bot({ alive: false, dying: -1 })], 1 / 60, CAMERA);
     expect(mesh.count).toBe(0);
+  });
+});
+
+describe('HD Bot Variants', () => {
+  let figures: ReturnType<typeof createCrowd>;
+  /** The textured meshes in `BOT_VARIANTS` order, then the rifles. */
+  let looks: InstancedMesh[];
+  let rifles: InstancedMesh;
+
+  beforeAll(async () => {
+    const [soldier, lighter, rifle, ...characters] = await Promise.all([
+      ...['soldier.glb', 'bot.glb', 'bot-rifle.glb'].map(model),
+      ...['BotA', 'BotB', 'BotC'].map(characterModel),
+    ]);
+    const variants = Object.fromEntries(BOT_VARIANTS.map((v, i) => [v, characters[i]]));
+    figures = createCrowd(soldier, { soldier: lighter, rifle }, variants);
+    looks = figures.meshes.slice(2, 5) as InstancedMesh[];
+    rifles = figures.meshes[5] as InstancedMesh;
+  });
+
+  const wave = (variants: readonly BotVariant[]) =>
+    variants.map((variant, i) => bot({ x: i - variants.length / 2, z: -20, variant }));
+
+  it('draw each variant with its own model, and their rifles together', () => {
+    figures.update(wave(['sac', 'pla', 'nscn', 'sac', 'pla']), 1 / 60, CAMERA);
+    expect(looks.map((mesh) => mesh.count)).toEqual([2, 2, 1]);
+    expect(rifles.count).toBe(5);
+    expect((figures.meshes[0] as InstancedMesh).visible).toBe(false);
+  });
+
+  it('hold the rifle in front at chest height', () => {
+    figures.update([bot({ variant: 'pla', visible: true })], 1 / 60, CAMERA);
+    const place = new Matrix4();
+    rifles.getMatrixAt(0, place);
+    const grip = new Vector3().setFromMatrixPosition(place);
+    expect(grip.y).toBeGreaterThan(1);
+    expect(grip.y).toBeLessThan(1.7);
+    expect(Math.hypot(grip.x, grip.z + 10)).toBeLessThan(0.6);
+    const muzzle = new Vector3(0, 0, -0.5).applyMatrix4(place);
+    // Yaw 0 looks along -z.
+    expect(muzzle.z).toBeLessThan(grip.z - 0.4);
+  });
+
+  it('keep a fallen Bot above the ground until it sinks', () => {
+    for (let k = 0; k < 60; k++) figures.update([bot({ variant: 'nscn', alive: false, dying: 0.9 })], 1 / 60, CAMERA);
+    const mesh = looks[2];
+    const world = new Matrix4();
+    mesh.getMatrixAt(0, world);
+    expect(new Vector3().setFromMatrixPosition(world).y).toBeGreaterThan(0.05);
+  });
+
+  it('fall back to the tinted soldier for a variant without a model', async () => {
+    const [soldier, lighter, rifle] = await Promise.all(['soldier.glb', 'bot.glb', 'bot-rifle.glb'].map(model));
+    const fallback = createCrowd(soldier, { soldier: lighter, rifle }, { sac: await characterModel('BotA') });
+    fallback.update(wave(['sac', 'pla', 'nscn']), 1 / 60, CAMERA);
+    expect((fallback.meshes[0] as InstancedMesh).count).toBe(2);
+    expect((fallback.meshes[2] as InstancedMesh).count).toBe(1);
   });
 });

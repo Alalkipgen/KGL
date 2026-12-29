@@ -1,7 +1,9 @@
 /**
- * The Bots in HD 3D: the soldier's lighter copy, posed by the same code as the player's, all drawn in one
- * call. Each Bot's bone matrices fill one row of a texture that the vertex shader reads, and its kind tints
- * the jacket. Bots near the camera cast real sun shadows; further ones get a soft round shadow instead.
+ * The Bots in HD 3D, one instanced draw per look. Each Bot Variant with a character model is posed by the
+ * Mixamo Rig and keeps its own textures, the rifles drawn together in one more call. Without the model, the
+ * Bot is the soldier's lighter copy, posed by the same code as the player's soldier, its kind tinting the
+ * jacket. Each Bot's bone matrices fill one row of a texture that the vertex shader reads. Bots near the
+ * camera cast real sun shadows; further ones get a soft round shadow instead.
  */
 import {
   BufferAttribute,
@@ -23,16 +25,18 @@ import {
   SkinnedMesh,
   Vector2,
   Vector3,
+  type Material,
   type Object3D,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { MAX_BOTS, type Bot } from '../../sim/combat';
+import { BOT_VARIANTS, MAX_BOTS, type Bot, type BotVariant } from '../../sim/combat';
 import { EYE_HEIGHT } from '../../sim/sim-loop';
 import { KIND_SIZES, KIND_TINTS, type BotFigures } from '../bots';
 import type { PlayerPose } from '../player';
 import type { Pose } from '../poses';
+import { createMixamoFigure, skinOf } from './mixamo';
 import { createFigure } from './soldier';
 
 /** Bots further than these update their pose every second or fourth frame. */
@@ -44,16 +48,10 @@ const CONE = Math.cos((65 * Math.PI) / 180);
 const BLOB = 1;
 /** Bots within this many metres cast real shadows. */
 const SHADOWED = 40;
-
-/** The first skinned mesh of a loaded model. */
-function skinned(scene: Object3D): SkinnedMesh {
-  let found: SkinnedMesh | undefined;
-  scene.traverse((object) => {
-    if (!found && object instanceof SkinnedMesh) found = object;
-  });
-  if (!found) throw new Error('The Bot has no skin');
-  return found;
-}
+/** Metres a character model stands, under the Bots' hit box. */
+const TALL = 1.82;
+/** The height of a Bot's rifle above its feet, for aiming up or down at the player. */
+const RIFLE_HEIGHT = 1.35;
 
 function firstMesh(scene: Object3D): Mesh {
   let found: Mesh | undefined;
@@ -117,6 +115,8 @@ export function mergeRifle(body: BufferGeometry, rifle: BufferGeometry, place: M
 
 /** How much of its own colour a Bot shows even in shade, so it stands out and its face stays readable. */
 const FILL = 0.3;
+/** Less for a textured character, whose camouflage would otherwise wash out. */
+const TEXTURED_FILL = 0.15;
 
 /** Skins the vertex from the Bot's row of `bones`. */
 const SKIN_PARS = /* glsl */ `
@@ -134,24 +134,31 @@ mat4 crowdSkin = skinWeight.x * crowdBone(skinIndex.x) + skinWeight.y * crowdBon
   + skinWeight.z * crowdBone(skinIndex.z) + skinWeight.w * crowdBone(skinIndex.w);
 `;
 
-/** Lit like the player's soldier, but skinned from the Bot's row of `bones`. */
-function crowdMaterial(bones: DataTexture) {
-  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.05 });
+/** Skins a material from each instance's row of `bones`, lit by `fill` of its own colour in shade. */
+function skinFromRows(material: MeshStandardMaterial, bones: DataTexture, fill: number, tinted: boolean) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.crowdBones = { value: bones };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${SKIN_PARS}`)
-      // The colour's alpha is how much of the kind's tint a part takes, not an opacity.
-      .replace('#include <color_vertex>', 'vColor = vec4(color.rgb * mix(vec3(1.0), instanceColor, color.a), 1.0);')
-      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${SKIN}\nobjectNormal = mat3(crowdSkin) * objectNormal;`)
+      .replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>\n${SKIN}\nobjectNormal = mat3(crowdSkin) * objectNormal;`,
+      )
       .replace('#include <begin_vertex>', 'vec3 transformed = (crowdSkin * vec4(position, 1.0)).xyz;');
+    // The colour's alpha is how much of the kind's tint a part takes, not an opacity.
+    if (tinted) {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <color_vertex>',
+        'vColor = vec4(color.rgb * mix(vec3(1.0), instanceColor, color.a), 1.0);',
+      );
+    }
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
-totalEmissiveRadiance += diffuseColor.rgb * ${FILL.toFixed(2)};`,
+totalEmissiveRadiance += diffuseColor.rgb * ${fill.toFixed(2)};`,
     );
   };
-  material.customProgramCacheKey = () => 'kgl-hd-crowd';
+  material.customProgramCacheKey = () => `kgl-hd-crowd-${tinted ? 'tinted' : 'textured'}`;
   return material;
 }
 
@@ -189,50 +196,157 @@ function blobTexture() {
   return texture;
 }
 
-export function createCrowd(soldier: GLTF, bots: { soldier: GLTF; rifle: GLTF }) {
-  const body = skinned(bots.soldier.scene);
-  body.updateMatrixWorld(true);
-  const names = body.skeleton.bones.map((bone) => bone.name);
-  const inverses = body.skeleton.boneInverses;
-  const joints = names.length;
-  const stride = joints * 16;
+/** A posing copy of a skeleton, one per Bot and look, made when the Bot first shows. */
+interface Figure {
+  root: Object3D;
+  holder: Object3D;
+  update(pose: PlayerPose, seconds: number): void;
+}
 
-  // Copied now: the player's figure takes over the soldier's own skeleton, rifle and all.
-  const template = clone(soldier.scene);
-  /** A posing copy of the soldier's skeleton, one per Bot, made when the Bot first shows. */
-  const figure = () => {
-    const made = createFigure(clone(template), soldier.animations, null);
-    const bones = names.map((name) => {
-      const found = made.root.getObjectByName(name);
-      if (!found) throw new Error(`The soldier has no ${name} bone`);
-      return found;
-    });
-    return { made, bones, pose: new Float32Array(stride), turn: new Quaternion(), pending: 0, alive: false };
-  };
-  const slots: (ReturnType<typeof figure> | undefined)[] = [];
-  slots[0] = figure();
-
-  const wrist = names.indexOf('WristR');
-  const rifle = firstMesh(bots.rifle.scene);
-  rifle.updateWorldMatrix(true, false);
-  const place = new Matrix4()
-    .multiplyMatrices(inverses[wrist], body.bindMatrix)
-    .invert()
-    .multiply(slots[0].made.holder.matrix)
-    .multiply(rifle.matrixWorld);
-  const geometry = mergeRifle(body.geometry, rifle.geometry, place, wrist);
-
+/** One look: its instances, its posing figures and the rows of bone matrices they fill. */
+function createLook(
+  geometry: BufferGeometry,
+  material: (bones: DataTexture) => Material,
+  skin: SkinnedMesh,
+  figure: () => Figure,
+  eye: { value: Vector2 },
+) {
+  const names = skin.skeleton.bones.map((bone) => bone.name);
+  const inverses = skin.skeleton.boneInverses;
+  const stride = names.length * 16;
   const texture = new DataTexture(
     new Float32Array(stride * MAX_BOTS),
-    joints * 4,
+    names.length * 4,
     MAX_BOTS,
     RGBAFormat,
     FloatType,
   );
   texture.magFilter = texture.minFilter = NearestFilter;
   texture.needsUpdate = true;
-  const mesh = new InstancedMesh(geometry, crowdMaterial(texture), MAX_BOTS);
-  const blob = new InstancedMesh(
+  const mesh = instanced(geometry, material(texture));
+  mesh.receiveShadow = true;
+  mesh.castShadow = true;
+  mesh.customDepthMaterial = crowdDepthMaterial(texture, eye);
+
+  const slot = () => {
+    const made = figure();
+    const bones = names.map((name) => {
+      const found = made.root.getObjectByName(name);
+      if (!found) throw new Error(`The Bot has no ${name} bone`);
+      return found;
+    });
+    return {
+      made,
+      bones,
+      pose: new Float32Array(stride),
+      turn: new Quaternion(),
+      /** Metres the fallen body is raised off the ground, so it does not sink into it. */
+      lift: 0,
+      /** Where the rifle is from the figure's feet, for looks that draw it apart. */
+      rifle: new Matrix4(),
+      pending: 0,
+      alive: false,
+      posed: false,
+      fired: false,
+    };
+  };
+  const slots: (ReturnType<typeof slot> | undefined)[] = [];
+  return { mesh, texture, stride, inverses, bind: skin.bindMatrix, slots, slot, count: 0 };
+}
+
+type Look = ReturnType<typeof createLook>;
+type Slot = ReturnType<Look['slot']>;
+
+/** An instanced mesh of up to `MAX_BOTS`, empty and hidden until posed. */
+function instanced(geometry: BufferGeometry, material: Material) {
+  const mesh = new InstancedMesh(geometry, material, MAX_BOTS);
+  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  mesh.visible = false;
+  return mesh;
+}
+
+/**
+ * `soldier` is the player's rigged soldier and `bots` the lighter copy and its rifle; `variants` are the
+ * character models of the Bot Variants that loaded.
+ */
+export function createCrowd(
+  soldier: GLTF,
+  bots: { soldier: GLTF; rifle: GLTF },
+  variants: Partial<Record<BotVariant, GLTF>> = {},
+) {
+  const body = skinOf(bots.soldier.scene);
+  body.updateMatrixWorld(true);
+  const eye = { value: new Vector2() };
+
+  // Copied now: the player's figure takes over the soldier's own skeleton, rifle and all.
+  const template = clone(soldier.scene);
+  const copy = () => createFigure(clone(template), soldier.animations, null);
+  const first = copy();
+
+  const names = body.skeleton.bones.map((bone) => bone.name);
+  const wrist = names.indexOf('WristR');
+  const rifle = firstMesh(bots.rifle.scene);
+  rifle.updateWorldMatrix(true, false);
+  const place = new Matrix4()
+    .multiplyMatrices(body.skeleton.boneInverses[wrist], body.bindMatrix)
+    .invert()
+    .multiply(first.holder.matrix)
+    .multiply(rifle.matrixWorld);
+  const merged = mergeRifle(body.geometry, rifle.geometry, place, wrist);
+
+  let spare: Figure | undefined = first;
+  const tinted = createLook(
+    merged,
+    (bones) =>
+      skinFromRows(
+        new MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.05 }),
+        bones,
+        FILL,
+        true,
+      ),
+    body,
+    () => {
+      const made = spare ?? copy();
+      spare = undefined;
+      return made;
+    },
+    eye,
+  );
+  tinted.slots[0] = tinted.slot();
+  for (let i = 0; i < MAX_BOTS; i++) tinted.mesh.setColorAt(i, KIND_TINTS[0]);
+
+  /** The looks of the variants, and the one a Bot is drawn with. */
+  const textured = new Map<BotVariant, Look>();
+  for (const variant of BOT_VARIANTS) {
+    const model = variants[variant];
+    if (!model) continue;
+    model.scene.updateMatrixWorld(true);
+    const skin = skinOf(model.scene);
+    const material = skin.material as MeshStandardMaterial;
+    textured.set(
+      variant,
+      createLook(
+        skin.geometry,
+        (bones) => skinFromRows(material.clone(), bones, TEXTURED_FILL, false),
+        skin,
+        () => createMixamoFigure(model.scene, TALL, null),
+        eye,
+      ),
+    );
+  }
+  const looks = [tinted, ...textured.values()];
+  const lookOf = (bot: Bot) => textured.get(bot.variant) ?? tinted;
+
+  // The variants' rifles, one instanced mesh for all, each placed from its figure's right hand.
+  const rifles = instanced(
+    rifle.geometry,
+    new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }),
+  );
+  rifles.castShadow = rifles.receiveShadow = true;
+
+  const blob = instanced(
     new PlaneGeometry(BLOB, BLOB).rotateX(-Math.PI / 2),
     new MeshBasicMaterial({
       color: 0,
@@ -244,87 +358,102 @@ export function createCrowd(soldier: GLTF, bots: { soldier: GLTF; rifle: GLTF })
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     }),
-    MAX_BOTS,
   );
-  for (const m of [mesh, blob]) {
-    m.instanceMatrix.setUsage(DynamicDrawUsage);
-    m.frustumCulled = false;
-    m.count = 0;
-    m.visible = false;
-  }
-  for (let i = 0; i < MAX_BOTS; i++) mesh.setColorAt(i, KIND_TINTS[0]);
-  mesh.receiveShadow = true;
-  mesh.castShadow = true;
-  const eye = { value: new Vector2() };
-  mesh.customDepthMaterial = crowdDepthMaterial(texture, eye);
 
   const pose: PlayerPose = { x: 0, z: 0, yaw: 0, eye: EYE_HEIGHT, lean: 0, weapon: -1, down: false, aim: false };
   const world = new Matrix4();
   const back = new Matrix4();
   const skin = new Matrix4();
+  const gun = new Matrix4();
   const at = new Vector3();
   const size = new Vector3();
   const flat = new Quaternion();
   let frame = 0;
 
   /** Poses one Bot and keeps its bone matrices relative to its feet. */
-  function poseBot(slot: NonNullable<(typeof slots)[number]>, bot: Bot) {
+  function poseBot(look: Look, slot: Slot, bot: Bot, camera: Pose | undefined, away: number) {
     pose.x = bot.x;
     pose.z = bot.z;
     pose.yaw = bot.yaw;
     pose.down = !bot.alive;
     pose.aim = bot.alive && bot.visible;
+    // Aimed at the player, who is just below the camera.
+    pose.pitch = camera && pose.aim ? Math.atan2(camera.y - 0.5 - RIFLE_HEIGHT, Math.max(4, away)) : 0;
+    pose.fired = slot.fired;
     slot.made.update(pose, slot.pending);
     slot.pending = 0;
+    slot.fired = false;
     slot.alive = bot.alive;
-    back.copy(slot.made.root.matrixWorld).invert();
-    slot.turn.copy(slot.made.root.quaternion);
-    for (let j = 0; j < joints; j++) {
-      skin.multiplyMatrices(back, slot.bones[j].matrixWorld).multiply(inverses[j]).multiply(body.bindMatrix);
+    slot.posed = true;
+    const root = slot.made.root;
+    back.copy(root.matrixWorld).invert();
+    slot.turn.copy(root.quaternion);
+    slot.lift = root.position.y;
+    for (let j = 0; j < slot.bones.length; j++) {
+      skin.multiplyMatrices(back, slot.bones[j].matrixWorld).multiply(look.inverses[j]).multiply(look.bind);
       skin.toArray(slot.pose, j * 16);
+    }
+    if (look !== tinted) {
+      slot.made.holder.updateWorldMatrix(true, false);
+      slot.rifle.multiplyMatrices(back, slot.made.holder.matrixWorld).multiply(rifle.matrixWorld);
     }
   }
 
   const figures: BotFigures = {
-    meshes: [mesh, blob],
+    meshes: [tinted.mesh, blob, ...looks.slice(1).map((look) => look.mesh), ...(textured.size ? [rifles] : [])],
     update(list: readonly Bot[], seconds: number, camera?: Pose) {
       frame++;
-      const data = texture.image.data as Float32Array;
       const fx = camera ? -Math.sin(camera.yaw) : 0;
       const fz = camera ? -Math.cos(camera.yaw) : 0;
       if (camera) eye.value.set(camera.x, camera.z);
-      let n = 0;
+      for (const look of looks) look.count = 0;
+      let drawn = 0;
+      let armed = 0;
       let blobs = 0;
-      for (let i = 0; i < list.length && n < MAX_BOTS; i++) {
+      for (let i = 0; i < list.length && drawn < MAX_BOTS; i++) {
         const bot = list[i];
         if (!bot.alive && bot.dying < 0) continue;
-        const slot = (slots[i] ??= figure());
+        const look = lookOf(bot);
+        const slot = (look.slots[i] ??= look.slot());
         slot.pending += seconds;
+        // A shot between two posings still kicks the rifle at the next one.
+        slot.fired ||= bot.flash > 0;
         const dx = camera ? bot.x - camera.x : 0;
         const dz = camera ? bot.z - camera.z : 0;
         const away = Math.hypot(dx, dz);
         if (away > 4 && dx * fx + dz * fz < away * CONE) continue;
         const every = away > QUARTER_RATE ? 4 : away > HALF_RATE ? 2 : 1;
-        if (bot.alive !== slot.alive || (frame + i) % every === 0) poseBot(slot, bot);
-        data.set(slot.pose, n * stride);
+        if (!slot.posed || bot.alive !== slot.alive || (frame + i) % every === 0) {
+          poseBot(look, slot, bot, camera, away);
+        }
+        const n = look.count++;
+        drawn++;
+        (look.texture.image.data as Float32Array).set(slot.pose, n * look.stride);
         const scale = KIND_SIZES[bot.kind];
         // A dead Bot lies where it fell, then sinks.
         const sink = bot.alive ? 0 : Math.max(0, bot.dying - 1.3) * 0.7;
-        mesh.setMatrixAt(n, world.compose(at.set(bot.x, -sink, bot.z), slot.turn, size.setScalar(scale)));
-        mesh.setColorAt(n, KIND_TINTS[bot.kind]);
+        world.compose(at.set(bot.x, slot.lift * scale - sink, bot.z), slot.turn, size.setScalar(scale));
+        look.mesh.setMatrixAt(n, world);
+        if (look === tinted) look.mesh.setColorAt(n, KIND_TINTS[bot.kind]);
+        else rifles.setMatrixAt(armed++, gun.multiplyMatrices(world, slot.rifle));
         if (away > SHADOWED) {
           const shade = scale * Math.max(0, 1 - sink * 2);
           blob.setMatrixAt(blobs++, world.compose(at.set(bot.x, 0.02, bot.z), flat, size.set(shade, 1, shade)));
         }
-        n++;
       }
-      mesh.count = n;
-      blob.count = blobs;
-      mesh.visible = n > 0;
-      blob.visible = blobs > 0;
-      mesh.instanceMatrix.needsUpdate = blob.instanceMatrix.needsUpdate = true;
-      mesh.instanceColor!.needsUpdate = true;
-      texture.needsUpdate = true;
+      for (const look of looks) {
+        look.mesh.count = look.count;
+        look.mesh.visible = look.count > 0;
+        if (!look.count) continue;
+        look.mesh.instanceMatrix.needsUpdate = true;
+        look.texture.needsUpdate = true;
+      }
+      tinted.mesh.instanceColor!.needsUpdate = true;
+      for (const [mesh, count] of [[rifles, armed], [blob, blobs]] as const) {
+        mesh.count = count;
+        mesh.visible = count > 0;
+        mesh.instanceMatrix.needsUpdate = true;
+      }
     },
   };
   return figures;

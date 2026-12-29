@@ -1,4 +1,9 @@
-HD Pack assets. All are Creative Commons Zero (CC0 1.0): no rights reserved.
+HD Pack assets.
+
+models/characters/John.glb, models/characters/Peter.glb, models/characters/Samuel.glb, models/characters/BotA.glb, models/characters/BotB.glb, models/characters/BotC.glb: characters supplied by
+the game owner, made with Tripo3D and rigged with a Mixamo skeleton. Not CC0.
+
+Everything else is Creative Commons Zero (CC0 1.0): no rights reserved.
 https://creativecommons.org/publicdomain/zero/1.0/
 
 models/soldier.glb, models/bot.glb: SWAT, by Quaternius. https://poly.pizza/m/Btfn3G5Xv4
