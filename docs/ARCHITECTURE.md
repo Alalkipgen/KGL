@@ -30,7 +30,7 @@ clear error screen, never a blank canvas.
 | `src/geo/` | Local projection and inverse, map areas, `signedAreaXZ`, winding and segment helpers | browser, Node, Map Builder |
 | `src/world/` | World Pack format, reader and loader; `WorldQuery`: `moveCircle`, `raycast`, `isBlocked`, `spawns` | browser, Node |
 | `src/sim/` | Sim Loop (fixed 60 Hz), Actors, Intent, Camera Rig, Wave Survival: Weapons, Bots and their paths | browser, Node |
-| `src/render/` | WebGLRenderer, camera, fog, Render Pack and Ground Raster loading, Leaf Atlas, Street Things, Street Detail, Combat View, Viewmodel, Player Figure, CI Poses, Pixel Cap, Frame Cap, Context Resume | browser |
+| `src/render/` | WebGLRenderer, camera, fog, Render Pack and Ground Raster loading, Leaf Atlas, Combat View, Viewmodel, Player Figure, CI Poses, Pixel Cap, Frame Cap, Context Resume | browser |
 | `src/input/` | Touch and desktop events → Intent; Floating Joystick, Edge Sprint, Look Drag, Gyro Look, Input Reset | browser |
 | `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Settings Screen, Combat HUD, Button Layout, Scope Overlay, Minimap, Game Sound, Debug HUD, Look Probe, Bench Walk, Update Prompt, Offline Ready, Credits Screen | browser |
 | `tools/map-builder/` | Raw Map Data → packs, Map Report | Node (CI) |
@@ -136,23 +136,16 @@ easing the camera in for those instead of jumping.
 - A points node `props-c-r` per chunk with props: `POSITION` (x, 0, z) and `_PROP`, four bytes each (`PROP`
   in `src/world/format.ts`). The loader builds them from a few templates and merges them into the chunk
   meshes, with u32 indices and no extra draw call. Leaves are cards with a second UV into the Leaf Atlas,
-  cut out in the same shader. Street Things and Landmark Features keep a kind, a variant and a heading;
-  their signs are painted on a canvas into the lower half of the atlas.
-- Each chunk's index holds what is always drawn first, then its Street Detail. When the camera reaches a new
-  16 m square, the detail within 100 m is copied to just after the fixed part and the draw range ends there,
-  so far detail costs nothing and no draw call is added.
+  cut out in the same shader.
 - One shared material, `MeshBasicMaterial` with vertex colours and a surface shader added with
-  `onBeforeCompile`; Baked Lighting supplies all shading. No lights, no shadow maps. Character Figures are
-  built in code from tubes and ellipsoids and share one material of their own, which lights them by a fixed
-  sun and turns knees and free arms by a per-vertex joint attribute, so no skeleton or model file is needed.
+  `onBeforeCompile`; Baked Lighting supplies all shading. No lights, no shadow maps.
 - `ground.webp`: 2048² over the Tamu Core (~1 m per pixel), sRGB, mipmaps, anisotropy up to 8, on one
   ground mesh made at runtime. A plain ground-coloured surround runs from the core edge out past the fog.
   Both get grain from their shader. The sky is one box drawn at the far plane after the city.
-- Draw calls: at most 15 chunks in any view from a road + ground + surround + sky = 18; Wave Survival adds at
-  most 7 (Bots 2, effects, the Viewmodel or the Player Figure's 2, and one for every Blob Shadow), within 25.
-  The city draws at most 176k triangles from any road node at the 904 × 406 phone aspect, and a full wave
-  adds about 24k. Chunks behind the camera are
-  hidden by a box test as well as Three.js's sphere test, which is loose for wide, flat chunks.
+- Draw calls: at most 14 chunks in any view from a road + ground + surround + sky = 17; Wave Survival adds at
+  most 6 (Bots, effects, and the Viewmodel or the Player Figure's 2), within 25. Triangles from any road node are at most 113k at the 904 × 406 phone
+  aspect. Chunks behind the camera are hidden by a box test as well as Three.js's sphere test, which is
+  loose for wide, flat chunks.
 - The loader checks the `glTF` and `WEBP` magic and the byte lengths in `packs.json`; a bad pack shows the
   map error screen. Three.js keeps the geometry and the image for Context Resume.
 - CI Poses live in `src/render/poses.ts`; `?pose=<name>` holds one on a phone.
@@ -204,10 +197,7 @@ this order and fails the build on any broken rule:
   few centimetres out of the wall: looks only, the World Pack keeps the plain footprint. Dashed lines lie on
   the primary road. Written with `@gltf-transform/core`.
 - Props: trees and plants on a jittered grid, thicker in yards and groves, shade trees and wired poles along
-  the streets; none inside a building, on a road, in water, in the market, on a Spawn Point or within 15 m
-  of a Landmark Feature. Then the Landmark Features from `data/landmarks.json`, and Street Things on
-  shoulders, shop fronts, the market and near water, clear of walls, water, each other and Spawn Points. The
-  World Pack keeps their solid parts as circles.
+  the streets; none inside a building, on a road, in water, in the market or on a Spawn Point.
 - Ground Raster: SVG of ground patches, packed earth around buildings, water, verges, shoulders and roads
   by class, then the shadows of buildings and props → `sharp` → 2048² WebP.
 
