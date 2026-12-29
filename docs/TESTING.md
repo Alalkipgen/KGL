@@ -55,6 +55,7 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
   without the World Pack fails.
 - Budgets from AGENTS.md: precache total ≤ 7 MB, each pack within its limit (from World Pack on), JavaScript ≤ 300 KB gzip,
   `dist/404.html` present.
+- HD Pack: not precached, ≤ 15 MB in all, every file listed in its manifest with its exact size.
 - The job summary prints every size.
 
 ### `e2e`
@@ -84,8 +85,13 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
 - Gyro Look: made-up `devicemotion` events turn nothing while it is off and turn the view once it is on
   in the Settings Screen; On and the sensitivity survive a reload.
 - Context Resume: `loseContext()` shows Pause; restore and tap redraw a non-blank frame.
+- HD 3D: `?hd=1` boots it, four third-person views (`stand(name)` hook) stay within budget, and it survives
+  a lost context. Classic asks for nothing of the HD Pack; Settings downloads it, switches to HD 3D and back.
+- Graphics Comparison: the same views in Classic and HD 3D side by side, with draw calls, triangles and a
+  short Bench Walk of each, written to `compare-report/` (the `compare-report` artefact).
 - No console errors in the run.
-- FPS is never measured here: SwiftShader speed says nothing about a phone.
+- FPS is never budgeted here: SwiftShader speed says nothing about a phone. The Graphics Comparison's
+  frame times only compare the two modes on the same CPU.
 
 ### `offline`
 
@@ -93,6 +99,9 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
    Offline Ready shows.
 2. Kill the server process.
 3. Reload. The game must reach `__kgl.ready` and open the Credits Screen; `?debug=1` must open too.
+
+HD 3D is checked the same way: after `?hd=1` has downloaded the HD Pack, a reload with the server gone must
+start in HD 3D.
 
 The same job proves the Update Prompt: a changed `sw.js` in a copy of `dist/` shows Update, nothing
 reloads until the tap, and the tap reloads into the new version.
@@ -103,8 +112,8 @@ reloads until the tap, and the tap reloads into the new version.
   name; the branch alias URL goes into a sticky PR comment. Pushes to `main` deploy production after
   every other job passes. Without the secrets the job warns and skips.
 - The deployed URL must serve `/` and answer 404 for a missing file.
-- The map images (and later CI Pose screenshots) ride along under `/ci/`, which the precache ignores, so
-  the PR comment can show them on the phone.
+- The map images and the Graphics Comparison ride along under `/ci/`, which the precache ignores, so
+  the PR comments can show them on the phone.
 - Checks the preview's `content-encoding` for the `.bin` and `.glb`; if Cloudflare does not compress
   them, the job says so in its summary.
 
@@ -124,7 +133,9 @@ The Walk-Test Exit Criteria are measured here, on the owner's phone and the low-
 The Bench Walk holds a screen Wake Lock, walks its 90 s Road Graph loop and shows **Copy JSON**. Paste each
 result into one GitHub issue titled `Bench: <phone> <short commit>`.
 
-**Bench JSON:** app commit, run (cold / 5 min / 10 min), timestamp, user agent, GPU string, device pixel
+For HD 3D, run `?bench=1&hd=1` the same way; the Bench JSON names the Graphics Mode.
+
+**Bench JSON:** app commit, Graphics Mode, run (cold / 5 min / 10 min), timestamp, user agent, GPU string, device pixel
 ratio, CSS size, render size, refresh estimate, load-to-controllable ms, frame time p50/p95/p99, long
 frames > 50 ms and > 100 ms, max draw calls and triangles, context losses, errors.
 

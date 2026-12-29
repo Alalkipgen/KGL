@@ -29,7 +29,8 @@ CI and the preview deploy are the whole test bench before the phone.
 - **Keep CPU copies.** Never free BufferAttribute arrays after upload: Context Resume re-uploads from them.
 - **No per-frame allocation** in `world`, `sim`, `render` or `input` hot paths. Reuse vectors and arrays.
 - **Offline at runtime.** No CDN, font, script or analytics request after install. Everything the game
-  needs is precached. Room Code Multiplayer is the only planned network feature.
+  needs is precached. HD 3D also needs the HD Pack, fetched once when the player picks it and kept in the
+  Cache API. Room Code Multiplayer is the only planned network feature.
 - **Neutral Sites.** Religious buildings are never a spawn, bot target, objective or Story Missions target.
 - **ODbL.** The Credits Screen works offline and credits OpenStreetMap contributors and Microsoft Global ML
   Building Footprints. The packs are offered under ODbL (DECISIONS.md › Map data and licensing).
@@ -60,6 +61,7 @@ The `check` job enforces this table with `no-restricted-imports` once `src/` exi
 | Frame Cap | 60 fps; 90/120 Hz screens skip frames |
 | Sim Loop | fixed 60 Hz, at most 5 steps per frame |
 | Precache total (dist bytes) | ≤ 7 MB; one file ≤ 8 MiB (`maximumFileSizeToCacheInBytes`) |
+| HD Pack (opt-in, not precached) | ≤ 15 MB; one file ≤ 8 MiB |
 | Render Pack / World Pack / Ground Raster | ≤ 4 MB / ≤ 1 MB / ≤ 1.5 MB |
 | JavaScript | ≤ 300 KB gzip |
 | Cold offline start → controllable | ≤ 5 s owner phone, ≤ 8 s low-end reference |

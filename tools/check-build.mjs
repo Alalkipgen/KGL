@@ -13,8 +13,11 @@ const PACK_LIMITS = [
   ['packs/ground.webp', 'Ground Raster', 1_500_000],
 ];
 const PACKS = [...PACK_LIMITS.map(([file]) => file), 'packs/packs.json'];
-// Served from the network only: the service worker itself, the 404 page and CI screenshots.
-const NOT_PRECACHED = [/^sw\.js$/, /^workbox-[\w-]+\.js$/, /^404\.html$/, /^ci\//];
+// Served from the network only: the service worker itself, the 404 page, CI screenshots and the HD Pack,
+// which has its own budget and is downloaded only by those who choose HD 3D.
+const NOT_PRECACHED = [/^sw\.js$/, /^workbox-[\w-]+\.js$/, /^404\.html$/, /^ci\//, /^hd-pack\//];
+const HD_DIR = 'hd-pack/v1/';
+const HD_LIMIT = 15_000_000;
 
 const files = readdirSync(DIST, { recursive: true })
   .map((file) => String(file).replaceAll('\\', '/'))
@@ -48,6 +51,26 @@ if (total > PRECACHE_LIMIT) problems.push('precache is over budget');
 if (script > JS_GZIP_LIMIT) problems.push('JavaScript is over budget');
 for (const { name, bytes, limit } of packs) if (bytes > limit) problems.push(`${name} is over budget`);
 
+// Every HD Pack file must be listed in its manifest with its exact size, and nothing else may be there.
+const hdFiles = files.filter((file) => file.startsWith('hd-pack/'));
+if (existsSync(join(DIST, HD_DIR, 'manifest.json'))) {
+  const manifest = JSON.parse(readFileSync(join(DIST, HD_DIR, 'manifest.json'), 'utf8'));
+  const listed = new Map(manifest.files.map(({ path, bytes }) => [`${HD_DIR}${path}`, bytes]));
+  for (const [file, bytes] of listed) {
+    if (!hdFiles.includes(file)) problems.push(`${file} is listed in the HD Pack manifest but missing`);
+    else if (size(file) !== bytes) problems.push(`${file} does not have the size its manifest lists`);
+  }
+  for (const file of hdFiles) {
+    if (file !== `${HD_DIR}manifest.json` && !listed.has(file)) {
+      problems.push(`${file} is not in the HD Pack manifest`);
+    }
+  }
+} else {
+  problems.push('the HD Pack manifest is missing; run npm run hd-pack before the build');
+}
+const hdTotal = hdFiles.reduce((sum, file) => sum + size(file), 0);
+if (hdTotal > HD_LIMIT) problems.push('HD Pack is over budget');
+
 const kb = (bytes) => `${(bytes / 1000).toFixed(1)} KB`;
 const report = [
   '| Budget | Size | Limit |',
@@ -55,6 +78,7 @@ const report = [
   `| Precache total (${precached.size} files) | ${kb(total)} | ${kb(PRECACHE_LIMIT)} |`,
   `| JavaScript, gzip | ${kb(script)} | ${kb(JS_GZIP_LIMIT)} |`,
   ...packs.map(({ name, bytes, limit }) => `| ${name} | ${kb(bytes)} | ${kb(limit)} |`),
+  `| HD Pack, not precached (${hdFiles.length} files) | ${kb(hdTotal)} | ${kb(HD_LIMIT)} |`,
   ...problems.map((problem) => `\n- **Fail:** ${problem}`),
 ].join('\n');
 console.log(report);

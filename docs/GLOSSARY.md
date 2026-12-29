@@ -87,6 +87,19 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Frame Cap | 60 fps limit on high-refresh screens | `src/render/` |
 | Context Resume | Pause on `webglcontextlost`; redraw from kept arrays after restore | `src/render/` |
 
+### HD 3D — `src/render/hd/`, `tools/hd-pack/`
+
+| Name | What it does | Where |
+|---|---|---|
+| Graphics Mode | Classic or HD 3D, picked on the Settings Screen or with `?hd=1` / `?hd=0`; changing it restarts | `src/render/graphics-mode.ts` |
+| Classic | The default, precached city: unlit with Baked Lighting and box figures | `src/render/` |
+| HD 3D | Opt-in mode with PBR surfaces, a real sun with shadows and the HD Soldier | `src/render/hd/` |
+| HD Pack | The CC0 models and textures of HD 3D, downloaded on request into the Cache API | `public/hd-pack/v1/` |
+| HD Pack Builder | Builds the HD Pack from its pinned sources; run by the `HD Pack` workflow | `tools/hd-pack/` |
+| HD Soldier | The Player Figure of HD 3D: a rigged soldier holding a rifle | `src/render/hd/soldier.ts` |
+| HD Ground | HD 3D's PBR ground plane with a road, earth and water mask drawn from the World Pack | `src/render/hd/ground.ts` |
+| Shadow Casters | The chunk triangles near the player, drawn only into the sun's shadow map | `src/render/hd/casters.ts` |
+
 ### Sim and input — `src/sim/`, `src/input/`
 
 | Name | What it does | Where |
@@ -110,6 +123,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Label Check | Blocks numbered work labels in files, file names, commits, branch names and PR text | `tools/check-labels.py` |
 | CI Poses | Five fixed camera poses for screenshots and budget checks | `e2e` job |
 | Offline Test | Kills the preview server and reloads; the game must still boot | `offline` job |
+| Graphics Comparison | The same third-person views in Classic and HD 3D side by side, with draw calls, triangles and frame times, posted on the PR | `e2e` and `deploy` jobs |
 | Preview Deploy | `wrangler pages deploy` of the tested `dist/`; URL commented on the PR | `deploy` job |
 | Walk-Test Exit Criteria | The numbers in PLAN.md real phones must meet before the Combat Milestone | PLAN.md |
 

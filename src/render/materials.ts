@@ -11,7 +11,7 @@ import {
 import { SURFACE } from '../world/format';
 import { createLeafAtlas, CUT } from './leaves';
 
-const NOISE = /* glsl */ `
+export const NOISE = /* glsl */ `
 float kglHash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -35,7 +35,12 @@ float kglBox(float v, float lo, float hi, float pixel) {
 }
 `;
 
-const PARS = /* glsl */ `
+/**
+ * The surface shader of the chunk meshes. Classic bakes the sun into its colours; HD 3D passes unlit paint
+ * in and lights it for real, so `hd` leaves the light out, keeps the corrugation to the normal map and marks
+ * glass in `kglGlass`.
+ */
+export const surfaceShader = (hd: boolean) => /* glsl */ `
 varying vec3 vWorld;
 varying vec2 vLeaf;
 uniform sampler2D leafAtlas;
@@ -49,6 +54,7 @@ const vec3 SHUTTER_BLUE = vec3(0.05, 0.14, 0.24);
 const vec3 SHUTTER_WOOD = vec3(0.09, 0.045, 0.022);
 const vec3 RUST = vec3(0.19, 0.055, 0.02);
 const vec3 SUN = normalize(vec3(1.0, 1.5, 1.0));
+float kglGlass = 0.0;
 
 vec3 kglSurface(vec3 base, float code) {
   vec3 dx = dFdx(vWorld);
@@ -66,7 +72,7 @@ vec3 kglSurface(vec3 base, float code) {
   // cell off, so rounding around that value cannot turn them into speckles.
   bool flatBay = bayPixel < 1e-4;
   // The same light as the baked walls.
-  float light = (0.825 + 0.125 * (n.x + n.z) * 0.7071) * mix(0.6, 1.0, clamp(y / 2.5, 0.0, 1.0));
+  float light = ${hd ? '1.0' : '(0.825 + 0.125 * (n.x + n.z) * 0.7071) * mix(0.6, 1.0, clamp(y / 2.5, 0.0, 1.0))'};
   vec3 c = base;
 
   if (surface == ${SURFACE.foliage}.0) {
@@ -77,10 +83,10 @@ vec3 kglSurface(vec3 base, float code) {
   }
 
   if (surface == ${SURFACE.metal}.0) {
-    c *= 0.68 + 0.44 * max(dot(n, SUN), 0.0);
+${hd ? '' : `    c *= 0.68 + 0.44 * max(dot(n, SUN), 0.0);
     float ridge = cos(s * 31.4);
     c *= 1.0 + 0.16 * ridge * kglFade(0.12, spixel);
-    // Sheets overlap in rows up the slope.
+`}    // Sheets overlap in rows up the slope.
     c *= 1.0 - 0.25 * kglBox(fract(y / 0.7), 0.0, 0.07, fwidth(y) / 0.7) * kglFade(0.3, pixel);
     float sheet = kglHash(vec2(floor(s / 0.8 + 0.37), floor(y / 0.7)));
     c *= mix(1.0, 0.9 + 0.2 * sheet, kglFade(0.7, pixel));
@@ -155,6 +161,7 @@ vec3 kglSurface(vec3 base, float code) {
     }
     c = mix(c, FRAME * light * 0.9, outer);
     c = mix(c, window, inner);
+    if (surface == ${SURFACE.painted}.0) kglGlass = inner;
   }
   return c;
 }
@@ -176,13 +183,14 @@ function patch(shader: WebGLProgramParametersWithUniforms, pars: string, colour:
 export function cityMaterial(): MeshBasicMaterial {
   const material = new MeshBasicMaterial({ vertexColors: true });
   const leafAtlas = { value: createLeafAtlas() };
+  material.userData.leafAtlas = leafAtlas;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.leafAtlas = leafAtlas;
     // Where each plant vertex sits in the atlas; buildings have none and read zeros.
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 leaf;\nvarying vec2 vLeaf;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = leaf;');
-    patch(shader, PARS, 'diffuseColor.rgb *= kglSurface(vColor.rgb, vColor.a * 255.0 - 1.0);');
+    patch(shader, surfaceShader(false), 'diffuseColor.rgb *= kglSurface(vColor.rgb, vColor.a * 255.0 - 1.0);');
   };
   material.customProgramCacheKey = () => 'kgl-city';
   return material;

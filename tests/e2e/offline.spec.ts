@@ -25,6 +25,20 @@ test('Offline Test: the game starts with the server gone', async ({ page }) => {
   await expect(page.locator('.debug-hud')).toContainText('GPU');
 });
 
+test('Offline Test: HD 3D starts with the server gone once its pack is downloaded', async ({ page }) => {
+  test.setTimeout(120_000);
+  server = await startPreview(4174);
+  await boot(page, `${server.url}/?e2e=1&hd=1`);
+  expect(await page.evaluate(() => window.__kgl!.graphics())).toBe('hd');
+  await expect(page.getByText('Offline Ready')).toBeVisible({ timeout: 30_000 });
+  await server.stop();
+  await expect(fetch(server.url)).rejects.toThrow();
+
+  await page.reload();
+  await page.waitForFunction(() => window.__kgl?.ready, null, { timeout: 90_000 });
+  expect(await page.evaluate(() => window.__kgl!.graphics())).toBe('hd');
+});
+
 test('Update Prompt: a new version waits for a tap', async ({ page }) => {
   // Change a copy of dist/, never the folder that gets deployed.
   const copy = mkdtempSync(join(tmpdir(), 'kgl-'));

@@ -163,6 +163,22 @@ Low-poly, flat-shaded Tamu in hazy daylight; readable at 350 m, cheap to draw.
 - **Colour space.** Palettes are authored in sRGB and converted to linear by Map Builder; the Ground Raster
   texture is tagged sRGB.
 
+## HD 3D
+
+The same town and game as Classic, lit and textured like a modern mobile shooter:
+
+- **Sun.** Warm afternoon sun from the south-east with real shadows of buildings, plants and the soldier
+  around the player; a sky and ground bounce light. No tone mapping: the horizon still meets the fog.
+- **Surfaces.** PBR colour, normal and roughness from ambientCG over the Surface Codes: weathered plaster,
+  planks, corrugated metal whose ridges run down the slopes, and on the ground asphalt on roads, red-brown
+  Tamu earth around buildings and on tracks, and grass elsewhere, blended with ragged edges. Far ground
+  fades to the textures' average colour so tiles never show.
+- **HD Soldier.** A rigged soldier in a teal jacket, dark vest and helmet, holding a rifle: low ready,
+  raised while aiming or just after firing, across the chest while sprinting, crouched and prone. The knife
+  hides the rifle; every gun uses the one rifle model for now.
+- **Settings.** A Graphics row, Classic or HD 3D, with "Download HD (x MB)" and its progress until the pack
+  is on the phone.
+
 ## Audio
 
 - None in Free Walk.

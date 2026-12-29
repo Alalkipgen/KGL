@@ -1,4 +1,5 @@
 /** What the player set, kept on the phone, and the Settings Screen rows that change it. */
+import type { GraphicsMode } from '../render/graphics-mode';
 import { el } from './dom';
 import { strings } from './strings';
 
@@ -22,6 +23,8 @@ export interface Settings {
   firstPerson: boolean;
   /** While aiming through a Scope, on top of the slowing that matches the magnification. */
   scopeSensitivity: number;
+  /** Classic, or HD 3D once the HD Pack is downloaded. */
+  graphics: GraphicsMode;
 }
 
 export function loadSettings(): Settings {
@@ -33,6 +36,7 @@ export function loadSettings(): Settings {
     sound: true,
     firstPerson: false,
     scopeSensitivity: 100,
+    graphics: 'classic' as GraphicsMode,
   };
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
@@ -45,6 +49,7 @@ export function loadSettings(): Settings {
     settings.sound = kept.sound !== false;
     settings.firstPerson = kept.firstPerson === true;
     settings.scopeSensitivity = inside(kept.scopeSensitivity, SCOPE);
+    settings.graphics = kept.graphics === 'hd' ? 'hd' : 'classic';
   } catch {
     // No storage, or something else under the key: start from the defaults.
   }
@@ -94,6 +99,77 @@ function toggle(name: string, on: () => boolean, set: (value: boolean) => Promis
   return el('div', { class: 'setting' }, el('span', { text: name }), yes, no);
 }
 
+/** What the Graphics row needs of the HD Pack. */
+export interface GraphicsChoice {
+  /** The mode drawing now, which `?hd` may set over the kept one. */
+  current: GraphicsMode;
+  /** Bytes of the whole pack. */
+  size: () => Promise<number>;
+  /** Bytes kept on the phone, or 0 without a whole download. */
+  downloaded: () => Promise<number>;
+  download: (progress: (share: number) => void) => Promise<unknown>;
+  restart: () => void;
+}
+
+/** Classic or HD 3D. Without the pack on the phone, the second button downloads it first. */
+function graphicsRow(settings: Settings, choice: GraphicsChoice, keep: () => void): Node {
+  let ready = false;
+  let busy = false;
+  const use = (mode: GraphicsMode) => {
+    settings.graphics = mode;
+    keep();
+    if (mode !== choice.current) choice.restart();
+  };
+  const classic = el('button', { text: strings.classic, onClick: () => !busy && use('classic') });
+  const hd = el('button', {
+    text: strings.hd,
+    onClick: async () => {
+      if (busy) return;
+      if (ready || choice.current === 'hd') return use('hd');
+      busy = true;
+      try {
+        await choice.download((share) => (hd.textContent = `${strings.downloading} ${Math.round(share * 100)}%`));
+        use('hd');
+      } catch (error) {
+        console.error(error);
+        hd.textContent = strings.downloadFailed;
+      } finally {
+        busy = false;
+      }
+    },
+  });
+  for (const [button, mode] of [
+    [classic, 'classic'],
+    [hd, 'hd'],
+  ] as const) {
+    button.classList.toggle('chosen', choice.current === mode);
+    button.setAttribute('aria-pressed', String(choice.current === mode));
+  }
+  // The size is asked for only once the Settings Screen shows the row, so Classic downloads nothing extra.
+  const seen = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    seen.disconnect();
+    void choice.size().then(
+      (bytes) => {
+        if (!busy && !ready) hd.textContent = `${strings.downloadHd} (${(bytes / 1e6).toFixed(1)} MB)`;
+      },
+      () => {},
+    );
+  });
+  void (async () => {
+    ready = (await choice.downloaded()) > 0;
+    if (ready || choice.current === 'hd') return;
+    hd.textContent = strings.downloadHd;
+    seen.observe(hd);
+  })().catch(() => {});
+  return el(
+    'div',
+    { class: 'graphics' },
+    el('div', { class: 'setting' }, el('span', { text: strings.graphics }), classic, hd),
+    el('p', { class: 'hint', text: strings.restarts }),
+  );
+}
+
 /**
  * The rows of the Settings Screen. The touch rows are for `touchScreen`s only. `ask` is left out without
  * a motion sensor; it runs inside the tap that turns the Gyroscope on.
@@ -103,6 +179,7 @@ export function settingsRows(
   changed: () => void,
   touchScreen: boolean,
   ask?: () => Promise<boolean>,
+  graphics?: GraphicsChoice,
 ): Node[] {
   const keep = () => {
     save(settings);
@@ -123,6 +200,7 @@ export function settingsRows(
     keep();
   });
   const common = [
+    ...(graphics ? [graphicsRow(settings, graphics, keep)] : []),
     flag(strings.firstPerson, 'firstPerson'),
     scope.row,
     flag(strings.autoFire, 'autoFire'),

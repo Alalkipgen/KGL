@@ -10,6 +10,8 @@ const RUNS = ['cold', '5 min', '10 min'] as const;
 
 export interface BenchSource {
   gpu: string;
+  /** The Graphics Mode that drew the walk. */
+  graphics: string;
   errors: readonly string[];
   /** Milliseconds from opening the page until the game could start. */
   loadMs: number;
@@ -62,6 +64,7 @@ export function createBench(root: HTMLElement, seconds: number, source: BenchSou
       time: new Date().toISOString(),
       userAgent: navigator.userAgent,
       gpu: source.gpu,
+      graphics: source.graphics,
       devicePixelRatio: window.devicePixelRatio,
       css: [window.innerWidth, window.innerHeight],
       render: source.renderSize(),

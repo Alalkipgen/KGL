@@ -1,4 +1,5 @@
-import { POSES, type PoseName } from './render/poses';
+import type { GraphicsMode } from './render/graphics-mode';
+import { POSES, type Pose, type PoseName } from './render/poses';
 import type { RenderStats, View } from './render/view';
 import type { Combat } from './sim/combat';
 import type { Actor } from './sim/sim-loop';
@@ -12,6 +13,10 @@ export interface TestHooks {
   probe: () => number[][];
   /** Moves the camera to a CI Pose, draws it and returns what that frame cost. */
   setPose: (name: PoseName) => RenderStats;
+  /** The Graphics Mode that is drawing. */
+  graphics: () => GraphicsMode;
+  /** Stands the player on a CI Pose's spot, draws the third-person view and returns what it cost. */
+  stand: (name: PoseName) => RenderStats;
   loseContext: () => void;
   restoreContext: () => void;
   /** Counts from the loaded World Pack, and the spawns a player-sized circle cannot stand on. */
@@ -45,7 +50,14 @@ declare global {
 export function installTestHooks(
   view: View,
   world: WorldData,
-  walk: { player: Actor; step: (steps: number) => void; combat: () => Combat; hideFigure: () => void },
+  walk: {
+    player: Actor;
+    step: (steps: number) => void;
+    combat: () => Combat;
+    hideFigure: () => void;
+    graphics: () => GraphicsMode;
+    stand: (pose: Pose) => void;
+  },
 ) {
   if (!new URLSearchParams(location.search).has('e2e')) return;
   const query = createWorldQuery(world);
@@ -53,6 +65,11 @@ export function installTestHooks(
     ready: true,
     stats: view.stats,
     probe: view.probe,
+    graphics: walk.graphics,
+    stand: (name) => {
+      walk.stand(POSES[name]);
+      return view.stats();
+    },
     setPose: (name) => {
       walk.hideFigure();
       view.setPose(POSES[name]);

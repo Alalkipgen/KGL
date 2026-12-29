@@ -27,6 +27,9 @@ names in [GLOSSARY.md](GLOSSARY.md).
   Settings Screen during play.
 - The game is seen in third person, over the right shoulder, with first person through a Scope or from the
   Settings Screen.
+- HD 3D is built as a proof: an opt-in Graphics Mode with a rigged CC0 soldier and rifle, PBR surfaces
+  and a sun with shadows, 2.6 MB of HD Pack, beside Classic, which is unchanged. The owner judges it on the
+  phone before more is invested (more HD assets, HD Bots, HD first person).
 - Next: the phone checks below, then tune Difficulty and controls from what they show.
 
 ## Phone checks waiting
@@ -55,6 +58,9 @@ Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro u
 - [ ] 10 min: no exit by back gesture, no stuck spot, no pass through a wall
 - [ ] Airplane mode: the app starts and the Credits Screen opens
 - [ ] A low-end phone (3–4 GB RAM), if one is at hand
+- [ ] HD 3D (`?hd=1`): does it look like a modern mobile shooter? Soldier, shadows, walls, roads, earth
+- [ ] HD 3D Bench Walk (`?bench=1&hd=1`) beside the Classic one (`?bench=1&hd=0`): frame p95 and heat
+- [ ] Settings › Graphics: download HD, switch to Classic and back; HD 3D starts in airplane mode
 
 ## Walk-Test Milestone
 
