@@ -20,7 +20,10 @@ const AGENT = 'KGL-HD-Pack-Builder (+https://github.com/Alalkipgen/KGL)';
 interface Source {
   name: string;
   page: string;
-  url: string;
+  /** Tried in order. */
+  urls?: string[];
+  /** Beside this builder, as base64. */
+  file?: string;
   sha256: string;
 }
 interface Sources {
@@ -41,24 +44,35 @@ async function download(url: string): Promise<Uint8Array> {
       return new Uint8Array(await response.arrayBuffer());
     } catch (error) {
       if (attempt === 3) throw error;
-      await new Promise((resolve) => setTimeout(resolve, attempt * 5_000));
+      await new Promise((resolve) => setTimeout(resolve, attempt * 2_000));
     }
   }
 }
 
-/** The file behind `url`, downloaded once and refused unless its SHA-256 matches. */
-async function pinned(url: string, sha256: string, name: string): Promise<string> {
+/** The source named `name`, from its stored copy or the first URL that serves it, refused unless it matches. */
+async function pinned({ urls = [], file, sha256 }: Pick<Source, 'urls' | 'file' | 'sha256'>, name: string) {
   const path = join(CACHE, name);
   if (existsSync(path) && hash(readFileSync(path)) === sha256) return path;
-  const data = await download(url);
-  if (hash(data) !== sha256) throw new Error(`${url} has SHA-256 ${hash(data)}, not ${sha256}`);
-  writeFileSync(path, data);
-  return path;
+  const tried = file
+    ? [async () => Buffer.from(readFileSync(new URL(file, import.meta.url), 'utf8'), 'base64')]
+    : urls.map((url) => () => download(url));
+  let failure: unknown = new Error(`${name} has no source`);
+  for (const from of tried) {
+    try {
+      const data = await from();
+      if (hash(data) !== sha256) throw new Error(`${name} has SHA-256 ${hash(data)}, not ${sha256}`);
+      writeFileSync(path, data);
+      return path;
+    } catch (error) {
+      failure = error;
+    }
+  }
+  throw failure;
 }
 
 /** albedo, normal and roughness of one ambientCG set, square so the game can stack them in an array. */
 async function textureSet(name: string, asset: string, sha256: string) {
-  const zip = await pinned(`https://ambientcg.com/get?file=${asset}_1K-JPG.zip`, sha256, `${asset}.zip`);
+  const zip = await pinned({ urls: [`https://ambientcg.com/get?file=${asset}_1K-JPG.zip`], sha256 }, `${asset}.zip`);
   const jpg = (map: string) =>
     sharp(execFileSync('unzip', ['-p', zip, `${asset}_1K-JPG_${map}.jpg`], { maxBuffer: 64 << 20 })).resize(
       TEXTURE_SIZE,
@@ -215,8 +229,7 @@ const ANIMATIONS = ['Idle', 'Idle_Gun', 'Idle_Gun_Pointing', 'Walk', 'Run', 'Run
 
 async function soldier() {
   const io = new NodeIO();
-  const { url, sha256 } = sources.character;
-  const doc = await io.read(await pinned(url, sha256, 'soldier.glb'));
+  const doc = await io.read(await pinned(sources.character, 'soldier.glb'));
   const root = doc.getRoot();
   const nodes = root.listNodes().filter((node) => node.getMesh() && node.getSkin());
   // The merge keeps one skin, so all must bind the same joints the same way.
@@ -261,8 +274,7 @@ const GRIP: Vec = [0.05, 0.1, 0];
 /** The rifle in metres, its grip at the origin, its muzzle towards −z. */
 async function rifle() {
   const io = new NodeIO();
-  const { url, sha256 } = sources.rifle;
-  const doc = await io.read(await pinned(url, sha256, 'rifle.glb'));
+  const doc = await io.read(await pinned(sources.rifle, 'rifle.glb'));
   const root = doc.getRoot();
   const nodes = root.listNodes().filter((node) => node.getMesh());
   const world = (m: readonly number[], [x, y, z]: Vec, w: number): Vec => [

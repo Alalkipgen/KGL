@@ -1,15 +1,18 @@
 {
-  "note": "Pinned CC0 sources of the HD Pack. build.ts checks every download against its SHA-256.",
+  "note": "Pinned CC0 sources of the HD Pack. build.ts checks every file against its SHA-256. Asset hosts may turn CI runners away, so the soldier comes from a pinned mirror first and the small rifle is kept here as base64.",
   "character": {
     "name": "SWAT, by Quaternius",
     "page": "https://poly.pizza/m/Btfn3G5Xv4",
-    "url": "https://static.poly.pizza/713f6535-f4f3-4367-a4c6-ced126ae0936.glb",
+    "urls": [
+      "https://raw.githubusercontent.com/nwemo8373-prog/P/e871879b7f12b8914522af4078c3e7b9ac5da770/SWAT%20by%20Quaternius%20-%20Btfn3G5Xv4.glb",
+      "https://static.poly.pizza/713f6535-f4f3-4367-a4c6-ced126ae0936.glb"
+    ],
     "sha256": "a835107bac833eb916c494e10997ae1709e85957ea6f6c59ace3c9a66f6d1fec"
   },
   "rifle": {
     "name": "Assault Rifle, by Quaternius",
     "page": "https://poly.pizza/m/K2lXTYFSLC",
-    "url": "https://static.poly.pizza/b3e6be61-0299-4866-a227-58f5f3fe610b.glb",
+    "file": "rifle.glb.base64",
     "sha256": "5cdb78109f81e2f31cd657bbd133c2c63c3bc0d55a4e7ba4264f09456452a5d7"
   },
   "textures": {
