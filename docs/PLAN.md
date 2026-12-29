@@ -27,6 +27,8 @@ names in [GLOSSARY.md](GLOSSARY.md).
   Settings Screen during play.
 - The game is seen in third person, over the right shoulder, with first person through a Scope or from the
   Settings Screen.
+- Character Figures replaced the box people: the player and Bots have faces, hands, bending knees and soft
+  Blob Shadows.
 - Next: the phone checks below, then tune Difficulty and controls from what they show.
 
 ## Phone checks waiting
@@ -49,6 +51,7 @@ Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro u
 - [ ] Easy is relaxed, Normal fair, Hard hard
 - [ ] Sounds play, and stop when the app is in the background
 - [ ] Trees look right
+- [ ] The player and Bots look like people, and Bots stand out at a distance
 - [ ] Battle during a full wave stays smooth; Bench Walk still 60 fps (`?bench=1`)
 - [ ] 10 min free walk, then the `?bench=1` "10 min" Copy JSON
 - [ ] Notification shade, home and app switch ×5: joystick never stuck

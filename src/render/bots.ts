@@ -1,18 +1,23 @@
-/** Bots as two instanced meshes, bodies and legs: low-poly figures with no insignia. */
+/** Bots as two instanced meshes, bodies and legs: Character Figures with no insignia. */
 import {
   BufferAttribute,
   BufferGeometry,
   Color,
-  DynamicDrawUsage,
   Euler,
-  InstancedMesh,
   Matrix4,
-  MeshBasicMaterial,
   Quaternion,
   Vector3,
 } from 'three';
 import { MAX_BOTS, type Bot } from '../sim/combat';
 import { CUBE, FACE_LIGHT } from './batch';
+import {
+  bodyShapes,
+  createInstances,
+  figureMaterial,
+  legGeometry,
+  type BlobShadows,
+  type Outfit,
+} from './figure';
 
 /** Half sizes, centre and colour of one box. */
 export type Part = [w: number, h: number, d: number, x: number, y: number, z: number, colour: number];
@@ -44,56 +49,54 @@ export function boxes(parts: readonly Part[]): BufferGeometry {
   return geometry;
 }
 
-const CLOTH = 0x454a52;
+const CLOTH = 0x4a505a;
 const VEST = 0x2c2f35;
-const SKIN = 0xa57a58;
-const ACCENT = 0xd9601f;
 const METAL = 0x1d1e20;
+const WOOD = 0x6b4424;
 
-/** Feet at the origin, facing −z. */
-// prettier-ignore
-const BODY: Part[] = [
-  [0.46, 0.6, 0.28, 0, 1.17, 0, CLOTH],
-  [0.5, 0.36, 0.32, 0, 1.22, 0, VEST],
-  [0.42, 0.16, 0.28, 0, 0.82, 0, VEST],
-  [0.26, 0.28, 0.26, 0, 1.63, 0, SKIN],
-  [0.3, 0.1, 0.3, 0, 1.78, 0, VEST],
-  [0.31, 0.07, 0.31, 0, 1.72, 0, ACCENT],
-  [0.32, 0.12, 0.1, 0, 1.46, -0.12, ACCENT],
-  [0.34, 0.4, 0.14, 0, 1.2, 0.22, VEST],
-  [0.13, 0.36, 0.15, -0.31, 1.27, -0.02, CLOTH],
-  [0.13, 0.36, 0.15, 0.31, 1.27, -0.02, CLOTH],
-  [0.11, 0.11, 0.38, 0.25, 1.12, -0.2, SKIN],
-  [0.11, 0.11, 0.42, -0.14, 1.15, -0.34, SKIN],
-  [0.07, 0.1, 0.62, 0.08, 1.2, -0.42, METAL],
-  [0.05, 0.18, 0.07, 0.08, 1.08, -0.38, METAL],
-];
+const OUTFIT: Outfit = {
+  jacket: CLOTH,
+  pants: 0x41454d,
+  boot: 0x1f1d1b,
+  pack: VEST,
+  flap: VEST,
+  hair: 0x1c1612,
+  skin: 0xa57a58,
+  vest: VEST,
+  cap: VEST,
+  accent: 0xd9601f,
+  tinted: true,
+};
 
-/** A leg hanging from its hip at the origin. */
+/** The Bot's long gun, from the feet. */
 // prettier-ignore
-const LEG: Part[] = [
-  [0.17, 0.68, 0.2, 0, -0.34, 0, CLOTH],
-  [0.19, 0.14, 0.28, 0, -0.73, -0.04, METAL],
+const GUN: Part[] = [
+  [0.06, 0.1, 0.46, 0.16, 1.32, -0.36, METAL],
+  [0.03, 0.03, 0.3, 0.14, 1.34, -0.72, METAL],
+  [0.05, 0.16, 0.06, 0.16, 1.2, -0.42, METAL],
+  [0.055, 0.09, 0.2, 0.19, 1.3, -0.06, WOOD],
 ];
 
 /** Tints and sizes of the BOT_KINDS: rifle, rusher, heavy and marksman. */
 const TINTS = [
   new Color(1, 1, 1),
-  new Color(1.5, 0.75, 0.6),
-  new Color(0.75, 0.85, 1.3),
-  new Color(0.75, 1.25, 0.65),
+  new Color(1.9, 0.75, 0.55),
+  new Color(0.75, 0.85, 1.45),
+  new Color(0.8, 1.35, 0.65),
 ];
 const SIZES = [1, 0.95, 1.16, 1];
+/** Stride metres to radians of the walk cycle. */
+const PACE = 3.6;
 
-export function createBots() {
-  const material = new MeshBasicMaterial({ vertexColors: true });
-  const body = new InstancedMesh(boxes(BODY), material, MAX_BOTS);
-  const legs = new InstancedMesh(boxes(LEG), material, MAX_BOTS * 2);
-  for (const mesh of [body, legs]) {
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+export function createBots(shadows: BlobShadows) {
+  const { material } = figureMaterial();
+  const shapes = bodyShapes(OUTFIT, 'aim');
+  for (const [w, h, d, x, y, z, colour] of GUN) shapes.box([w, h, d], [x, y, z], colour);
+  const body = createInstances(shapes.geometry(), material, MAX_BOTS);
+  const legs = createInstances(legGeometry(OUTFIT), material, MAX_BOTS * 2);
+  for (const { mesh } of [body, legs]) {
     mesh.frustumCulled = false;
     mesh.count = 0;
-    for (let i = 0; i < mesh.instanceMatrix.count; i++) mesh.setColorAt(i, TINTS[0]);
   }
   const world = new Matrix4();
   const local = new Matrix4();
@@ -106,37 +109,46 @@ export function createBots() {
   const RIGHT = new Vector3(1, 0, 0);
 
   return {
-    meshes: [body, legs],
+    meshes: [body.mesh, legs.mesh],
     update(bots: readonly Bot[]) {
       let n = 0;
       for (let i = 0; i < bots.length; i++) {
         const bot = bots[i];
-        if (!bot.alive && bot.dying < 0) continue;
+        if (!bot.alive && bot.dying < 0) {
+          shadows.set(i + 1, 0, 0, 0);
+          continue;
+        }
         const scale = SIZES[bot.kind];
+        const tint = TINTS[bot.kind];
         // A dead bot topples backwards, then sinks.
         const fall = bot.alive ? 0 : Math.min(Math.PI / 2, bot.dying * 5);
         const sink = bot.alive ? 0 : Math.max(0, bot.dying - 1.3) * 0.7;
+        const phase = bot.stride * PACE;
+        const bob = bot.alive ? -Math.abs(Math.sin(phase)) * 0.035 : 0;
         turn.setFromAxisAngle(UP, bot.yaw);
         turn.multiply(tilt.setFromAxisAngle(RIGHT, fall));
-        at.set(bot.x, 0.1 * (fall / (Math.PI / 2)) - sink, bot.z);
+        at.set(bot.x, bob + 0.1 * (fall / (Math.PI / 2)) - sink, bot.z);
         world.compose(at, turn, size.set(scale, scale, scale));
-        body.setMatrixAt(n, world);
-        body.setColorAt(n, TINTS[bot.kind]);
-        const swing = bot.alive ? Math.sin(bot.stride * 3.6) * 0.65 : 0;
+        body.mesh.setMatrixAt(n, world);
+        body.tint.setXYZ(n, tint.r, tint.g, tint.b);
+        shadows.set(i + 1, bot.x, bot.z, sink > 0 ? 0 : scale);
+        const swing = bot.alive ? Math.sin(phase) * 0.6 : 0;
         for (let side = 0; side < 2; side++) {
-          euler.set(side ? swing : -swing, 0, 0);
+          const way = side ? 1 : -1;
+          euler.set(swing * way, 0, 0);
           local.makeRotationFromEuler(euler);
-          local.setPosition(side ? 0.12 : -0.12, 0.8, 0);
-          legs.setMatrixAt(n * 2 + side, local.premultiply(world));
-          legs.setColorAt(n * 2 + side, TINTS[bot.kind]);
+          local.setPosition(side ? 0.11 : -0.11, 0.8, 0);
+          legs.mesh.setMatrixAt(n * 2 + side, local.premultiply(world));
+          legs.bend.setX(n * 2 + side, bot.alive ? 0.06 + Math.max(0, Math.cos(phase) * way) : 0);
+          legs.tint.setXYZ(n * 2 + side, tint.r, tint.g, tint.b);
         }
         n++;
       }
-      body.count = n;
-      legs.count = n * 2;
-      body.visible = legs.visible = n > 0;
-      body.instanceMatrix.needsUpdate = legs.instanceMatrix.needsUpdate = true;
-      body.instanceColor!.needsUpdate = legs.instanceColor!.needsUpdate = true;
+      body.mesh.count = n;
+      legs.mesh.count = n * 2;
+      body.mesh.visible = legs.mesh.visible = n > 0;
+      body.mesh.instanceMatrix.needsUpdate = legs.mesh.instanceMatrix.needsUpdate = true;
+      body.tint.needsUpdate = legs.tint.needsUpdate = legs.bend.needsUpdate = true;
     },
   };
 }

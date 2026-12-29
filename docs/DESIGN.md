@@ -88,6 +88,11 @@ cover, and a peeking player is a little harder to hit. Lying down, jumping and s
 Third person by default, as popular phone shooters have it: the player's figure stands left of the
 crosshair, seen from over the right shoulder. In Free Walk it carries no Weapon.
 
+**Character Figures.** People have round limbs, a face with eyes, nose and ears, hair, hands and boots, and
+stand on a soft Blob Shadow. The player wears a teal jacket, blue-grey trousers and a small brown pack, and
+swings its arms and bends its knees walking. Bots wear a vest with pouches, a cap with an orange band and an
+orange scarf, so they never read as a townsperson; each kind has its own cloth colour and size.
+
 | Value | Start |
 |---|---|
 | Shoulder point | 0.45 m right of the head, 0.3 m above eye height, 0.45 m lying down (*tune*) |

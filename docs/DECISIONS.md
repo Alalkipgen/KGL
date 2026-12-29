@@ -159,6 +159,12 @@ line here in the same pull request as the code; replaced lines stay in git histo
   the `CLOUDFLARE_PAGES_PROJECT` repository variable names another. Without the two Cloudflare secrets the
   job warns and skips. Why: a missing secret must not hide the other results. (2026-12-28)
 
+## Look
+
+- **Character Figures are built in code** and stand on a soft round Blob Shadow, a flat disc and not a
+  shadow map; no model files or skeletons. Why: the owner wants people that read as solid 3D, within the
+  size and draw-call budgets. (2026-12-29)
+
 ## Roadmap
 
 - **Walk-Test Milestone first,** as four branches: `work/scaffold-pwa` → `work/tamu-world-pack` →
