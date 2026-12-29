@@ -2,11 +2,12 @@
 import { magnification, type Combat } from '../sim/combat';
 import type { Pose } from './poses';
 import { createBots } from './bots';
+import type { BlobShadows } from './figure';
 import { createFx } from './fx';
 import { createViewModel } from './viewmodel';
 
-export function createCombatView() {
-  const bots = createBots();
+export function createCombatView(shadows: BlobShadows) {
+  const bots = createBots(shadows);
   const fx = createFx();
   const viewModel = createViewModel();
   let zoom = 1;

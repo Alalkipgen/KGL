@@ -17,6 +17,7 @@ import { CORE_HALF } from '../geo/areas';
 import { GROUND_COLOUR } from '../world/format';
 import type { City } from './city';
 import type { CombatView } from './combat-view';
+import type { Detail } from './detail';
 import { groundMaterial } from './materials';
 import type { Pose } from './poses';
 import { createSky } from './sky';
@@ -104,7 +105,9 @@ export function createView(canvas: HTMLCanvasElement) {
   let combat: CombatView | undefined;
   let zoom = 1;
   renderer.info.autoReset = false;
+  let detail: Detail | undefined;
   const render = () => {
+    detail?.update(camera.position.x, camera.position.z);
     cull();
     beforeDraw?.(camera);
     renderer.info.reset();
@@ -127,7 +130,8 @@ export function createView(canvas: HTMLCanvasElement) {
     render,
     anisotropy: Math.min(MAX_ANISOTROPY, renderer.capabilities.getMaxAnisotropy()),
     /** Adds the chunks and the ground. The geometry and the image stay in memory for Context Resume. */
-    setCity({ chunks, ground }: City) {
+    setCity({ chunks, ground, detail: near }: City) {
+      detail = near;
       ground.anisotropy = Math.min(MAX_ANISOTROPY, renderer.capabilities.getMaxAnisotropy());
       groundMeshes.push(new Mesh(flat(CORE_HALF), groundMaterial({ map: ground })), surround());
       chunks.traverse((object) => {

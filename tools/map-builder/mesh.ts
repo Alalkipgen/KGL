@@ -150,7 +150,14 @@ function flatRoof(out: Mesh, ring: readonly Point[], y: number, colour: Rgb) {
 
 const lerp = ([ax, az]: Point, [bx, bz]: Point, t: number): Point => [ax + (bx - ax) * t, az + (bz - az) * t];
 
-/** A gable or hip roof over four eave corners; gable ends are wall triangles up to the ridge. */
+/** How far the sheets reach past the eaves and past the gable ends, metres. */
+const EAVE = 0.45;
+const VERGE = 0.3;
+
+/**
+ * A gable or hip roof over four eave corners, reaching past the walls so it throws a lip of shade; gable
+ * ends are wall triangles up to the ridge. The sheets keep their slope, so they still meet the wall tops.
+ */
 function pitchedRoof(out: Mesh, plan: RoofPlan, height: number, colour: Rgb, wall: Rgb, surface: number) {
   const [c0, c1, c2, c3] = plan.corners!;
   let ridgeA = lerp(c1, c2, 0.5);
@@ -169,9 +176,30 @@ function pitchedRoof(out: Mesh, plan: RoofPlan, height: number, colour: Rgb, wal
   const n = Math.min(MAX_BAYS, Math.max(1, Math.round(Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) / BAY)));
   const metal = (p: Point, y: number, bay: number) =>
     out.vertex(p, y, colour, 1, surfaceCode(SURFACE.metal, bay));
-  const [e0, e1, e2, e3] = [c0, c1, c2, c3].map((c, i) => metal(c, height, i === 1 || i === 2 ? n : 0));
-  const a = metal(ridgeA, top, n);
-  const b = metal(ridgeB, top, 0);
+  // u runs along the ridge towards the c1–c2 end, v across it towards c0–c1.
+  const centre: Point = [(c0[0] + c1[0] + c2[0] + c3[0]) / 4, (c0[1] + c1[1] + c2[1] + c3[1]) / 4];
+  const mid = lerp(c1, c2, 0.5);
+  const run = Math.hypot(mid[0] - centre[0], mid[1] - centre[1]) || 1;
+  const u: Point = [(mid[0] - centre[0]) / run, (mid[1] - centre[1]) / run];
+  const across = (p: Point) => (p[0] - centre[0]) * -u[1] + (p[1] - centre[1]) * u[0];
+  const half = (Math.abs(across(c0)) + Math.abs(across(c1))) / 2;
+  const lip = Math.min(EAVE, half * 0.3);
+  const drop = half ? (plan.rise * lip) / half : 0;
+  // A hip's ends slope like its sides, so they reach out as far as the slope's run allows.
+  const ridge = Math.hypot(ridgeA[0] - ridgeB[0], ridgeA[1] - ridgeB[1]);
+  const hipRun = run - ridge / 2;
+  const past = plan.shape === 'hip' ? (half ? (lip * hipRun) / half : 0) : VERGE;
+  const shift = (p: Point, along: number, side: number): Point => [
+    p[0] + u[0] * along - u[1] * side,
+    p[1] + u[1] * along + u[0] * side,
+  ];
+  const [e0, e1, e2, e3] = [c0, c1, c2, c3].map((c, i) => {
+    const eave = shift(c, i === 1 || i === 2 ? past : -past, Math.sign(across(c)) * lip);
+    return metal(eave, height - drop, i === 1 || i === 2 ? n : 0);
+  });
+  const gable = plan.shape === 'gable' ? VERGE : 0;
+  const a = metal(shift(ridgeA, gable, 0), top, n);
+  const b = metal(shift(ridgeB, -gable, 0), top, 0);
   out.roof(e0, e1, a);
   out.roof(e0, a, b);
   out.roof(e2, e3, b);
@@ -248,7 +276,7 @@ function wallSurface({ id, style }: Footprint, colour: string): number {
 }
 
 /** Metres to the nearest road centre line, or Infinity past ROAD_REACH. */
-function roadDistance(ways: readonly RoadWay[]): (point: Point) => number {
+export function roadDistance(ways: readonly RoadWay[]): (point: Point) => number {
   const roads = createSpatialHash<[Point, Point]>(32);
   for (const { points } of ways) {
     for (let i = 0; i + 1 < points.length; i++) {

@@ -5,12 +5,13 @@ import { createControls } from './input/controls';
 import { askMotion } from './input/gyro';
 import { loadCity } from './render/city';
 import { createCombatView } from './render/combat-view';
+import { createBlobShadows } from './render/figure';
 import { createLoop } from './render/loop';
 import { createPlayerModel } from './render/player';
 import { POSES, isPoseName, type Pose } from './render/poses';
 import { createView, type View } from './render/view';
 import { createCameraRig, type CameraRig } from './sim/camera-rig';
-import { createCombat, seeded, type Combat } from './sim/combat';
+import { createCombat, seeded, type Combat, MAX_BOTS } from './sim/combat';
 import { clearIntent, createIntent } from './sim/intent';
 import { createAutoWalk, planRoute } from './sim/route';
 import { createSim, STEP, type Sim } from './sim/sim-loop';
@@ -65,8 +66,10 @@ function run(view: View) {
   let origin = { x: 0, z: 0, yaw: 0 };
   let mode: Mode = 'walk';
   let fallen = 0;
-  const combatView = createCombatView();
-  const figure = createPlayerModel();
+  // Soft shadows under the player and the Bots, one instanced mesh for all.
+  const shadows = createBlobShadows(MAX_BOTS + 1);
+  const combatView = createCombatView(shadows);
+  const figure = createPlayerModel(shadows);
   const audio = createAudio();
   let rig: CameraRig | undefined;
   const body = { x: 0, z: 0, yaw: 0, eye: 0, lean: 0, weapon: 0, down: false };
@@ -309,7 +312,7 @@ function run(view: View) {
       world = loaded;
       look = createLookProbe(loaded, view.aim);
       view.setCity(city);
-      view.add(...figure.meshes);
+      view.add(...figure.meshes, shadows.mesh);
       view.addCombat(combatView);
       hud.setGround(city.ground.image as ImageBitmap);
       // Play starts at the Spawn Point beside Tamu Market.

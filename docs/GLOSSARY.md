@@ -75,12 +75,18 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Name | What it does | Where |
 |---|---|---|
 | Render Pack | GLB of chunk meshes (250 m) with baked vertex colours, and the prop points | `render-pack.glb` |
-| Leaf Atlas | Leaf shapes drawn in code at start, cut out by the shader on plant cards | `src/render/` |
+| Leaf Atlas | Leaf shapes and painted signs drawn in code at start, cut out by the shader on cards | `src/render/` |
 | Combat View | Bots, tracers, blasts, zones and walls, drawn in a few batched draw calls | `src/render/` |
 | Viewmodel | The Weapon and hands in front of the eye, drawn in a second pass; first person only | `src/render/` |
+| Character Figure | A low-poly person built in code with round limbs, a face, hair, hands and boots, lit in its own shader; knees bend and free arms swing. Bots and the Player Figure are made of it | `src/render/` |
+| Blob Shadow | A soft round shadow on the ground under each Character Figure, all in one draw call | `src/render/` |
 | Player Figure | The player's own body and Weapon, seen in third person, in two draw calls | `src/render/` |
+| Street Thing | A parked motorbike, tuk-tuk, loaded truck, cow, vendor stall, market goods, shop name sign, balcony or red-white post, placed by Map Builder and built from a few boxes in code | Map Builder, `src/render/` |
+| Landmark Feature | The market gate, water tower or welcome sign, placed by hand | `data/landmarks.json` |
+| Eaves | Shaded undersides of sloped metal roofs, added as the city loads | `src/render/` |
+| Street Detail | Street Things and Eaves, drawn only within 100 m of the camera | `src/render/` |
 | Surface Code | Vertex alpha naming a surface and the bay along a wall, read by the surface shader | `src/world/format.ts` |
-| Prop | A tree, plant or utility pole; its trunk or post blocks the player and shots, its leaves and wires do not | `src/render/`, World Pack |
+| Prop | A tree, plant, utility pole, Street Thing or Landmark Feature; its solid parts block the player and shots, leaves and wires do not | `src/render/`, World Pack |
 | Ground Raster | 2048² image of ground, roads and water on one ground mesh | `ground.webp` |
 | Baked Lighting | Sun and facing shade plus fake AO, written into vertex colours by Map Builder | Map Builder |
 | Pixel Cap | Render size held near 1 MP; set on start, resize and rotation only | `src/render/` |

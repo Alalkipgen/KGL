@@ -21,7 +21,7 @@ interface Wall {
 }
 
 /** The point `s` metres along the wall and `depth` metres out of it. */
-const at = ({ a, along, normal }: Wall, s: number, depth: number): Point => [
+const at = ({ a, along, normal }: Pick<Wall, 'a' | 'along' | 'normal'>, s: number, depth: number): Point => [
   a[0] + along[0] * s + normal[0] * depth,
   a[1] + along[1] * s + normal[1] * depth,
 ];
@@ -77,9 +77,26 @@ function awning(
 }
 
 /** Evenly spaced bays of about `spacing` metres along the wall. */
-function bays(wall: Wall, spacing: number): { count: number; width: number } {
+function bays(wall: Pick<Wall, 'length'>, spacing: number): { count: number; width: number } {
   const count = Math.max(1, Math.round(wall.length / spacing));
   return { count, width: wall.length / count };
+}
+
+const openBay = (id: number, i: number, width: number) => ((id >>> (i % 24)) & 1) === 1 && width >= 1.5;
+
+/** The open stalls of a market building: the middle of each, out from its wall, and how wide it is. */
+export function marketStalls({ ring, id }: Footprint): { at: Point; heading: number; width: number }[] {
+  return sidesOf(ring).flatMap((wall) => {
+    if (wall.length < 2) return [];
+    const { count, width } = bays(wall, 3);
+    return Array.from({ length: count }, (_, i) => i)
+      .filter((i) => openBay(id, i, width))
+      .map((i) => ({
+        at: at(wall, (i + 0.5) * width, 0.05),
+        heading: Math.atan2(wall.normal[1], wall.normal[0]),
+        width: width - 0.7,
+      }));
+  });
 }
 
 /** Red-brown posts between bays; about half the bays are open stalls with a counter and an awning. */
@@ -91,7 +108,7 @@ function market(wall: Wall, height: number, id: number) {
     panel(wall, s - 0.1, s + 0.1, -0.3, height, post, 0.05);
   }
   for (let i = 0; i < count; i++) {
-    if (((id >>> (i % 24)) & 1) === 0 || width < 1.5) continue;
+    if (!openBay(id, i, width)) continue;
     panel(wall, i * width + 0.35, (i + 1) * width - 0.35, 0, 2.2, linear(DETAILS.stall), 0.025);
     panel(wall, i * width + 0.3, (i + 1) * width - 0.3, 0.75, 0.95, linear(DETAILS.counter), 0.06);
     const colour = DETAILS.awnings[(id + i) % DETAILS.awnings.length];
@@ -116,15 +133,18 @@ function hospital(wall: Wall, height: number) {
 
 const STYLES: Record<WallStyle, (wall: Wall, height: number, id: number) => void> = { market, hospital };
 
-function wallsOf(ring: readonly Point[], out: Mesh): Wall[] {
+/** Every side of a ring, with its outward normal and baked shade. */
+function sidesOf(ring: readonly Point[]): Omit<Wall, 'out'>[] {
   return ring.map((a, i) => {
     const b = ring[(i + 1) % ring.length];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const normal = wallNormal(b[0] - a[0], b[1] - a[1]);
     const along: Point = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
-    return { out, a, along, normal, length, shade: wallShade(...normal) };
+    return { a, along, normal, length, shade: wallShade(...normal) };
   });
 }
+
+const wallsOf = (ring: readonly Point[], out: Mesh): Wall[] => sidesOf(ring).map((side) => ({ ...side, out }));
 
 /** Details on every wall long enough to carry them. */
 export function decorate(out: Mesh, { ring, height, id, style }: Footprint) {
@@ -140,23 +160,45 @@ const DOOR_WALL = 2.4;
 const SHOP_REACH = 8;
 const SHOP_SHARE = 45;
 
-/**
- * One door, over the middle window bay of the wall that faces the nearest road (else the longest wall), and
- * on some street fronts a corrugated awning. `distanceToRoad` gives Infinity where no road is near.
- */
-export function door(out: Mesh, footprint: Footprint, distanceToRoad: (point: Point) => number) {
-  const { ring, id, height, style } = footprint;
-  if (style) return;
-  let best: Wall | null = null;
+/** The wall that faces the nearest road, else the longest one, and how far that road is from it. */
+export interface Front {
+  a: Point;
+  along: Point;
+  normal: Point;
+  length: number;
+  /** Metres from in front of the wall to the nearest road's centre line, or Infinity. */
+  road: number;
+}
+
+export function frontWall(ring: readonly Point[], distanceToRoad: (point: Point) => number): Front | null {
+  let best: Front | null = null;
   let score = Infinity;
-  let street = Infinity;
-  for (const wall of wallsOf(ring, out)) {
+  for (const wall of sidesOf(ring)) {
     if (wall.length < DOOR_WALL) continue;
     const gap = distanceToRoad(at(wall, wall.length / 2, PORCH));
     const value = Number.isFinite(gap) ? gap : 1000 - wall.length;
-    if (value < score) [best, score, street] = [wall, value, gap];
+    if (value < score) {
+      const { a, along, normal, length } = wall;
+      [best, score] = [{ a, along, normal, length, road: gap }, value];
+    }
   }
-  if (!best) return;
+  return best;
+}
+
+/** Whether a street front has a corrugated shop awning. */
+export const shopAwning = ({ id, height, style }: Footprint, front: Front) =>
+  !style && front.road <= SHOP_REACH && (id >>> 13) % 100 < SHOP_SHARE && height >= 2.9;
+
+/**
+ * One door, over the middle window bay of the front wall, and on some street fronts a corrugated awning.
+ * `distanceToRoad` gives Infinity where no road is near.
+ */
+export function door(out: Mesh, footprint: Footprint, distanceToRoad: (point: Point) => number) {
+  const { ring, id, style } = footprint;
+  if (style) return;
+  const front = frontWall(ring, distanceToRoad);
+  if (!front) return;
+  const best: Wall = { ...front, out, shade: wallShade(...front.normal) };
   const { count, width } = bays(best, BAY);
   const middle = (Math.floor(count / 2) + 0.5) * width;
   const half = Math.min(1.1, Math.max(0.45, width / 4));
@@ -165,7 +207,7 @@ export function door(out: Mesh, footprint: Footprint, distanceToRoad: (point: Po
     surfaceCode(SURFACE.door),
     surfaceCode(SURFACE.door, 1),
   ]);
-  if (street > SHOP_REACH || (id >>> 13) % 100 >= SHOP_SHARE || height < 2.9) return;
+  if (!shopAwning(footprint, front)) return;
   const sheet = linear(DETAILS.shopAwnings[(id >>> 17) % DETAILS.shopAwnings.length]);
   awning(
     best,

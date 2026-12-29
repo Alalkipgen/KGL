@@ -28,6 +28,12 @@ const CROWN: Partial<Record<number, [number, number]>> = {
   [PROP.bamboo]: [1.7, 4.5],
   [PROP.palm]: [1.3, 7],
   [PROP.shade]: [4.2, 6],
+  [PROP.bike]: [0.6, 0.9],
+  [PROP.tuktuk]: [1.2, 1.6],
+  [PROP.truck]: [2, 2.2],
+  [PROP.cow]: [0.8, 1.2],
+  [PROP.stall]: [1.2, 2.1],
+  [PROP.tower]: [2, 11],
 };
 /** Grass beside a road, and the bare earth between it and the asphalt, in metres each side. */
 const VERGE = 3;

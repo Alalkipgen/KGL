@@ -16,22 +16,22 @@ const WOOD = 0x7b4a24;
 const DARK_WOOD = 0x5b341a;
 const TAN = 0x8b7a58;
 const OLIVE = 0x50583a;
-const SKIN = 0xa57a58;
-const SLEEVE = 0x3b4047;
+export const HAND_SKIN = 0xa57a58;
+export const HAND_SLEEVE = 0x3b4047;
 const BRASS = 0xb08a3c;
 
 /** Trigger hand and forearm, at the grip. */
 const RIGHT_HAND: Part[] = [
-  [0.056, 0.064, 0.08, 0.004, -0.055, 0.035, SKIN],
-  [0.06, 0.06, 0.13, 0.026, -0.08, 0.135, SKIN],
-  [0.074, 0.074, 0.18, 0.052, -0.11, 0.27, SLEEVE],
+  [0.056, 0.064, 0.08, 0.004, -0.055, 0.035, HAND_SKIN],
+  [0.06, 0.06, 0.13, 0.026, -0.08, 0.135, HAND_SKIN],
+  [0.074, 0.074, 0.18, 0.052, -0.11, 0.27, HAND_SLEEVE],
 ];
 
 /** The other hand under the front of a long gun, at `z`. */
 const leftHand = (z: number, y = -0.012): Part[] => [
-  [0.068, 0.046, 0.075, -0.012, y, z, SKIN],
-  [0.055, 0.055, 0.1, -0.06, y - 0.045, z + 0.075, SKIN],
-  [0.068, 0.068, 0.16, -0.12, y - 0.09, z + 0.17, SLEEVE],
+  [0.068, 0.046, 0.075, -0.012, y, z, HAND_SKIN],
+  [0.055, 0.055, 0.1, -0.06, y - 0.045, z + 0.075, HAND_SKIN],
+  [0.068, 0.068, 0.16, -0.12, y - 0.09, z + 0.17, HAND_SLEEVE],
 ];
 
 /** Each Weapon in metres, pointing along −z from the grip, and where its muzzle is. */

@@ -2,6 +2,8 @@
 import { LinearMipmapLinearFilter, Mesh, SRGBColorSpace, Texture, type Group, type Material } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { loadPack } from '../world/load';
+import { createDetail, type Detail, type Piece } from './detail';
+import { withEaves } from './eaves';
 import { cityMaterial } from './materials';
 import { addProps } from './props';
 
@@ -9,6 +11,8 @@ export interface City {
   /** One child node per chunk. */
   chunks: Group;
   ground: Texture;
+  /** Street detail, drawn only near the camera. */
+  detail: Detail;
 }
 
 function expect(buffer: ArrayBuffer, file: string, at: number, magic: string) {
@@ -22,17 +26,21 @@ export async function loadCity(base: string): Promise<City> {
   expect(webp, 'ground.webp', 8, 'WEBP');
   const { scene } = await new GLTFLoader().parseAsync(glb, '');
   const material = cityMaterial();
+  const detail = new Map<Mesh, Piece[]>();
   scene.traverse((object) => {
     if (!(object instanceof Mesh)) return;
     (object.material as Material).dispose();
     object.material = material;
+    const { geometry, pieces } = withEaves(object.geometry);
+    object.geometry = geometry;
+    detail.set(object, pieces);
   });
-  addProps(scene, material);
+  addProps(scene, material, detail);
   // Kept as the texture's image, so Context Resume can upload it again.
   const ground = new Texture(await createImageBitmap(new Blob([webp], { type: 'image/webp' })));
   ground.colorSpace = SRGBColorSpace;
   ground.flipY = false;
   ground.minFilter = LinearMipmapLinearFilter;
   ground.needsUpdate = true;
-  return { chunks: scene, ground };
+  return { chunks: scene, ground, detail: createDetail(detail) };
 }

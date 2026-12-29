@@ -115,8 +115,14 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Leaf cards.** Trees and plants are flat cards cut from the Leaf Atlas, drawn in code at start, with
   alpha discard rather than blending. Why: round blobs looked like blocks; cards look like leaves with no
   download and no sorting. (2026-12-28)
-- **Weapons, Bots and the player from boxes,** built in code and instanced or batched: at most 6 more draw
-  calls, the player's figure 2 of them in place of the Viewmodel. Why: no model downloads. (2026-12-28)
+- **Street Things from code.** Vehicles, stalls, signs and Landmark Features are a few boxes each, built in
+  code and merged into the chunk meshes; painted signs share the Leaf Atlas. Signs carry made-up names, never
+  a real brand. Why: a lived-in street within the draw call and pack budgets. (2026-12-29)
+- **Street Detail near the camera only.** Street Things and Eaves are drawn within 100 m, by ending each
+  chunk's draw range; Landmark Features always. Why: without it the market drew well over 200k
+  triangles. (2026-12-29)
+- **Weapons, Bots and the player built in code,** instanced or batched: at most 6 more draw calls, the
+  player's figure 2 of them in place of the Viewmodel. Why: no model downloads. (2026-12-29)
 - **Scopes** narrow the camera's FOV by their magnification; the Viewmodel is hidden from 2× up.
   (2026-12-28)
 - **Camera.** Horizontal FOV 95°, near 0.2 m, far = fog end. Why: no fisheye on 20:9 screens, depth
@@ -158,6 +164,12 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Preview Deploy per pull request,** production from `main`, to the Pages project `kuki-galhang` unless
   the `CLOUDFLARE_PAGES_PROJECT` repository variable names another. Without the two Cloudflare secrets the
   job warns and skips. Why: a missing secret must not hide the other results. (2026-12-28)
+
+## Look
+
+- **Character Figures are built in code** and stand on a soft round Blob Shadow, a flat disc and not a
+  shadow map; no model files or skeletons. Why: the owner wants people that read as solid 3D, within the
+  size and draw-call budgets. (2026-12-29)
 
 ## Roadmap
 

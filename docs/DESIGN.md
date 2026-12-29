@@ -88,6 +88,11 @@ cover, and a peeking player is a little harder to hit. Lying down, jumping and s
 Third person by default, as popular phone shooters have it: the player's figure stands left of the
 crosshair, seen from over the right shoulder. In Free Walk it carries no Weapon.
 
+**Character Figures.** People have round limbs, a face with eyes, nose and ears, hair, hands and boots, and
+stand on a soft Blob Shadow. The player wears a teal jacket, blue-grey trousers and a small brown pack, and
+swings its arms and bends its knees walking. Bots wear a vest with pouches, a cap with an orange band and an
+orange scarf, so they never read as a townsperson; each kind has its own cloth colour and size.
+
 | Value | Start |
 |---|---|
 | Shoulder point | 0.45 m right of the head, 0.3 m above eye height, 0.45 m lying down (*tune*) |
@@ -130,14 +135,18 @@ Low-poly, flat-shaded Tamu in hazy daylight; readable at 350 m, cheap to draw.
   or two louvred shutters, some open; plank boards on market sheds and timber houses; corrugation, sheet
   joints and rust on metal roofs; uneven paint, rain streaks and mud at the foot of walls. Each house has
   one door facing its street, and some street fronts a corrugated shop awning.
-- **Fog.** Linear, 120 m → 350 m, colour = horizon = pale haze blue-grey. Camera far = fog end, so nothing
-  pops.
+- **Fog.** Linear, 120 m → 350 m, colour = horizon = pale haze blue-grey. Camera far = fog end, so
+  nothing pops at the far plane. Street Detail appears only within 100 m.
 - **Sky.** A blue gradient with still heaped clouds and two ridges of blue-grey hills, higher to the west,
   fading into the fog colour at the horizon. Edges are antialiased.
 - **Plants and poles**, from the owner's street photos, as leaf cards from the Leaf Atlas: big shade trees with broad crowns along the
   streets, trees, bananas, bamboo and toddy palms in yards and groves, and concrete utility poles with
   sagging wires. Trunks and poles block the player and stop shots, sight and grenades; leaves and wires do
   not.
+- **Street life,** from the owner's photos and videos: motorbikes outside shops, green tuk-tuks and yellow
+  trucks loaded with sacks on the road shoulders, cows, vendors under coloured umbrellas by the market,
+  vegetables on the open stalls, painted shop name boards with made-up names, upstairs balconies, red-white
+  posts by the water. No real brand, face or number plate.
 - **Buildings.** 1 storey under 80 m², 1–2 storeys under 250 m², 2–3 above, picked by the stable hash;
   3.0 m per storey plus 0.1–0.4 m jitter. Walls from a palette of cream, white, pale yellow, pale green
   and timber brown.
@@ -150,9 +159,10 @@ Low-poly, flat-shaded Tamu in hazy daylight; readable at 350 m, cheap to draw.
   Neutral Site.
 - **Tamu Market**, from the owner's photos: long one-storey wooden sheds with tall gabled roofs of grey and
   rust corrugated metal, pale mint walls, red-brown posts, green awnings and tarpaulins, sunshades in the
-  lanes; an entrance gate of green pillars with gold ornament under a white lattice sign reading
-  မြို့နယ်စည်ပင်သာယာဈေး တမူးမြို့. Drawn so far: gable roofs, red-brown posts, open stall fronts with
-  counters and green or blue awnings; the gate and sunshades are not. **Hospital**, from news photos: one
+  lanes; an entrance gate with a yellow peaked top on a grey and a dark red pillar, under a green sign
+  reading မြို့နယ်စည်ပင်သာယာဈေး တမူးမြို့. **Water tower** near the market: a green tank and cabin on a
+  braced steel frame. **Welcome sign** on the main road from the south: a gold-framed green oval on white
+  posts behind a white railing. **Hospital**, from news photos: one
   storey, cream walls, maroon trim, white window grilles, dark roof. **Golden pagoda**: a red-brown base
   and an eight-sided gold stupa. Photos are references only and are not kept in the repository.
 - **Ground Raster.** Ground dry olive green with soft darker and lighter patches, packed earth around
