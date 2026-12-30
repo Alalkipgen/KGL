@@ -30,6 +30,8 @@ interface Sources {
   characters: Record<string, string>;
   /** SHA-256 of each Weapon and throwable model kept beside this builder, by path. */
   weapons: Record<string, string>;
+  /** SHA-256 of each prop, vehicle, house and tree model kept beside this builder. */
+  props: Record<string, string>;
 }
 
 export const sources = JSON.parse(readFileSync('tools/hd-pack/sources.json', 'utf8')) as Sources;

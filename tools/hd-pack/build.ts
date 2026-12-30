@@ -13,6 +13,7 @@ import { BOTS, CHARACTER_DIR, characters, PLAYABLE } from './characters.ts';
 import { cross, dot, primitiveOf, prune, smooth, sub, thin, unit, type Vec } from './mesh.ts';
 import { composedModels, MODEL_CREDITS } from './models.ts';
 import { hash, OUT, pinned, sources } from './sources.ts';
+import { props, PROPS } from './props.ts';
 import { weapons } from './weapons.ts';
 
 const VERSION = 1;
@@ -287,6 +288,11 @@ function features(doc: Document, primitive: Primitive) {
   indices.setArray(new Uint16Array([...indices.getArray()!, ...quads]));
 }
 
+const modelPath = (source: string) => {
+  const name = source.slice('props/'.length, -'.glb'.length);
+  return `models/${PROPS[name].dir}/${name}.glb`;
+};
+
 function licences() {
   const { character: figure, textures } = sources;
   const lines = [
@@ -297,6 +303,10 @@ function licences() {
     '',
     `${Object.keys(sources.weapons).map((path) => `models/${path}`).join(', ')}:`,
     'weapon and throwable models supplied by the game owner, made with Tripo3D. Not CC0.',
+    '',
+    `${Object.keys(sources.props).map((path) => modelPath(path)).join(', ')}:`,
+    'gear, air support, cover, vehicle, house and tree models supplied by the game owner, made with Tripo3D.',
+    'Not CC0.',
     '',
     'Everything else is Creative Commons Zero (CC0 1.0): no rights reserved.',
     'https://creativecommons.org/publicdomain/zero/1.0/',
@@ -337,5 +347,6 @@ await bot();
 await composedModels();
 await characters();
 await weapons();
+await props();
 licences();
 manifest();

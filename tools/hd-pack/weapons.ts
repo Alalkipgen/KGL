@@ -53,7 +53,7 @@ function area(primitive: Primitive) {
  * Joins a model exported in parts, each with its own textures, into one mesh with one colour and one normal
  * atlas of `size` pixels, where each part's tile is as large as its surface asks.
  */
-async function joinParts(doc: Document, size: number) {
+export async function joinParts(doc: Document, size: number) {
   const root = doc.getRoot();
   const parts = root.listNodes().flatMap((node) => {
     if (node.getWorldMatrix().some((value, i) => Math.abs(value - (i % 5 ? 0 : 1)) > 1e-6)) {
@@ -122,7 +122,7 @@ async function joinParts(doc: Document, size: number) {
 }
 
 /** One vertex for each distinct position, normal and texture coordinate. */
-function weld(primitive: Primitive) {
+export function weld(primitive: Primitive) {
   const attributes = primitive.listSemantics().map((semantic) => primitive.getAttribute(semantic)!);
   const count = attributes[0].getCount();
   const seen = new Map<string, number>();

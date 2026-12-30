@@ -21,11 +21,13 @@ import {
   type Material,
   type ShaderMaterial,
 } from 'three';
+import { COVER, type Cover, type CoverKind } from '../../sim/cover';
 import { WEAPONS } from '../../sim/weapons';
 import type { WorldData } from '../../world/world-pack';
 import type { BotFigures } from '../bots';
 import { CHARACTERS, type CharacterId } from '../characters';
 import type { CombatView } from '../combat-view';
+import { standIn } from '../cover-shapes';
 import { builtIndex } from '../detail';
 import type { Swapped } from '../swap';
 import type { View } from '../view';
@@ -37,15 +39,17 @@ import { createCharacterModel, type CharacterModel } from './character';
 import { createCrowd } from './crowd';
 import { lightFromSky } from './env';
 import { createFlash } from './flash';
+import { createGear } from './gear';
 import { GOLDEN } from './golden';
 import { createGrass } from './grass';
 import { groundMask, hdGround } from './ground';
 import { hdCityMaterial, leafDepthMaterial } from './materials';
+import { loadOwnerModels, type OwnerModel } from './models';
 import { createPost } from './post';
 import { createSoldier } from './soldier';
 import { createSun, GROUND_BOUNCE, SHADOW_HALF, SKY_FILL, SUN, SUN_COLOUR } from './sun';
 import { foliageMaterials, surfaceMaterial } from './surface';
-import { createThings } from './things';
+import { createThings, type Layer, type Stand } from './things';
 import { createThrown } from './thrown';
 import { createWalls } from './walls';
 import { FORE, modelName, muzzleOf } from './weapons';
@@ -96,6 +100,36 @@ function guns({ weapons }: HdAssets): Map<string, GunModel> {
   return models;
 }
 
+/** The owner's models that take the place of the pack's simple ones, by the name of what they replace. */
+const STANDS = { shade: 'TropicalTree', banana: 'BananaTree', motorcycle: 'Kenbo125' };
+
+/** How far off each kind of cover is drawn, where its lighter copy takes over and whether it casts shadows. */
+const SIGHT: Record<CoverKind, { reach: number; farFrom: number; casts: boolean }> = {
+  stiltHouse: { reach: 260, farFrom: 60, casts: true },
+  shophouse: { reach: 260, farFrom: 60, casts: true },
+  bunker: { reach: 160, farFrom: 60, casts: true },
+  checkpoint: { reach: 140, farFrom: 60, casts: true },
+  pickup: { reach: 140, farFrom: 40, casts: true },
+  htawlargyi: { reach: 140, farFrom: 40, casts: true },
+  motorbike: { reach: 90, farFrom: 30, casts: true },
+  barrier: { reach: 110, farFrom: 60, casts: true },
+  drum: { reach: 80, farFrom: 60, casts: false },
+};
+
+/** Each kind of cover as a layer of instances, from its model or, without one, its stand-in. */
+function coverLayers(cover: readonly Cover[], models: ReadonlyMap<string, OwnerModel>, painted: Material): Layer[] {
+  return (Object.keys(COVER) as CoverKind[]).map((kind) => {
+    const model = models.get(COVER[kind].model);
+    return {
+      records: cover.filter((piece) => piece.kind === kind),
+      near: model?.geometry ?? standIn(kind),
+      far: model?.far,
+      material: model?.material ?? painted,
+      ...SIGHT[kind],
+    };
+  });
+}
+
 /** Turns the Classic scene into HD 3D and returns the figures to draw in it. */
 export async function enterHd(
   view: View,
@@ -104,10 +138,15 @@ export async function enterHd(
   swaps: readonly Swapped[],
   combat: CombatView,
   character: CharacterId,
+  cover: readonly Cover[],
 ): Promise<{ figure: CharacterModel; bots: BotFigures }> {
   const assets = await loadHdAssets(files, view.anisotropy);
   const arsenal = createArsenal(files, view.anisotropy);
-  const [botArms, thrownModels] = await Promise.all([arsenal.small(BOT_WEAPONS), arsenal.small(THROWN)]);
+  const [botArms, thrownModels, owned] = await Promise.all([
+    arsenal.small(BOT_WEAPONS),
+    arsenal.small(THROWN),
+    loadOwnerModels(files, view.anisotropy),
+  ]);
   // Should the AK be missing, the Bots who carry it take the Type 81, its near kin.
   const kin = botArms.get('Type 81');
   if (kin && !botArms.has('AK')) botArms.set('AK', kin);
@@ -137,11 +176,18 @@ export async function enterHd(
     const classic = chunks[0].material as Material;
     const leafAtlas = classic.userData.leafAtlas as { value: DataTexture };
     const foliage = foliageMaterials(assets.foliage, time);
-    const things = createThings(swaps, assets.things, {
-      surface: surfaceMaterial(),
-      foliage: foliage.material,
-      depth: foliage.depth,
-    });
+    const painted = surfaceMaterial();
+    const stands = new Map<string, Stand>();
+    for (const [name, model] of Object.entries(STANDS)) {
+      const stand = owned.get(model);
+      if (stand) stands.set(name, stand);
+    }
+    const things = createThings(
+      swaps,
+      assets.things,
+      { surface: painted, foliage: foliage.material, depth: foliage.depth },
+      { stands, layers: coverLayers(cover, owned, painted) },
+    );
     const material = hdCityMaterial(assets, leafAtlas, things.centre);
     for (const chunk of chunks) {
       addNormals(chunk.geometry);
@@ -159,9 +205,14 @@ export async function enterHd(
     const grass = createGrass(mask, time);
     const sun = createSun();
     const casters = createCasters(chunks, leafDepthMaterial(leafAtlas), SHADOW_HALF * 1.45);
-    const walls = createWalls(assets.things.get('wall')!, surfaceMaterial(0.1));
+    // The shield walls are the owner's blast shield, or sandbags without it.
+    const shield = owned.get('CoverWall');
+    const walls = shield
+      ? createWalls(shield.geometry, shield.material)
+      : createWalls(assets.things.get('wall')!, surfaceMaterial(0.1));
+    const gear = createGear(owned);
     const flash = createFlash(scene, figure.muzzle);
-    scene.add(earth, grass.mesh, ...sun.objects, casters.mesh, ...things.meshes, walls.mesh);
+    scene.add(earth, grass.mesh, ...sun.objects, casters.mesh, ...things.meshes, walls.mesh, ...gear.meshes);
 
     // Golden hour: a warm haze to the horizon, a deeper blue overhead and the sun low in the west.
     renderer.toneMapping = ACESFilmicToneMapping;
@@ -199,6 +250,8 @@ export async function enterHd(
       third ? figure.muzzle(out) : !!lens && combat.viewModel.muzzleAt(lens, out),
     );
     combat.fx.useWalls(walls.draw);
+    combat.fx.useLoot(gear.loot);
+    combat.fx.useAircraft(gear.aircraft);
     combat.listen(flash.event);
 
     const turned = new Quaternion();

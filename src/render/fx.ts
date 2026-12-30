@@ -3,7 +3,7 @@
  * one solid mesh; tracers, blasts, fire, smoke and target rings in one see-through mesh.
  */
 import { Color, CustomBlending, MeshBasicMaterial, OneFactor, OneMinusSrcAlphaFactor, Vector3 } from 'three';
-import type { Combat, Projectile, ProjectileKind } from '../sim/combat';
+import type { Combat, Pickup, Projectile, ProjectileKind } from '../sim/combat';
 import { EVENT, type CombatEvent } from '../sim/events';
 import { RAID, WEAPONS } from '../sim/weapons';
 import { createBatch } from './batch';
@@ -58,6 +58,21 @@ export interface Thrown {
   draw(projectiles: readonly Projectile[], clock: number): void;
 }
 
+/** The loot models HD 3D draws in place of the boxes, for the kinds it has. */
+export interface Loot {
+  has(kind: Pickup['kind']): boolean;
+  draw(pickups: readonly Pickup[], clock: number): void;
+}
+
+/** Aircraft models HD 3D draws; each place is `undefined` while there is none, and `turn` is about y. */
+export interface Aircraft {
+  jet?: (place: { x: number; y: number; z: number; turn: number } | undefined) => void;
+  uav?: (place: { x: number; y: number; z: number; turn: number } | undefined) => void;
+}
+
+/** The scouting UAV circles the player this far out and high, metres, and this fast, radians a second. */
+const UAV_ORBIT = { radius: 22, height: 11, speed: 0.55 };
+
 const GOLDEN = (1 + Math.sqrt(5)) / 2;
 // prettier-ignore
 const ICO = [
@@ -99,6 +114,8 @@ export function createFx() {
   let hd = false;
   let drawWalls: ((walls: Combat['walls']) => void) | undefined;
   let thrown: Thrown | undefined;
+  let loot: Loot | undefined;
+  let aircraft: Aircraft = {};
   /** Where the muzzle of the player's Weapon is on screen, if HD 3D knows. */
   let muzzleAt: ((third: boolean, out: Vector3) => boolean) | undefined;
   const tip = new Vector3();
@@ -355,6 +372,7 @@ export function createFx() {
   function things(combat: Combat) {
     drawWalls?.(combat.walls);
     thrown?.draw(combat.projectiles, clock);
+    loot?.draw(combat.pickups, clock);
     for (const w of combat.walls) {
       if (!w.active || drawWalls) continue;
       const dx = w.bx - w.ax;
@@ -372,6 +390,11 @@ export function createFx() {
       if (!p.active) continue;
       const y = 0.45 + Math.sin(clock * 3 + p.x) * 0.08;
       const yaw = clock * 1.6;
+      // A glint that circles the loot, to catch the eye.
+      if (Math.sin(clock * 5 + p.x * 3) > 0.6) {
+        ball(p.x + Math.cos(clock * 2.3) * 0.3, y + 0.2, p.z + Math.sin(clock * 2.3) * 0.3, 0.025, SPARK, 1, 0, 0);
+      }
+      if (loot?.has(p.kind)) continue;
       if (p.kind === 'health') {
         solid.box(p.x, y, p.z, 0.22, 0.16, 0.14, yaw, WHITE);
         solid.box(p.x, y, p.z, 0.05, 0.12, 0.15, yaw, RED);
@@ -446,6 +469,28 @@ export function createFx() {
     }
   }
 
+  /** The enemy jet's pass over its target, nose first. */
+  function flyJet(seconds: number) {
+    if (jet.time < 0) return;
+    jet.time += seconds;
+    const along = -240 + jet.time * 115;
+    const px = jet.x + jet.hx * along;
+    const pz = jet.z + jet.hz * along;
+    const done = jet.time > 4.5;
+    if (done) jet.time = -1;
+    if (aircraft.jet) {
+      // The model's nose is towards +x.
+      aircraft.jet(done ? undefined : { x: px, y: 55, z: pz, turn: Math.atan2(-jet.hz, jet.hx) });
+    } else {
+      const turn = Math.atan2(-jet.hx, -jet.hz);
+      solid.box(px, 55, pz, 0.8, 0.7, 7, turn, GREY);
+      solid.box(px, 55, pz, 8, 0.12, 1.4, turn, GREY);
+      solid.box(px - jet.hx * 6, 55, pz - jet.hz * 6, 3, 0.1, 0.8, turn, DARK);
+      solid.box(px - jet.hx * 6.4, 56.6, pz - jet.hz * 6.4, 0.1, 1.4, 0.8, turn, DARK);
+    }
+    ball(px - jet.hx * 7.6, 55.8, pz - jet.hz * 7.6, 0.9, FLAME, 1, 0, 0.3);
+  }
+
   return {
     meshes: [solid.mesh, glow.mesh],
     event,
@@ -464,6 +509,14 @@ export function createFx() {
     useThrown(models: Thrown) {
       thrown = models;
     },
+    /** Draws what `models` has lying about in place of the boxes here. */
+    useLoot(models: Loot) {
+      loot = models;
+    },
+    /** Draws the jet and UAV that `models` has in place of the boxes here. */
+    useAircraft(models: Aircraft) {
+      aircraft = models;
+    },
     /** Starts the player's tracers, and in third person the flash, at the muzzle `source` finds. */
     useMuzzle(source: (third: boolean, out: Vector3) => boolean) {
       muzzleAt = source;
@@ -471,6 +524,8 @@ export function createFx() {
     reset() {
       for (const list of [tracers, blasts, sparks, muzzles, puffs]) for (const item of list) item.life = 0;
       jet.time = -1;
+      aircraft.jet?.(undefined);
+      aircraft.uav?.(undefined);
     },
     update(combat: Combat, seconds: number, x: number, y: number, z: number, yaw: number) {
       clock += seconds;
@@ -482,20 +537,22 @@ export function createFx() {
       glow.begin();
       things(combat);
       areas(combat);
-      if (jet.time >= 0) {
-        jet.time += seconds;
-        const along = -240 + jet.time * 115;
-        const px = jet.x + jet.hx * along;
-        const pz = jet.z + jet.hz * along;
-        const turn = Math.atan2(-jet.hx, -jet.hz);
-        solid.box(px, 55, pz, 0.8, 0.7, 7, turn, GREY);
-        solid.box(px, 55, pz, 8, 0.12, 1.4, turn, GREY);
-        solid.box(px - jet.hx * 6, 55, pz - jet.hz * 6, 3, 0.1, 0.8, turn, DARK);
-        solid.box(px - jet.hx * 6.4, 56.6, pz - jet.hz * 6.4, 0.1, 1.4, 0.8, turn, DARK);
-        ball(px - jet.hx * 7.6, 55, pz - jet.hz * 7.6, 0.9, FLAME, 1, 0, 0.3);
-        if (jet.time > 4.5) jet.time = -1;
-      }
       const { state } = combat;
+      flyJet(seconds);
+      if (state.uav > 0 && state.status !== 'over') {
+        const a = clock * UAV_ORBIT.speed;
+        const ux = eye.x + Math.cos(a) * UAV_ORBIT.radius;
+        const uz = eye.z + Math.sin(a) * UAV_ORBIT.radius;
+        // Nose along the circle.
+        const turn = -a - Math.PI / 2;
+        if (aircraft.uav) aircraft.uav({ x: ux, y: UAV_ORBIT.height, z: uz, turn });
+        else {
+          solid.box(ux, UAV_ORBIT.height, uz, 0.45, 0.12, 0.18, turn, DARK);
+          for (const [i, j] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+            solid.box(ux + i * 0.45, UAV_ORBIT.height + 0.14, uz + j * 0.45, 0.25, 0.015, 0.05, clock * 30, GREY);
+          }
+        }
+      } else aircraft.uav?.(undefined);
       if (state.raid.warning > 0) {
         const pulse = 0.55 + 0.45 * Math.sin(clock * 12);
         ring(state.raid.x, state.raid.z, RAID.scatter / 2 + RAID.blast * 0.6, RING, pulse);

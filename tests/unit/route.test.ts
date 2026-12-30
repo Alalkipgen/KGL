@@ -1,6 +1,7 @@
 /** The Bench Walk: its loop on a synthetic street grid, and a full walk through the real World Pack. */
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { placeCover, withCover } from '../../src/sim/cover.ts';
 import { createIntent } from '../../src/sim/intent.ts';
 import { createAutoWalk, planRoute } from '../../src/sim/route.ts';
 import { createSim } from '../../src/sim/sim-loop.ts';
@@ -83,9 +84,11 @@ describe('Bench Walk route', () => {
 describe('Bench Walk in Tamu', () => {
   if (!existsSync(PACK)) throw new Error(`${PACK} is missing: run \`npm run map\``);
   const file = readFileSync(PACK);
-  const world = parseWorldPack(
+  const bare = parseWorldPack(
     file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer,
   );
+  // As the game walks it, with the cover set down.
+  const world = withCover(bare, placeCover(bare, createWorldQuery(bare)));
   const query = createWorldQuery(world);
   const away = (s: { x: number; z: number }) => Math.hypot(s.x - POSES.spawn.x, s.z - POSES.spawn.z);
   const start = world.spawns.reduce((best, spawn) => (away(spawn) < away(best) ? spawn : best));

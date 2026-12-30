@@ -1,7 +1,7 @@
 /**
  * HD 3D's trees, vehicles, stalls and goods: the real 3D models, instanced where the city has its own, which
- * the city shader hides within the same reach of the same centre. Each frame only what is in or near the
- * view is drawn, the far ones from lighter models that cast no shadow.
+ * the city shader hides within the same reach of the same centre, and the cover set down over the town. Each
+ * frame only what is in or near the view is drawn, the far ones from lighter models that cast no shadow.
  */
 import {
   Color,
@@ -38,6 +38,28 @@ const TINTS: Partial<Record<number, number[]>> = {
   [PROP.goods]: [0x2f6fa8, 0xc0392b, 0xe0b030, 0x3f8c5a, 0xd9d6cc],
 };
 
+/** Placed models beyond the city's own: where they stand, what draws them and how far off. */
+export interface Layer {
+  records: readonly { x: number; z: number; turn: number }[];
+  near: BufferGeometry;
+  far?: BufferGeometry;
+  material: Material;
+  /** Metres within which they are drawn, and beyond which the `far` copy is. */
+  reach: number;
+  farFrom: number;
+  casts: boolean;
+}
+
+/** A model that takes the place of the city's for one swapped kind. */
+export interface Stand {
+  geometry: BufferGeometry;
+  far?: BufferGeometry;
+  material: Material;
+}
+
+/** The owner's trees are drawn no smaller or larger than this. */
+const SCALE = { least: 0.85, most: 1.2 };
+
 interface Level {
   mesh: InstancedMesh;
   /** The records written into the mesh last. */
@@ -50,6 +72,7 @@ interface Group {
   near: Level;
   far: Level | null;
   reach: number;
+  farFrom: number;
   x: Float32Array;
   z: Float32Array;
   matrices: Float32Array;
@@ -63,12 +86,13 @@ export function createThings(
   swaps: readonly Swapped[],
   models: ReadonlyMap<string, BufferGeometry>,
   materials: { surface: Material; foliage: Material; depth: MeshDepthMaterial },
+  { stands = new Map(), layers = [] }: { stands?: ReadonlyMap<string, Stand>; layers?: readonly Layer[] } = {},
 ) {
   /** Shared with the city shader, which hides what stands here within reach. */
   const centre = { value: new Vector2(1e9, 1e9) };
   const meshes: InstancedMesh[] = [];
-  const level = (geometry: BufferGeometry, plant: boolean, size: number, casts: boolean): Level => {
-    const mesh = new InstancedMesh(geometry, plant ? materials.foliage : materials.surface, size);
+  const level = (geometry: BufferGeometry, material: Material, size: number, casts: boolean): Level => {
+    const mesh = new InstancedMesh(geometry, material, size);
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(size * 3), 3);
     mesh.instanceColor.setUsage(DynamicDrawUsage);
@@ -78,7 +102,7 @@ export function createThings(
     mesh.matrixAutoUpdate = false;
     mesh.receiveShadow = true;
     mesh.castShadow = casts;
-    if (plant && casts) mesh.customDepthMaterial = materials.depth;
+    if (material === materials.foliage && casts) mesh.customDepthMaterial = materials.depth;
     meshes.push(mesh);
     return { mesh, shown: new Int32Array(size), next: new Int32Array(size), count: 0 };
   };
@@ -96,18 +120,21 @@ export function createThings(
   const size = new Vector3();
   const paint = new Color();
   const groups: Group[] = [];
-  for (const [kind, records] of byKind) {
-    const name = SWAP_MODELS[kind]!;
-    const near = models.get(name);
-    if (!near) throw new Error(`The HD Pack has no ${name} model`);
-    const lighter = models.get(`${name}_far`);
-    const plant = isPlant(kind);
-    const capacity = Math.min(CAPACITY, records.length);
-    const n = records.length;
-    const group: Group = {
-      near: level(near, plant, capacity, true),
-      far: lighter ? level(lighter, plant, capacity, false) : null,
-      reach: swapReach(kind),
+  /** A group of `n` records, their places written by `set`. */
+  const group = (
+    n: number,
+    near: BufferGeometry,
+    far: BufferGeometry | undefined,
+    material: Material,
+    { reach, farFrom, casts }: { reach: number; farFrom: number; casts: boolean },
+    set: (i: number) => { x: number; z: number; turn: number; scale: number; paint: Color },
+  ) => {
+    const capacity = Math.min(CAPACITY, n);
+    const made: Group = {
+      near: level(near, material, capacity, casts),
+      far: far ? level(far, material, capacity, false) : null,
+      reach,
+      farFrom,
       x: new Float32Array(n),
       z: new Float32Array(n),
       matrices: new Float32Array(n * 16),
@@ -115,19 +142,42 @@ export function createThings(
       within: new Int32Array(n),
       withinCount: 0,
     };
-    const tints = TINTS[kind];
-    records.forEach((record, i) => {
-      // As the city's shader reads it, in sixteenths of a metre.
-      group.x[i] = Math.round(record.x * 16) / 16;
-      group.z[i] = Math.round(record.z * 16) / 16;
+    for (let i = 0; i < n; i++) {
+      const record = set(i);
+      made.x[i] = record.x;
+      made.z[i] = record.z;
       turn.setFromAxisAngle(up, -record.turn);
       place.compose(at.set(record.x, 0, record.z), turn, size.setScalar(record.scale));
-      place.toArray(group.matrices, i * 16);
+      place.toArray(made.matrices, i * 16);
+      record.paint.toArray(made.colours, i * 3);
+    }
+    groups.push(made);
+  };
+  for (const [kind, records] of byKind) {
+    const name = SWAP_MODELS[kind]!;
+    const plant = isPlant(kind);
+    const stand = stands.get(name);
+    const near = stand?.geometry ?? models.get(name);
+    if (!near) throw new Error(`The HD Pack has no ${name} model`);
+    const far = stand ? stand.far : models.get(`${name}_far`);
+    const material = stand?.material ?? (plant ? materials.foliage : materials.surface);
+    const tints = stand ? undefined : TINTS[kind];
+    group(records.length, near, far, material, { reach: swapReach(kind), farFrom: FAR, casts: true }, (i) => {
+      const record = records[i];
       if (tints) paint.setHex(tints[record.variant % tints.length]);
-      else paint.setRGB(record.red, record.green, record.green);
-      paint.toArray(group.colours, i * 3);
+      else if (plant) paint.setRGB(record.red, record.green, record.green);
+      else paint.setRGB(1, 1, 1);
+      // Positions as the city's shader reads them, in sixteenths of a metre.
+      const x = Math.round(record.x * 16) / 16;
+      const z = Math.round(record.z * 16) / 16;
+      const scale = stand && plant ? Math.min(SCALE.most, Math.max(SCALE.least, record.scale)) : record.scale;
+      return { x, z, turn: record.turn, scale, paint };
     });
-    groups.push(group);
+  }
+  for (const layer of layers) {
+    group(layer.records.length, layer.near, layer.far, layer.material, layer, (i) => {
+      return { ...layer.records[i], scale: 1, paint: paint.setRGB(1, 1, 1) };
+    });
   }
 
   const forward = new Vector3();
@@ -190,7 +240,7 @@ export function createThings(
           const dz = group.z[i] - z;
           const away = Math.hypot(dx, dz);
           if (away > KEEP && dx * fx + dz * fz < away * cone) continue;
-          const lod = far && away > FAR ? far : near;
+          const lod = far && away > group.farFrom ? far : near;
           if (lod.count < lod.next.length) lod.next[lod.count++] = i;
         }
         fill(group, near, near.count);

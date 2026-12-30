@@ -117,12 +117,14 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Bloom | The soft glow of light brighter than white, such as the sun, muzzle flashes and blasts | `src/render/hd/post.ts` |
 | Flash Light | The warm point light of a shot or blast in HD 3D | `src/render/hd/flash.ts` |
 | Shadow Casters | The chunk triangles near the player, drawn only into the sun's shadow map | `src/render/hd/casters.ts` |
+| Scene Models | The owner's models of loot, the shield wall, fighter jet, UAV, Town Cover and trees; one without a file shows its stand-in | `src/render/hd/models.ts`, `public/hd-pack/v1/models/` |
 
 ### Sim and input — `src/sim/`, `src/input/`
 
 | Name | What it does | Where |
 |---|---|---|
 | Sim Loop | Fixed 60 Hz step over plain-data actors | `src/sim/` |
+| Town Cover | Sandbag bunkers, checkpoints, barriers, oil drums, parked pickups, Htaw Lar Gyi and motorbikes, and Tamu houses, set down off the roads the same way every time; they block the player, Bots and shots | `src/sim/cover.ts` |
 | Camera Rig | Places the third-person camera behind the shoulder, pulled in by walls and ground, or looks through the eyes | `src/sim/` |
 | Actor | Plain-data position, heading, velocity and radius; the player and Bots alike | `src/sim/` |
 | Intent | One frame of wanted action: move, look, sprint, fire and one-off actions | `src/sim/` |

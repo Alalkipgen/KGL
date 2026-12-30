@@ -186,6 +186,12 @@ The default look: the same town and game as Classic, lit and textured like a hig
   fades to the textures' average colour so tiles never show.
 - **Street life.** Pickups, cars, motorcycles, market stalls, crates, barrels and sandbags, and trees with
   trunks and leaves that cast their own shadows, as 3D models near the camera. Grass tufts sway underfoot.
+- **Town Cover.** Sandbag bunkers, checkpoints, concrete barriers, oil drums, parked pickups, Htaw Lar Gyi and
+  motorbikes, and a few wooden Tamu houses on stilts and shophouses, to fight from behind. Classic draws them
+  as simple coloured boxes.
+- **Loot and air.** A medkit, plate carrier or ammo crate turns and bobs where a Bot fell; the Shield Wall is
+  a blast shield; an airstrike's fighter jet flies nose first; a UAV circles overhead while the UAV streak
+  lasts.
 - **Playable Characters.** John (the default), Peter and Samuel, in woodland camouflage and plate carriers,
   holding the model of the Weapon in both hands: low ready, raised while aiming, kicking on each shot, across
   the chest while sprinting, crouched and prone. Standing, they breathe.

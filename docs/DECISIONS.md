@@ -153,7 +153,7 @@ line here in the same pull request as the code; replaced lines stay in git histo
   Not being built. Why: the owner wants the cinematic look for everyone with a modern phone. (2026-12-29)
 - **HD Pack.** Models and textures live in `public/hd-pack/v1/`, left out of the precache and fetched into the
   Cache API, each file checked against the manifest's SHA-256. At most 60 MB in all, each file under 25 MiB
-  (Cloudflare Pages Free) and its textures at most 200 MB once decoded, checked by `check-build`; the 7 MB
+  (Cloudflare Pages Free) and its textures at most 215 MB once decoded, checked by `check-build`; the 7 MB
   precache limit is unchanged. Textures, shadow map and HDR targets together stay under 250 MB, so iPhone
   Safari does not close the tab. Why: room for real assets without a slow start or a crash. (2026-12-29)
 - **Texture budget raised for the characters.** From 150 to 175 MB decoded: the chosen Playable Character
@@ -170,6 +170,16 @@ line here in the same pull request as the code; replaced lines stay in git histo
   1024 px maps, about 17 MB, and the Bots' Weapons and throwables 256 px copies, about 1 MB each. Why: the
   held Weapon fills the view; dropping it to 512 px would give back about 13 MB if an iPhone runs short.
   (2026-12-30)
+- **Town Cover is set down at start, not by Map Builder.** A seeded draw places it over the World Pack's
+  roads and adds its boxes to the Collision Rings, the same in both Graphics Modes. Why: no map rebuild, the
+  mapped buildings stay as surveyed, and the layout changes with one constant. (2026-12-30)
+- **The owner's Scene Models.** HD 3D shows the owner's loot, shield, aircraft, cover, vehicle, house and
+  tree models, not CC0, each cut to one mesh of 1,400 to 7,000 triangles with only its base colour map, at
+  512 px, or 256 px for small things. The banana tree's colour map is repainted leaf green. Why: the owner
+  wants their own town; normal and roughness maps at 1024 px would need about 280 MB more than a phone has.
+  (2026-12-30)
+- **Texture budget raised for the Scene Models.** From 200 to 215 MB decoded, their colour maps taking about
+  17 MB. Why: at 256 px they would look smeared up close. (2026-12-30)
 - **Real assets, not code-built shapes, in HD 3D.** A rigged soldier, a model for every Weapon, vehicles,
   market stalls, barrels, crates, sandbags and trees, by Quaternius and AliceCassie, and PBR texture sets
   (colour, normal, roughness at 1024 px) from ambientCG, all CC0, and the six character models the owner

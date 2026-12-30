@@ -41,6 +41,8 @@ names in [GLOSSARY.md](GLOSSARY.md).
   posed by the Mixamo Rig.
 - The owner's Weapon Models are in HD 3D. The M4, AK and the SAC riflemen's MA1 show simple
   stand-ins until their files arrive.
+- Town Cover stands all over Tamu in both Graphics Modes, and HD 3D shows the owner's Scene Models for it,
+  the loot, shield, jet, UAV and banana and tropical trees. The HD Pack is about 40 MB.
 - Next: the phone checks below, then tune Difficulty and controls from what they show.
 
 ## Phone checks waiting
