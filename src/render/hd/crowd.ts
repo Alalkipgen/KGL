@@ -49,7 +49,9 @@ const CONE = Math.cos((65 * Math.PI) / 180);
 const BLOB = 1;
 /** Bots within this many metres cast real shadows, at most this many of them, the nearest first. */
 const SHADOWED = 40;
-const SHADOW_CASTERS = 8;
+const SHADOW_CASTERS = 6;
+/** Beyond this many metres a variant carries the light stock rifle, which looks the same from there. */
+const FAR_ARMS = 20;
 /** Metres a character model stands, under the Bots' hit box. */
 const TALL = 1.82;
 /** The height of a Bot's rifle above its feet, for aiming up or down at the player. */
@@ -484,11 +486,12 @@ export function createCrowd(
         look.mesh.setMatrixAt(n, world);
         if (look === tinted) look.mesh.setColorAt(n, KIND_TINTS[bot.kind]);
         else {
-          const mesh = arm ? carried.get(arm)! : rifles;
+          const own = arm && away <= FAR_ARMS ? carried.get(arm) : undefined;
+          const mesh = own ?? rifles;
           gun.multiplyMatrices(world, slot.grip);
-          if (!arm) gun.multiply(rifle.matrixWorld);
+          if (!own) gun.multiply(rifle.matrixWorld);
           mesh.setMatrixAt(mesh.count++, gun);
-          if (!arm && casts) armedCasters++;
+          if (!own && casts) armedCasters++;
         }
         if (!casts) {
           const shade = scale * Math.max(0, 1 - sink * 2);
@@ -502,12 +505,12 @@ export function createCrowd(
         look.mesh.instanceMatrix.needsUpdate = true;
         look.texture.needsUpdate = true;
       }
-      tinted.mesh.instanceColor!.needsUpdate = true;
+      if (tinted.count > 0) tinted.mesh.instanceColor!.needsUpdate = true;
       rifleCasters.count = armedCasters;
       blob.count = blobs;
       for (const mesh of counted) {
         mesh.visible = mesh.count > 0;
-        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
       }
     },
   };

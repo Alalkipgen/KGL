@@ -1,4 +1,4 @@
-import { Matrix4, Vector3, type InstancedMesh, type MeshStandardMaterial } from 'three';
+import { BoxGeometry, Matrix4, MeshStandardMaterial, Vector3, type InstancedMesh } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createCrowd } from '../../src/render/hd/crowd.ts';
 import { BOT_VARIANTS, MAX_BOTS, type Bot, type BotVariant } from '../../src/sim/combat.ts';
@@ -81,7 +81,7 @@ describe('HD Bots', () => {
     expect(mesh.count).toBe(MAX_BOTS);
   });
 
-  it('cast real shadows from the nearest eight, the rest standing on round ones', () => {
+  it('cast real shadows from the nearest six, the rest standing on round ones', () => {
     const [, blobs] = figures.meshes as InstancedMesh[];
     /** What the shadow pass would draw. */
     const casters = () => {
@@ -91,17 +91,26 @@ describe('HD Bots', () => {
       return count;
     };
     const line = (count: number) => Array.from({ length: count }, (_, i) => bot({ z: -10 - i }));
-    figures.update(line(8), 1 / 60, CAMERA);
+    figures.update(line(6), 1 / 60, CAMERA);
     expect(blobs.count).toBe(0);
-    expect(casters()).toBe(8);
+    expect(casters()).toBe(6);
     figures.update(line(MAX_BOTS).reverse(), 1 / 60, CAMERA);
-    expect(blobs.count).toBe(MAX_BOTS - 8);
-    expect(casters()).toBe(8);
+    expect(blobs.count).toBe(MAX_BOTS - 6);
+    expect(casters()).toBe(6);
     expect(mesh.count).toBe(MAX_BOTS);
-    // Nearest first, so those are the eight that cast.
+    // Nearest first, so those are the six that cast.
     const first = new Matrix4();
     mesh.getMatrixAt(0, first);
     expect(first.elements[14]).toBeCloseTo(-10);
+  });
+
+  it('upload nothing for meshes with no instances', () => {
+    const [body, blobs] = figures.meshes as InstancedMesh[];
+    figures.update([bot()], 1 / 60, CAMERA);
+    const versions = () => [body.instanceColor!.version, body.instanceMatrix.version, blobs.instanceMatrix.version];
+    const before = versions();
+    figures.update([bot({ z: 20 })], 1 / 60, CAMERA);
+    expect(versions()).toEqual(before);
   });
 
   it('leave the picture once their body is cleared', () => {
@@ -168,6 +177,20 @@ describe('HD Bot Variants', () => {
     const world = new Matrix4();
     mesh.getMatrixAt(0, world);
     expect(new Vector3().setFromMatrixPosition(world).y).toBeGreaterThan(0.05);
+  });
+
+  it('give a distant Bot the light rifle in place of its Weapon model', async () => {
+    const [soldier, lighter, rifle] = await Promise.all(['soldier.glb', 'bot.glb', 'bot-rifle.glb'].map(packModel));
+    const gun = { geometry: new BoxGeometry(), material: new MeshStandardMaterial(), muzzle: new Vector3() };
+    const armed = createCrowd(
+      soldier,
+      { soldier: lighter, rifle },
+      { nscn: await characterModel('BotC') },
+      new Map([['AK', gun]]),
+    );
+    const [light, carried] = armed.meshes.slice(3) as InstancedMesh[];
+    armed.update([bot({ variant: 'nscn', z: -10 }), bot({ variant: 'nscn', z: -30 })], 1 / 60, CAMERA);
+    expect([carried.count, light.count]).toEqual([1, 1]);
   });
 
   it('fall back to the tinted soldier for a variant without a model', async () => {

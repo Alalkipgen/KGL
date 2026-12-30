@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createHdPack, graphicsMode, HD_ROOT } from '../../src/render/graphics-mode.ts';
 
 const BASE = 'https://kgl.test/';
@@ -66,6 +66,23 @@ describe('HD Pack', () => {
     net.state.online = false;
     const again = await pack.load();
     expect(text(await again.read('textures/b.webp'))).toBe('brick');
+  });
+
+  it('does not hash a checked file again when it is read back from the cache', async () => {
+    const net = server(files);
+    const disk = storage();
+    const pack = createHdPack(BASE, net.get, disk.caches);
+    const hashed = vi.spyOn(crypto.subtle, 'digest');
+    const loaded = await pack.load();
+    const checked = hashed.mock.calls.length;
+    loaded.release();
+    expect(text(await loaded.read('textures/b.webp'))).toBe('brick');
+    expect(hashed.mock.calls.length).toBe(checked);
+    // A cut-short copy is still caught by its size, and fetched again.
+    disk.kept.set(`${BASE}${HD_ROOT}textures/b.webp`, bytes('br').buffer as ArrayBuffer);
+    expect(text(await loaded.read('textures/b.webp'))).toBe('brick');
+    expect(hashed.mock.calls.length).toBe(checked + 1);
+    hashed.mockRestore();
   });
 
   it('fetches four files at once and reports progress that only grows', async () => {

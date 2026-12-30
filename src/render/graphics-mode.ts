@@ -70,6 +70,8 @@ export function createHdPack(
 ) {
   const url = (path: string) => `${base}${HD_ROOT}${path}`;
   const open = () => storage?.open(HD_CACHE);
+  /** Paths whose kept bytes have already been checked, so reading one again skips the hash. */
+  const verified = new Set<string>();
 
   const fresh = async (path: string) => {
     const response = await get(url(path), { cache: 'no-store' });
@@ -94,13 +96,17 @@ export function createHdPack(
     const kept = await cache?.match(url(path));
     if (kept) {
       const data = await kept.arrayBuffer();
-      if (data.byteLength === bytes && (await digest(data)) === sha256) return data;
+      if (data.byteLength === bytes && (verified.has(path) || (await digest(data)) === sha256)) {
+        verified.add(path);
+        return data;
+      }
     }
     const data = await (await fresh(path)).arrayBuffer();
     if (data.byteLength !== bytes || (await digest(data)) !== sha256) {
       throw new Error(`${path} does not match the HD Pack manifest`);
     }
     await cache?.put(url(path), new Response(data));
+    verified.add(path);
     return data;
   }
 
@@ -112,6 +118,8 @@ export function createHdPack(
      */
     async load(progress?: (share: number) => void): Promise<HdFiles> {
       const listed = await manifest();
+      // The manifest may have changed, so every file is checked against it again.
+      verified.clear();
       const held = new Map<string, ArrayBuffer>();
       let next = 0;
       let done = 0;
