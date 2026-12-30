@@ -199,5 +199,24 @@
     "weapons/Frag.glb": "39a6eb9cc7a305f404bf77e8a8172e3a7588909c77fcb14d2981f14ee3cabfaa",
     "weapons/Molotov.glb": "79e4df80db8d6abf2c6af731d18d7e97c48265e96433a031e9fdb11d194f05c2",
     "weapons/Smoke.glb": "6f6110cf239f7f1816a2b6a2cf6672b04e694a69988eb9e73e276b1a788fd184"
+  },
+  "props": {
+    "props/Medkit.glb": "852794810c54c09e2c1aa0c8f5c2d5447587ca17338a5e2bc83a5c4ffde854bc",
+    "props/Armor.glb": "887920058067534d96d1de641f96a598aeb3094f44e1a36c1627a97a819a94b0",
+    "props/AmmoCrate.glb": "858b11e071817189520be0f1e86509dda397fa6f1931a9031bea1890dabd1827",
+    "props/CoverWall.glb": "532af6c627ee821c0ce6afed76c42ebb3b4d7b37c9776c7864edc7f82f9c1a4b",
+    "props/FighterJet.glb": "84998916e081d4773aa84684b0d7f46a7dc49f891011210398c012ad6354b37e",
+    "props/UAV.glb": "d759f3772e8630b92edee1d2178ed4510c0dff72f862abf658abc805f7427058",
+    "props/SandbagBunker.glb": "a92b8b91dde9854091985a7e9de721329223b6f3a7b42acd84e3024783e409a8",
+    "props/Checkpoint.glb": "235676b573e6099557ec9d4d853a671cbe628a5b9261d9c01e06dcebe8e20eb9",
+    "props/ConcreteBarrier.glb": "3390890a82eaee53d0dedafa4bf335a1336913293d88642c40be1d43999aa8ca",
+    "props/OilDrum.glb": "c7da77e32f68f67a2588cdfd6acab50a4c6a2634e08c01924f353a1fc9af29fc",
+    "props/Pickup.glb": "d521cb1e4c3d6e4f66d7b187273365cd1a211cc6f22f959aa477cbac97e1aff9",
+    "props/Kenbo125.glb": "11b8d9e4cf6ef8022b59d67e307f7cd15b9dba5ce893ee0c4ecb212a308573db",
+    "props/HtawLarGyi.glb": "32c8c96507b7d71c7fe9b73d5583008d81400ff7c0c86564569e2050199b4f70",
+    "props/TamuStiltHouse.glb": "859962a2af80254e2ecf8b97d8442be4dff204ff42f07cc71fd120afdafc1786",
+    "props/TamuShophouse.glb": "2d9e94b444c8477f94ddb8534cabc04af9a94da6bab2e477af1e39816ef182b3",
+    "props/BananaTree.glb": "a685844c05e6b7f55063604bd633cc5bd06bfd5aa369a87f78a7fe1d4cdccc99",
+    "props/TropicalTree.glb": "686eb780f9beae73f51e7d5205cfd88657db99424bc52e2c5185d6172ac9877a"
   }
 }

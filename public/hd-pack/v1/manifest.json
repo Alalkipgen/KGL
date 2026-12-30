@@ -1,11 +1,21 @@
 {
   "version": 1,
-  "bytes": 35080536,
+  "bytes": 39303210,
   "files": [
     {
       "path": "LICENSES.txt",
-      "bytes": 2969,
-      "sha256": "90694d07bfd616cbfa5ce7bafd7c861ca7ba80cb292e740f576df675e34474a9"
+      "bytes": 3567,
+      "sha256": "b77462e6912f3838a81cbdeeee0aa0dd166f8d4d87eca91a2df6a4ee58109f5b"
+    },
+    {
+      "path": "models/air/FighterJet.glb",
+      "bytes": 415876,
+      "sha256": "80f79a2cdfc3ae62a6299fa9f5943f995e5f96c73484b087426d3b1279e4e95f"
+    },
+    {
+      "path": "models/air/UAV.glb",
+      "bytes": 268492,
+      "sha256": "a058332b7fe6344208653fadf53c8e51bbe8704d45b8ad0192c0c05e81c88a11"
     },
     {
       "path": "models/bot-rifle.glb",
@@ -48,6 +58,46 @@
       "sha256": "112e7e619a2b790ccba298f8854049da661ccc676dec724ec33dd13e47cd383c"
     },
     {
+      "path": "models/gear/AmmoCrate.glb",
+      "bytes": 91508,
+      "sha256": "e9c5e7450ac773f5d0f62eadc61f058e1f6caf8ad90714c75d437128f4198a63"
+    },
+    {
+      "path": "models/gear/Armor.glb",
+      "bytes": 103572,
+      "sha256": "62f6af8061d54c44e98f041aa50743c0c0398bcff8b1b367578ab6b680b1f66f"
+    },
+    {
+      "path": "models/gear/CoverWall.glb",
+      "bytes": 191440,
+      "sha256": "230fd30ad10127e59ee2392b90f74e2511924770be2a6189c7fd3e3c27ab7149"
+    },
+    {
+      "path": "models/gear/Medkit.glb",
+      "bytes": 83036,
+      "sha256": "fd16404142a5f707a0d216cefc97a7b94348a4041595d9471c26fcac910a9a00"
+    },
+    {
+      "path": "models/props/Checkpoint.glb",
+      "bytes": 212296,
+      "sha256": "53ad374bbf7d0420414bbf58d33cd5af6db72f06bb19b0e89b841962164dd596"
+    },
+    {
+      "path": "models/props/ConcreteBarrier.glb",
+      "bytes": 72476,
+      "sha256": "39be93f09ce9134ec4b3db8344935aa2a3e442be0fa2a3cb7b4b5ef5746b8424"
+    },
+    {
+      "path": "models/props/OilDrum.glb",
+      "bytes": 60916,
+      "sha256": "4eee3a5adbb127bf42edf7d9662358f1be7adcba391db676f898a96c259a63d4"
+    },
+    {
+      "path": "models/props/SandbagBunker.glb",
+      "bytes": 320008,
+      "sha256": "1b2e49e68c5d2c3cdbabb6d10225371f3db690e010a1262fc31c01799de1959c"
+    },
+    {
       "path": "models/soldier.glb",
       "bytes": 756056,
       "sha256": "17c417c7c7d2b2e56f7d1a992490b9d3418c1f5430acf7b9044d5fafb477ae4d"
@@ -61,6 +111,21 @@
       "path": "models/trees.glb",
       "bytes": 655940,
       "sha256": "2cea11bef5018cb685ea855bd82d28688e5d4490ccc15357afe77b2836ccefcc"
+    },
+    {
+      "path": "models/vehicles/HtawLarGyi.glb",
+      "bytes": 261324,
+      "sha256": "39d459617e422bdd97344d02a77e9baeb0b3e62df9181b64e69715db284d386b"
+    },
+    {
+      "path": "models/vehicles/Kenbo125.glb",
+      "bytes": 250888,
+      "sha256": "6acd677972c2426fb3e0390ebfb9d585c5b6b9f4825ee180840648c223e76a87"
+    },
+    {
+      "path": "models/vehicles/Pickup.glb",
+      "bytes": 230596,
+      "sha256": "d62bf4696e8e64a725184b800b47a9c9a86e361926b2f4cef684b34d276e276e"
     },
     {
       "path": "models/weapons.glb",
@@ -141,6 +206,26 @@
       "path": "models/weapons/Type81.glb",
       "bytes": 902472,
       "sha256": "d5e7a9c6c169fe7df09d9b061873cb9a6bf3dbc3cc97bfbd2298efcebae32a06"
+    },
+    {
+      "path": "models/world/BananaTree.glb",
+      "bytes": 733284,
+      "sha256": "6f472ee2f5562e1c5d1a94cba056f639730008fbcd7536e1bec64a0881a04170"
+    },
+    {
+      "path": "models/world/TamuShophouse.glb",
+      "bytes": 247312,
+      "sha256": "4b50027032ebaa4035074bd3a0334944730a62f79ebd4747d5cf10dcb7a62f01"
+    },
+    {
+      "path": "models/world/TamuStiltHouse.glb",
+      "bytes": 366336,
+      "sha256": "8c2017b52ffc46e45318d093f79d60136512e2f5f5fc5a7e905b058199715373"
+    },
+    {
+      "path": "models/world/TropicalTree.glb",
+      "bytes": 312716,
+      "sha256": "f5b13d2b1b99eab9d578e9517e526ca8b57519f67c52a5a5da8394fcce5e1653"
     },
     {
       "path": "textures/asphalt-color.webp",
