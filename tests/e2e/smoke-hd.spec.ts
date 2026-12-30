@@ -70,6 +70,61 @@ test('Character Select switches the Playable Character and keeps the choice', as
   expect(errors).toEqual([]);
 });
 
+test('every Weapon and throwable is drawn from the HD Pack with no warnings', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = collectErrors(page);
+  page.on('console', (message) => message.type() === 'warning' && errors.push(message.text()));
+  const models = new Set<string>();
+  page.on('response', (response) => {
+    const [, name] = response.url().match(/weapons\/(\w+)\.glb$/) ?? [];
+    if (name && response.ok()) models.add(name);
+  });
+  // The first-person view draws the Weapon in hand.
+  await page.addInitScript(() => localStorage.setItem('kgl.settings', JSON.stringify({ firstPerson: true })));
+  await boot(page, `${server.url}/?e2e=1`);
+  const { files } = JSON.parse(readFileSync('dist/hd-pack/v1/manifest.json', 'utf8')) as {
+    files: { path: string }[];
+  };
+  const listed = files.flatMap(({ path }) => path.match(/^models\/weapons\/(\w+)\.glb$/)?.[1] ?? []);
+  expect([...models].sort()).toEqual(listed.sort());
+
+  // The frame loop is held, so the Bots cannot close in while the models are read.
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+  });
+  await page.getByRole('button', { name: 'Easy' }).tap();
+  const draw = async (steps: number) => {
+    await page.evaluate((n) => window.__kgl!.step(n), steps);
+    // A model is read when first drawn, and shows from a later frame.
+    await page.waitForTimeout(500);
+    return page.evaluate(() => {
+      window.__kgl!.step(1);
+      return window.__kgl!.stats();
+    });
+  };
+  const choices = page.locator('.hud-choice');
+  const count = await choices.count();
+  expect(count).toBe(14);
+  for (let i = 0; i < count; i++) {
+    await page.getByRole('button', { name: 'Weapons', exact: true }).tap();
+    await choices.nth(i).tap();
+    const stats = await draw(2);
+    expect(stats.calls).toBeLessThanOrEqual(BUDGET.hd.calls);
+    expect(stats.triangles).toBeLessThanOrEqual(BUDGET.hd.triangles);
+    const battle = await page.evaluate(() => window.__kgl!.battle());
+    expect(battle).toMatchObject({ weapon: i, third: false });
+  }
+  for (let kind = 0; kind < 3; kind++) {
+    await page.getByRole('button', { name: 'Throw', exact: true }).tap();
+    const stats = await draw(30);
+    expect(stats.triangles).toBeLessThanOrEqual(BUDGET.hd.triangles);
+    await page.evaluate(() => window.__kgl!.step(60));
+    await page.getByRole('button', { name: 'Change throwable' }).tap();
+    await page.evaluate(() => window.__kgl!.step(1));
+  }
+  expect(errors).toEqual([]);
+});
+
 test('HD 3D plays on with the soldier when the character models are missing', async ({ browser }) => {
   test.setTimeout(180_000);
   // Routes are not seen by a service worker's requests, so there is none here.

@@ -1,7 +1,7 @@
 /**
  * Builds the HD Pack from its pinned sources: PBR texture sets as WebP, the rigged soldier and its
- * lighter copy for the Bots, the owner's characters, the weapons, street things and trees, the licences and
- * the manifest.
+ * lighter copy for the Bots, the owner's characters and Weapon models, the stand-in weapons, street things and
+ * trees, the licences and the manifest.
  * `npm run hd-pack` runs it; the "HD Pack" workflow commits what it writes under public/hd-pack/v1/.
  */
 import { execFileSync } from 'node:child_process';
@@ -13,6 +13,7 @@ import { BOTS, CHARACTER_DIR, characters, PLAYABLE } from './characters.ts';
 import { cross, dot, primitiveOf, prune, smooth, sub, thin, unit, type Vec } from './mesh.ts';
 import { composedModels, MODEL_CREDITS } from './models.ts';
 import { hash, OUT, pinned, sources } from './sources.ts';
+import { weapons } from './weapons.ts';
 
 const VERSION = 1;
 const TEXTURE_SIZE = 1024;
@@ -294,6 +295,9 @@ function licences() {
     `${[...PLAYABLE, ...BOTS].map((name) => `${CHARACTER_DIR}/${name}.glb`).join(', ')}: characters supplied by`,
     'the game owner, made with Tripo3D and rigged with a Mixamo skeleton. Not CC0.',
     '',
+    `${Object.keys(sources.weapons).map((path) => `models/${path}`).join(', ')}:`,
+    'weapon and throwable models supplied by the game owner, made with Tripo3D. Not CC0.',
+    '',
     'Everything else is Creative Commons Zero (CC0 1.0): no rights reserved.',
     'https://creativecommons.org/publicdomain/zero/1.0/',
     '',
@@ -332,5 +336,6 @@ await soldier();
 await bot();
 await composedModels();
 await characters();
+await weapons();
 licences();
 manifest();

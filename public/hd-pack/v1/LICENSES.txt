@@ -3,6 +3,9 @@ HD Pack assets.
 models/characters/John.glb, models/characters/Peter.glb, models/characters/Samuel.glb, models/characters/BotA.glb, models/characters/BotB.glb, models/characters/BotC.glb: characters supplied by
 the game owner, made with Tripo3D and rigged with a Mixamo skeleton. Not CC0.
 
+models/weapons/Knife.glb, models/weapons/Pistol.glb, models/weapons/Magnum.glb, models/weapons/SMG.glb, models/weapons/Shotgun.glb, models/weapons/M4.glb, models/weapons/MK416.glb, models/weapons/AK.glb, models/weapons/Type81.glb, models/weapons/G3.glb, models/weapons/LMG.glb, models/weapons/Sniper.glb, models/weapons/RPG.glb, models/weapons/Mortar.glb, models/weapons/Frag.glb, models/weapons/Molotov.glb, models/weapons/Smoke.glb:
+weapon and throwable models supplied by the game owner, made with Tripo3D. Not CC0.
+
 Everything else is Creative Commons Zero (CC0 1.0): no rights reserved.
 https://creativecommons.org/publicdomain/zero/1.0/
 

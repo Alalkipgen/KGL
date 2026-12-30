@@ -107,7 +107,8 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Bot Variant | The look of a Bot in HD 3D, one of `sac`, `pla` and `nscn`, spread evenly over the Bots in play | `src/sim/combat.ts` |
 | Mixamo Rig | Poses the character models, which have no clips: stride, breathing, aim, recoil, crouch, prone and the fall | `src/render/hd/mixamo.ts` |
 | HD Soldier | The CC0 rigged soldier that stands in for a character model that is missing | `src/render/hd/soldier.ts` |
-| HD Bots | The Bots of HD 3D, drawn with one instanced call per Bot Variant | `src/render/hd/crowd.ts` |
+| HD Bots | The Bots of HD 3D, drawn with one instanced call per Bot Variant and one per Weapon carried | `src/render/hd/crowd.ts` |
+| Weapon Models | The owner's models of Weapons and throwables, fitted by name; one without a file shows the pack's simple model | `src/render/hd/arsenal.ts`, `public/hd-pack/v1/models/weapons/` |
 | HD Ground | HD 3D's PBR ground plane with a road, earth and water mask drawn from the World Pack; its stream ripples | `src/render/hd/ground.ts` |
 | HD Grass | Swaying grass tufts on grass and earth within 45 m of the camera | `src/render/hd/grass.ts` |
 | HD Models | Instanced 3D models that stand in for Street Things, trees and Shield Walls near the camera | `src/render/hd/things.ts` |
@@ -199,5 +200,5 @@ Earlier plans used numbered labels. Use the name on the right.
 Allowed, and known to the Label Check: percentiles `p50`, `p95`, `p99`; `WGS84`, `WebGL2`, `2D`, `3D`,
 `2.5D`, `4G`; GPU, chip and phone names such as `Mali-G52`, `Helio G85`, `Unisoc T606`, `Galaxy S23`;
 `UTF-8`, `SHA-256`; the weapon names `M4` and `G3` on a line that quotes them or speaks of weapons,
-rifles or scopes; issue links like `#12`; GitHub's squash suffix `(#12)` and `Merge pull request #12
+rifles or scopes, and in their model paths under `weapons/`; issue links like `#12`; GitHub's squash suffix `(#12)` and `Merge pull request #12
 from …` subjects.

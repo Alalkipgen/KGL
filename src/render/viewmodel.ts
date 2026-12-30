@@ -12,14 +12,15 @@ import {
   PerspectiveCamera,
   PointLight,
   Scene,
+  Vector3,
   type Material,
   type Object3D,
-  type Vector3,
 } from 'three';
 import { magnification, type Combat } from '../sim/combat';
 import { EVENT, type CombatEvent } from '../sim/events';
 import { WEAPONS } from '../sim/weapons';
 import { boxes, type Part } from './bots';
+import type { Rack, View } from './hd/arsenal';
 import { muzzleFlame } from './muzzle-flame';
 
 const METAL = 0x2a2c30;
@@ -209,12 +210,15 @@ export const MODELS: Record<string, { parts: Part[]; muzzle: [number, number] }>
 
 /** A Weapon's 3D model for HD 3D: its muzzle, and where the other hand holds it, if it does. */
 export interface GunModel {
+  view?: View;
   geometry: BufferGeometry;
   muzzle: Vector3;
   fore?: readonly [number, number, number];
 }
 
 const HAND = new Set([HAND_SKIN, HAND_SLEEVE]);
+/** Metres a second from which the Weapon is carried low and across, running. */
+const SPRINT = 4.5;
 
 const HIP = { x: 0.2, y: -0.21, z: -0.52 };
 const SIGHTS = { x: 0, y: -0.155, z: -0.42 };
@@ -281,34 +285,77 @@ export function createViewModel() {
   let aimed = 0;
   let lastX = 0;
   let lastZ = 0;
+  let sprint = 0;
+  /** The owner's models, over the stand-ins: one mesh for whichever is shown. */
+  const own = new Mesh();
+  own.frustumCulled = false;
+  own.visible = false;
+  rig.add(own);
+  let rack: Rack | undefined;
+  /** The muzzle of one that the view moves. */
+  const placed = new Vector3();
+  /** The hand boxes and stand-in of each Weapon once models are in use, and whose hands fit their model. */
+  const parts: { hands: Mesh; standIn: Mesh }[] = [];
+  const fitted = new Set<string>();
+  const handsFor = (name: string, fore?: readonly [number, number, number]) => {
+    const all = MODELS[name].parts.filter(([, , , , , , colour]) => HAND.has(colour));
+    return boxes(all.length > RIGHT_HAND.length && fore ? [...RIGHT_HAND, ...leftHand(fore[2], fore[1])] : all);
+  };
 
   return {
     scene,
     camera,
     /** Whether the last update left something to draw. */
     visible: false,
-    /** Draws the Weapons as `guns` models with lit hands. A Weapon without a model keeps its boxes. */
-    useModels(guns: ReadonlyMap<string, GunModel>, gunMaterial: Material, handMaterial: Material) {
+    /**
+     * Draws the Weapons as models with lit hands: `custom`'s where it has one, else `guns`'. A Weapon with
+     * neither keeps its boxes.
+     */
+    useModels(guns: ReadonlyMap<string, GunModel>, gunMaterial: Material, handMaterial: Material, custom?: Rack) {
+      rack = custom;
       WEAPONS.forEach((w, i) => {
         const gun = guns.get(w.name);
-        if (!gun) return;
-        const parts = MODELS[w.name].parts.filter(([, , , , , , colour]) => HAND.has(colour));
-        const hands = parts.length > RIGHT_HAND.length && gun.fore ? [...RIGHT_HAND, ...leftHand(gun.fore[2], gun.fore[1])] : parts;
+        const hands = new Mesh(handsFor(w.name, gun?.fore), handMaterial);
+        const standIn = gun
+          ? new Mesh(gun.geometry, gunMaterial)
+          : new Mesh(boxes(MODELS[w.name].parts.filter(([, , , , , , colour]) => !HAND.has(colour))), material);
         const group = new Group();
-        for (const mesh of [new Mesh(boxes(hands), handMaterial), new Mesh(gun.geometry, gunMaterial)]) {
+        for (const mesh of [hands, standIn]) {
           mesh.frustumCulled = false;
           group.add(mesh);
         }
+        parts[i] = { hands, standIn };
+        standIn.scale.setScalar(gun?.view?.scale ?? 1);
+        standIn.position.fromArray(gun?.view?.at ?? [0, 0, 0]);
         group.visible = models[i].visible;
         rig.remove(models[i]);
         rig.add(group);
         models[i] = group;
-        muzzles.set(w.name, gun.muzzle);
+        if (!gun) return;
+        standIn.updateMatrix();
+        muzzles.set(w.name, gun.view ? gun.muzzle.clone().applyMatrix4(standIn.matrix) : gun.muzzle);
       });
       // Bright enough for the core to bloom, and no brighter, or the tone mapping turns it white.
       (flash.material as MeshBasicMaterial).color.setScalar(1.4);
       spark = new PointLight(0xffaa44, 0, 3, 2);
       rig.add(spark);
+    },
+    /**
+     * Where the muzzle of the gun in view appears in the world seen through `lens`, or false while no gun
+     * with a barrel shows.
+     */
+    muzzleAt(lens: PerspectiveCamera, out: Vector3): boolean {
+      const muzzle = muzzles.get(WEAPONS[shown]?.name);
+      if (!this.visible || !muzzle || WEAPONS[shown].kind !== 'bullet') return false;
+      rig.updateMatrixWorld(true);
+      out.copy(muzzle).applyMatrix4(rig.matrixWorld);
+      // The Weapon has a narrower lens than the world, so the same spot on screen is wider out there.
+      const wider = Math.tan((lens.fov * Math.PI) / 360) / lens.zoom / Math.tan((camera.fov * Math.PI) / 360);
+      out.x *= wider;
+      out.y *= wider;
+      lens.updateMatrixWorld();
+      out.applyMatrix4(lens.matrixWorld);
+      return true;
     },
     resize(aspect: number) {
       camera.aspect = aspect;
@@ -338,7 +385,11 @@ export function createViewModel() {
       // A magnifying Scope takes over the screen, and from behind the player's figure holds the Weapon.
       const playing = state.status !== 'off' && state.status !== 'over';
       this.visible = playing && !state.third && magnification(state) < 2;
-      const moved = Math.min(0.4, Math.hypot(x - lastX, z - lastZ));
+      const step = Math.hypot(x - lastX, z - lastZ);
+      const moved = Math.min(0.4, step);
+      // A jump of more than a step is a new start, not running.
+      const running = step < 1 && step > SPRINT * seconds && !state.scoped && seconds > 0;
+      sprint += ((running ? 1 : 0) - sprint) * Math.min(1, seconds * 8);
       lastX = x;
       lastZ = z;
       bob += moved * 2.4;
@@ -357,12 +408,38 @@ export function createViewModel() {
       const slash = Math.sin(swing * Math.PI);
       const low = draw * 0.18 + reload * 0.07 + Math.sin(toss * Math.PI) * 0.16 + healing * 0.2;
       const calm = 1 - aimed * 0.8;
+      const gun = this.visible ? rack?.(weapon.name) : undefined;
+      own.visible = !!gun;
+      const part = parts[shown];
+      if (part) part.standIn.visible = !gun;
+      if (gun) {
+        own.geometry = gun.geometry;
+        own.material = gun.material;
+        own.scale.setScalar(gun.view?.scale ?? 1);
+        own.position.fromArray(gun.view?.at ?? [0, 0, 0]);
+        own.rotation.fromArray([...(gun.view?.turn ?? [0, 0, 0])]);
+        own.updateMatrix();
+        muzzles.set(weapon.name, gun.view ? placed.copy(gun.muzzle).applyMatrix4(own.matrix) : gun.muzzle);
+        if (part && !fitted.has(weapon.name)) {
+          fitted.add(weapon.name);
+          part.hands.geometry.dispose();
+          part.hands.geometry = handsFor(weapon.name, gun.view?.scale ? undefined : gun.fore);
+        }
+      }
+      // Aiming brings the model's own sights to just under the middle of the screen, however the view holds it.
+      const [size, lifted] = [gun?.view?.scale ?? 1, gun?.view?.at?.[1] ?? 0];
+      const aimY = gun?.sight === undefined ? SIGHTS.y : -gun.sight * size - lifted - 0.008;
+      const carried = sprint * (1 - aimed);
       rig.position.set(
         HIP.x + (SIGHTS.x - HIP.x) * aimed + Math.sin(bob) * 0.009 * sway * calm - slash * 0.22,
-        HIP.y + (SIGHTS.y - HIP.y) * aimed + Math.sin(bob * 2) * 0.006 * sway * calm - low + kick * 0.008,
+        HIP.y + (aimY - HIP.y) * aimed + Math.sin(bob * 2) * 0.006 * sway * calm - low + kick * 0.008 - carried * 0.035,
         HIP.z + (SIGHTS.z - HIP.z) * aimed + kick * 0.045 - slash * 0.1,
       );
-      rig.rotation.set(kick * 0.07 - reload * 0.55 - draw * 0.5, slash * 0.9 + reload * 0.35, reload * 0.4);
+      rig.rotation.set(
+        kick * 0.07 - reload * 0.55 - draw * 0.5 - carried * 0.12,
+        slash * 0.9 + reload * 0.35 + carried * 0.55,
+        reload * 0.4,
+      );
       flash.visible = flashFor > 0;
       const muzzle = muzzles.get(weapon.name);
       const [up, ahead] = MODELS[weapon.name].muzzle;

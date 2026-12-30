@@ -189,6 +189,10 @@ The default look: the same town and game as Classic, lit and textured like a hig
 - **Playable Characters.** John (the default), Peter and Samuel, in woodland camouflage and plate carriers,
   holding the model of the Weapon in both hands: low ready, raised while aiming, kicking on each shot, across
   the chest while sprinting, crouched and prone. Standing, they breathe.
+- **Weapons.** The owner's models in first and third person, aimed down their own sights, the muzzle flash
+  and tracers at the end of the barrel. The Mortar stands on the ground ahead of the figure, a little to its right. Heavy Bots carry
+  the light machine gun, Marksmen the sniper rifle, Rushers the SMG, and riflemen a rifle by Bot Variant.
+  Thrown Frags, Molotovs and Smokes tumble, the Molotov burning and the Smoke trailing.
 - **Character Select.** Three buttons with a portrait and name above Battle on the start screen; the chosen
   one shows behind the menu and is kept for next time.
 - **HD Bots.** Three looks, mixed evenly: brown camouflage with an olive helmet and a bamboo basket; green

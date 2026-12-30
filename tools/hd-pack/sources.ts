@@ -28,6 +28,8 @@ interface Sources {
   textures: Record<string, { asset: string; sha256: string }>;
   /** SHA-256 of each character kept beside this builder, by file name. */
   characters: Record<string, string>;
+  /** SHA-256 of each Weapon and throwable model kept beside this builder, by path. */
+  weapons: Record<string, string>;
 }
 
 export const sources = JSON.parse(readFileSync('tools/hd-pack/sources.json', 'utf8')) as Sources;

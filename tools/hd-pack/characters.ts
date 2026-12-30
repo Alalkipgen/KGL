@@ -28,7 +28,7 @@ function source(name: string): Uint8Array {
 }
 
 /** Simplifies `primitive` in place to about `triangles` and drops the vertices left unused. */
-async function simplify(primitive: Primitive, triangles: number) {
+export async function simplify(primitive: Primitive, triangles: number) {
   await MeshoptSimplifier.ready;
   const array = (name: string) => primitive.getAttribute(name)!.getArray()!;
   const position = array('POSITION') as Float32Array;
