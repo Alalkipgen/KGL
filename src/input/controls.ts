@@ -12,6 +12,8 @@ const DEGREE = Math.PI / 180;
 /** Look Drag, radians per CSS pixel (dp). */
 const TOUCH_LOOK = 0.22 * DEGREE;
 const MOUSE_LOOK = 0.12 * DEGREE;
+/** A Free Look drag turns this much further than Look Drag, to see behind in one swipe. */
+const FREE_LOOK_MULT = 2.2;
 /** Nothing that drags starts closer to a screen edge: the back gesture and home bar live there. */
 const EDGE = 32;
 /** The share of the width, from the left, where the Floating Joystick appears. */
@@ -289,8 +291,8 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
       });
       target.addEventListener('pointermove', (event) => {
         if (event.pointerId !== freePointer) return;
-        free.turn -= (event.clientX - freeLast.x) * TOUCH_LOOK * touch;
-        free.tilt -= (event.clientY - freeLast.y) * TOUCH_LOOK * touch;
+        free.turn -= (event.clientX - freeLast.x) * TOUCH_LOOK * FREE_LOOK_MULT * touch;
+        free.tilt -= (event.clientY - freeLast.y) * TOUCH_LOOK * FREE_LOOK_MULT * touch;
         [freeLast.x, freeLast.y] = [event.clientX, event.clientY];
       });
       const lift = (event: PointerEvent) => {
