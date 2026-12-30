@@ -7,11 +7,25 @@ import type { Loaders } from '../../src/render/hd/loader.ts';
 const NAMES = ['AK', 'SMG', 'Sniper', 'LMG'];
 
 /** An arsenal whose files are one-box models, each with a texture that counts its disposals. */
-function arsenal() {
+function arsenal(now?: () => number) {
   const textures: Record<string, Texture> = {};
+  /** Reads held back until let go, and paths whose next reads fail. */
+  const gates = new Map<string, () => void>();
+  const gated = new Set<string>();
+  const broken = new Map<string, number>();
+  const reads: string[] = [];
   const files = {
     has: () => true,
-    read: async (path: string) => new TextEncoder().encode(path).buffer as ArrayBuffer,
+    read: async (path: string) => {
+      reads.push(path);
+      if (gated.has(path)) await new Promise<void>((open) => gates.set(path, open));
+      const failures = broken.get(path) ?? 0;
+      if (failures) {
+        broken.set(path, failures - 1);
+        throw new TypeError('Failed to fetch');
+      }
+      return new TextEncoder().encode(path).buffer as ArrayBuffer;
+    },
   } as unknown as HdFiles;
   const loaders = {
     anisotropy: 1,
@@ -24,14 +38,15 @@ function arsenal() {
       },
     },
   } as unknown as Loaders;
-  const made = createArsenal(files, loaders);
+  const made = createArsenal(files, loaders, now);
   const hold = async (name: string) => {
     await vi.waitFor(() => expect(made.hold(name)).toBeDefined());
     return made.hold(name)!;
   };
   const disposed = (name: string) => vi.mocked(textures[weaponPath(name)].dispose).mock.calls.length;
-  return { hold, disposed };
+  return { made, hold, disposed, gates, gated, broken, reads };
 }
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('Weapons in hand', () => {
   it('keeps the last three held on the GPU and frees only the longest unheld', async () => {
@@ -42,5 +57,35 @@ describe('Weapons in hand', () => {
     expect(await hold(NAMES[0])).toBe(first);
     await hold(NAMES[3]);
     expect(NAMES.map(disposed)).toEqual([0, 1, 0, 0]);
+  });
+
+  it('frees as soon as a fourth is read, never the one in hand', async () => {
+    const { made, hold, gated, gates, disposed } = arsenal();
+    for (const name of NAMES.slice(0, 3)) await hold(name);
+    // Switched away from the first before the others arrive: the first is in hand still.
+    await hold(NAMES[0]);
+    gated.add(weaponPath(NAMES[3]));
+    expect(made.hold(NAMES[3])).toBeUndefined();
+    await settle();
+    gates.get(weaponPath(NAMES[3]))!();
+    await settle();
+    await settle();
+    expect(NAMES.map(disposed)).toEqual([0, 1, 0, 0]);
+  });
+
+  it('asks again for one that failed to load, after a while', async () => {
+    let time = 0;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { made, broken, reads } = arsenal(() => time);
+    broken.set(weaponPath('AK'), 1);
+    expect(made.hold('AK')).toBeUndefined();
+    await settle();
+    expect(made.hold('AK')).toBeUndefined();
+    await settle();
+    expect(reads).toHaveLength(1);
+    time = 2001;
+    await vi.waitFor(() => expect(made.hold('AK')).toBeDefined());
+    expect(reads).toHaveLength(2);
+    warn.mockRestore();
   });
 });

@@ -170,7 +170,7 @@ alone: shots and movement keep the player's facing.
   in `src/world/format.ts`). The loader builds them from a few templates and merges them into the chunk
   meshes, with u32 indices and no extra draw call. Leaves are cards with a second UV into the Leaf Atlas,
   cut out in the same shader. Street Things and Landmark Features keep a kind, a variant and a heading;
-  their signs are painted on a canvas into the lower half of the atlas.
+  their signs are painted on a canvas into the part of the atlas below the leaves.
 - Each chunk's index holds what is always drawn first, then its Street Detail. When the camera reaches a new
   16 m square, the detail within 100 m is copied to just after the fixed part and the draw range ends there,
   so far detail costs nothing and no draw call is added.
@@ -287,7 +287,8 @@ reloads the page.
 - **Weapon Models** (`hd/arsenal.ts`). One table gives each Weapon and throwable its real length, the way
   its muzzle points in the file, and where its grip, muzzle, other hand and sights are. A model is read and
   fitted on first use: scaled, turned to −z and moved so the grip is at the origin. The last three held stay
-  on the GPU with their 1024 px textures, so switching back uploads nothing, and the longest unheld is freed. The Viewmodel puts it where the boxes
+  on the GPU with their 1024 px textures, so switching back uploads nothing; the longest unheld is freed as
+  soon as a new one is read, and one that fails to load is tried again later, waiting longer each time. The Viewmodel puts it where the boxes
   were, with lit hands refitted to its fore-end, aims down its own sights and starts tracers and flashes at
   its muzzle; the player's figure holds the same one, and sets the Mortar down on the ground ahead. Bots'
   Weapons (by kind, riflemen by Bot Variant) and the throwables in flight (`hd/thrown.ts`) are copies with
@@ -296,8 +297,9 @@ reloads the page.
 - **HD Bots** (`hd/crowd.ts`) replace the Classic Bots with one `InstancedMesh` per Bot Variant: each Bot has
   its own `SkeletonUtils` copy of the skeleton, sharing geometry and textures, its bone matrices one row of a
   float `DataTexture` that the patched model material skins from, and each Weapon carried is one more
-  instanced mesh placed from each right hand. The 8 nearest Bots in view within 40 m cast sun shadows; the
-  others get a round shadow from another instanced mesh. The sim gives each new Bot the variant fewest Bots in play wear,
+  instanced mesh placed from each right hand. The 6 nearest Bots in view within 40 m cast sun shadows; the
+  others get a round shadow from another instanced mesh, and past 20 m a variant's rifleman carries the
+  pack's simple rifle instead of its Weapon Model. The sim gives each new Bot the variant fewest Bots in play wear,
   without touching its random numbers.
 - **Effects.** A point light flashes at the muzzle or blast (`hd/flash.ts`). Muzzle flames (`muzzle-flame.ts`,
   both modes), tracers and blasts are fire-coloured and partly cover what is behind, so they stay orange; HD 3D

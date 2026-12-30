@@ -1,8 +1,8 @@
 /**
  * The owner's Weapon and throwable models and how each is fitted to the game. A model is scaled to its
  * real length, turned so the muzzle points along −z, and moved so the grip is at the origin, which is how
- * every Weapon is held. One without a file in the HD Pack is never asked for again, and whoever asked draws
- * its stand-in.
+ * every Weapon is held. One without a file in the HD Pack is never asked for, and whoever asked draws its
+ * stand-in, as they do while one that failed to load waits to be asked for again.
  */
 import {
   CanvasTexture,
@@ -98,6 +98,9 @@ const HAND_OUT = -0.035;
 export const SMALL_TEXTURE = 256;
 /** Models kept read, textures and all, so switching back and forth uploads nothing again. */
 const KEPT = 3;
+/** Milliseconds before a model that failed to load is asked for again, doubling with each failure. */
+const RETRY = 2000;
+const RETRY_MOST = 60_000;
 
 export const weaponPath = (name: string) => `${WEAPON_ROOT}${name.replace(' ', '')}.glb`;
 
@@ -168,9 +171,11 @@ function free({ geometry, material }: Gun) {
   material.dispose();
 }
 
-export function createArsenal(files: HdFiles, loaders: Loaders) {
-  const failed = new Set<string>();
-  const has = (name: string) => name in ARSENAL && files.has(weaponPath(name)) && !failed.has(name);
+export function createArsenal(files: HdFiles, loaders: Loaders, now: () => number = () => performance.now()) {
+  /** Models that failed to load, and when to ask again; a passing error does not lose one for good. */
+  const failed = new Map<string, { at: number; wait: number }>();
+  const has = (name: string) =>
+    name in ARSENAL && files.has(weaponPath(name)) && !(now() < (failed.get(name)?.at ?? 0));
 
   async function read(name: string): Promise<Gun | undefined> {
     if (!has(name)) return undefined;
@@ -183,9 +188,11 @@ export function createArsenal(files: HdFiles, loaders: Loaders) {
       if (!mesh) throw new Error('it has no mesh');
       const { geometry } = mesh;
       const material = mesh.material as MeshStandardMaterial;
+      failed.delete(name);
       return { geometry, material, view: ARSENAL[name].view, ...fit(geometry, ARSENAL[name]) };
     } catch (error) {
-      failed.add(name);
+      const wait = Math.min((failed.get(name)?.wait ?? RETRY / 2) * 2, RETRY_MOST);
+      failed.set(name, { at: now() + wait, wait });
       console.warn(`${weaponPath(name)} could not be read`, error);
       return undefined;
     }
@@ -195,6 +202,18 @@ export function createArsenal(files: HdFiles, loaders: Loaders) {
   const kept = new Map<string, Gun>();
   const reading = new Set<string>();
   let held = '';
+  /** The last one asked for, which may still be being read. */
+  let wanted = '';
+
+  /** Frees the longest unheld beyond `KEPT`, never the one in hand or the one asked for. */
+  function evict() {
+    for (const [name, stale] of kept) {
+      if (kept.size <= KEPT) break;
+      if (name === held || name === wanted) continue;
+      kept.delete(name);
+      free(stale);
+    }
+  }
 
   return {
     /**
@@ -202,13 +221,17 @@ export function createArsenal(files: HdFiles, loaders: Loaders) {
      * GPU, and the longest unheld is freed.
      */
     hold(name: string): Gun | undefined {
+      wanted = name;
       const gun = kept.get(name);
       if (!gun) {
         if (!reading.has(name) && has(name)) {
           reading.add(name);
           void read(name).then((loaded) => {
             reading.delete(name);
-            if (loaded) kept.set(name, loaded);
+            if (!loaded) return;
+            kept.set(name, loaded);
+            // At once, so switching fast never leaves more than `KEPT` on the GPU.
+            evict();
           });
         }
         return undefined;
@@ -217,11 +240,7 @@ export function createArsenal(files: HdFiles, loaders: Loaders) {
       held = name;
       kept.delete(name);
       kept.set(name, gun);
-      for (const [old, stale] of kept) {
-        if (kept.size <= KEPT) break;
-        kept.delete(old);
-        free(stale);
-      }
+      evict();
       return gun;
     },
     /** Copies with small textures, of those of `names` that have a model. */

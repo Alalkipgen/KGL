@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { POSES, type PoseName } from '../../src/render/poses';
-import { boot, collectErrors, startPreview } from './helpers';
+import { boot, collectErrors, startMode, startPreview } from './helpers';
 
 let server: Awaited<ReturnType<typeof startPreview>>;
 test.beforeAll(async () => {
@@ -11,7 +11,7 @@ test.afterAll(() => server.stop());
 test('starts a Free Walk and stays within budget', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page, `${server.url}/?e2e=1&hd=0&debug=1`);
-  await page.getByRole('button', { name: 'Free Walk' }).tap();
+  await startMode(page, 'Free Walk');
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
 
   const stats = await page.evaluate(() => window.__kgl!.stats());
@@ -69,10 +69,45 @@ const player = (page: Page) => page.evaluate(() => window.__kgl!.player());
 const step = (page: Page, steps: number) => page.evaluate((n) => window.__kgl!.step(n), steps);
 const apart = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
+test('the Home Lobby starts the chosen mode, and Settings and Credits come back to it', async ({ page }) => {
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await expect(page.getByRole('heading', { name: 'Kuki Galhang' })).toBeVisible();
+  await expect(page.getByText('Tamu, Myanmar')).toHaveCount(0);
+  await expect(page.locator('.lobby-status')).toContainText('Classic');
+  await expect(button('Normal')).toHaveAttribute('aria-pressed', 'true');
+  const stats = await page.evaluate(() => window.__kgl!.stats());
+  expect(stats.triangles).toBeGreaterThan(1_000);
+  expect(stats.triangles).toBeLessThanOrEqual(200_000);
+
+  await button('Settings').tap();
+  await expect(page.getByRole('slider', { name: 'Touch sensitivity' })).toBeVisible();
+  await button('Back').tap();
+  await button('Credits').tap();
+  await expect(page.getByText('OpenStreetMap contributors')).toBeVisible();
+  await button('Back').tap();
+
+  await button('Hard').tap();
+  await expect(button('Hard')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('Normal')).toHaveAttribute('aria-pressed', 'false');
+  await button('Play').tap();
+  await expect(button('Play')).toBeHidden();
+  await step(page, 1);
+  expect((await battle(page)).status).not.toBe('off');
+
+  // Back on the lobby, the choice is still there.
+  await button('Pause').tap();
+  await button('Menu').tap();
+  await expect(button('Hard')).toHaveAttribute('aria-pressed', 'true');
+  expect((await battle(page)).status).toBe('off');
+  expect(errors).toEqual([]);
+});
+
 test('the keyboard walks the player, and Pause drops what is held', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page, `${server.url}/?e2e=1&hd=0`);
-  await page.getByRole('button', { name: 'Free Walk' }).tap();
+  await startMode(page, 'Free Walk');
   const start = await player(page);
   await page.keyboard.down('KeyW');
   await step(page, 120);
@@ -91,7 +126,7 @@ test('the keyboard walks the player, and Pause drops what is held', async ({ pag
 test('one thumb walks while the other looks, and a cancelled touch lets go', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page, `${server.url}/?e2e=1&hd=0`);
-  await page.getByRole('button', { name: 'Free Walk' }).tap();
+  await startMode(page, 'Free Walk');
   const start = await player(page);
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchCancel', ...points: [number, number][]) =>
@@ -121,7 +156,7 @@ test('the touch sensitivity sets how far a thumb turns the view, and is kept', a
   await page.getByRole('button', { name: 'Settings' }).tap();
   await page.getByRole('slider', { name: 'Touch sensitivity' }).fill('200');
   await page.getByRole('button', { name: 'Back' }).tap();
-  await page.getByRole('button', { name: 'Free Walk' }).tap();
+  await startMode(page, 'Free Walk');
   const still = await player(page);
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) =>
@@ -159,7 +194,7 @@ test('turning the phone turns the view once Gyroscope is on in Settings', async 
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
     });
-  await page.getByRole('button', { name: 'Free Walk' }).tap();
+  await startMode(page, 'Free Walk');
   const still = await player(page);
   await turnPhone();
   await step(page, 1);
@@ -193,6 +228,9 @@ test('the Bench Walk walks its loop and hands over the numbers', async ({ page }
   const errors = collectErrors(page);
   await boot(page, `${server.url}/?e2e=1&hd=0&bench=1&benchSeconds=2`);
   const start = await player(page);
+  // The Bench Walk has its one button and no lobby choices.
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Easy' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Tap to Start' }).tap();
   await expect(page.getByRole('heading', { name: 'Bench Walk done' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Pause' })).toBeHidden();
@@ -217,7 +255,7 @@ test('the Bench Walk walks its loop and hands over the numbers', async ({ page }
 test('Back Guard pauses instead of leaving; Credits Screen opens from Pause', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page, `${server.url}/?e2e=1&hd=0`);
-  await page.getByRole('button', { name: 'Free Walk' }).tap();
+  await startMode(page, 'Free Walk');
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
   expect(page.url()).toContain('?e2e=1');
@@ -236,7 +274,7 @@ test('Back Guard pauses instead of leaving; Credits Screen opens from Pause', as
 test('Context Resume: a lost context pauses and the restored one redraws', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page, `${server.url}/?e2e=1&hd=0`);
-  await page.getByRole('button', { name: 'Free Walk' }).tap();
+  await startMode(page, 'Free Walk');
   await page.evaluate(() => window.__kgl!.loseContext());
   const resume = page.getByRole('button', { name: 'Resume' });
   await expect(resume).toBeDisabled();
@@ -270,7 +308,7 @@ test('a battle sends Bots in, and the player fires, changes Scope and goes back 
 }) => {
   const errors = collectErrors(page);
   await boot(page, `${server.url}/?e2e=1&hd=0`);
-  await page.getByRole('button', { name: 'Easy' }).tap();
+  await startMode(page, 'Easy');
   await step(page, 600);
   const fighting = await battle(page);
   expect(fighting.status).toBe('fighting');
@@ -382,7 +420,7 @@ test('buttons move where the player drags them, take finger grips, and stay ther
   await page.getByRole('button', { name: 'Done' }).tap();
 
   await boot(page, `${server.url}/?e2e=1&hd=0`);
-  await page.getByRole('button', { name: 'Easy' }).tap();
+  await startMode(page, 'Easy');
   await expect(page.getByRole('button', { name: 'Left fire' })).toBeVisible();
   expect(errors).toEqual([]);
 });

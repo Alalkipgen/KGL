@@ -185,6 +185,19 @@ describe('Free Look', () => {
     }
   });
 
+  it('has nothing of its turn left after a quick Scope or first person view', () => {
+    for (const block of ['scope', 'first'] as const) {
+      const rig = rigIn();
+      rig.frame(eye(), standing, 0, look(2, 0.5));
+      rig.firstPerson = block === 'first';
+      rig.frame(eye(), { ...standing, scoped: block === 'scope' }, 1 / 60, free());
+      expect([rig.freeYaw, rig.freePitch]).toEqual([0, 0]);
+      rig.firstPerson = false;
+      const back = rig.frame(eye(), standing, 1 / 60, free());
+      expect(back.yaw).toBeCloseTo(eye().yaw);
+    }
+  });
+
   it('is forgotten on reset', () => {
     const rig = rigIn();
     rig.frame(eye(), standing, 0, look(1, 0.3));

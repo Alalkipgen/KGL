@@ -1,8 +1,10 @@
 import { CHARACTERS, type CharacterId } from '../render/characters';
+import type { GraphicsMode } from '../render/graphics-mode';
 import threeLicense from '../../node_modules/three/LICENSE?raw';
 import workboxLicense from '../../node_modules/workbox-window/LICENSE?raw';
 import { press } from './combat-hud';
 import { el } from './dom';
+import { ICON } from './icons';
 import { strings } from './strings';
 
 /** What a start button begins: a battle at a difficulty, or walking without one. */
@@ -53,8 +55,6 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
       el('button', { text: strings.settings, onClick: () => open(settingsScreen) }),
       el('button', { text: strings.credits, onClick: () => open(creditsScreen) }),
     );
-  const mode = (name: Mode, label: string, primary = false) =>
-    el('button', { class: primary ? 'primary' : '', text: label, onClick: () => actions.start(name) });
   const updateButton = () =>
     el(
       'div',
@@ -70,13 +70,15 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
 
   /** Character Select, filled once HD 3D can draw the characters. */
   const characters = el('div', { class: 'characters' });
-  characters.hidden = true;
+  const operatorLabel = el('p', { class: 'lobby-label', text: strings.selectOperator });
+  operatorLabel.hidden = characters.hidden = true;
   const showCharacters = (current: CharacterId, choose: (id: CharacterId) => void) => {
     const buttons = CHARACTERS.map(({ id, name }) => {
       const portrait = el('img');
       portrait.src = `${import.meta.env.BASE_URL}portraits/${id}.webp`;
       portrait.alt = '';
-      const button = el('button', { onClick: () => pick(id) }, portrait, el('span', { text: name }));
+      const thumb = el('span', { class: 'thumb' }, portrait, el('i', { class: 'dot' }));
+      const button = el('button', { onClick: () => pick(id) }, thumb, el('span', { text: name }));
       return [id, button] as const;
     });
     const mark = (chosen: CharacterId) => {
@@ -93,7 +95,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     characters.setAttribute('role', 'group');
     characters.setAttribute('aria-label', strings.character);
     characters.replaceChildren(...buttons.map(([, button]) => button));
-    characters.hidden = false;
+    operatorLabel.hidden = characters.hidden = false;
   };
 
   const startUpdate = updateButton();
@@ -105,20 +107,72 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   bar.max = 1;
   bar.hidden = true;
   const loading = screen(el('h1', { text: strings.title }), loadingText, bar);
-  const start = screen(
-    el('h1', { text: strings.title }),
-    el('p', { text: strings.tagline }),
-    ...(actions.bench
-      ? [mode('walk', strings.start, true)]
-      : [
-          characters,
-          el('h3', { text: strings.battle }),
-          row(mode('easy', strings.easy), mode('normal', strings.normal, true), mode('hard', strings.hard)),
-          mode('walk', strings.freeWalk),
-        ]),
-    menu(),
-    startUpdate,
+  // Home Lobby: a clear view of the live street, with the choices in the four corners.
+  const icon = (className: string, svg: string, label: string, act: () => void) => {
+    const button = el('button', { class: className, onClick: act });
+    button.innerHTML = svg;
+    button.setAttribute('aria-label', label);
+    return button;
+  };
+  const MODES: [Mode, string][] = [
+    ['easy', strings.easy],
+    ['normal', strings.normal],
+    ['hard', strings.hard],
+    ['walk', strings.freeWalk],
+  ];
+  /** The mode Play starts. */
+  let picked: Mode = 'normal';
+  const modeButtons = MODES.map(([name, label]) =>
+    el('button', { text: label, onClick: () => pickMode(name) }),
   );
+  const pickMode = (name: Mode) => {
+    picked = name;
+    MODES.forEach(([m], i) => modeButtons[i].setAttribute('aria-pressed', String(m === name)));
+  };
+  pickMode(picked);
+  const modes = el('div', { class: 'lobby-modes' }, ...modeButtons);
+  modes.setAttribute('role', 'group');
+  modes.setAttribute('aria-label', strings.mode);
+  const chevron = el('span', { class: 'chevron' });
+  chevron.innerHTML = ICON.chevron;
+  const playButton = el(
+    'button',
+    { class: 'lobby-go', onClick: () => actions.start(picked) },
+    el('span', { text: strings.play }),
+    chevron,
+  );
+  const status = el('span');
+  const pill = el('div', { class: 'lobby-status' }, el('i'), status);
+  let graphics: GraphicsMode = 'classic';
+  let offline = false;
+  const showStatus = () => {
+    pill.classList.toggle('classic', graphics === 'classic');
+    const name = graphics === 'hd' ? strings.hd : strings.classic;
+    status.textContent = offline ? `${name} · ${strings.offlineReady}` : name;
+  };
+  showStatus();
+
+  const start = actions.bench
+    ? screen(
+        el('h1', { text: strings.title }),
+        el('button', { class: 'primary', text: strings.start, onClick: () => actions.start('walk') }),
+        menu(),
+        startUpdate,
+      )
+    : screen(
+        el('header', { class: 'lobby-brand' }, el('h1', { text: strings.title })),
+        el(
+          'div',
+          { class: 'lobby-corner' },
+          pill,
+          icon('lobby-icon', ICON.settings, strings.settings, () => open(settingsScreen)),
+          icon('lobby-icon', ICON.info, strings.credits, () => open(creditsScreen)),
+        ),
+        el('div', { class: 'lobby-operators' }, operatorLabel, characters),
+        el('div', { class: 'lobby-play' }, modes, playButton),
+        startUpdate,
+      );
+  if (!actions.bench) start.classList.add('lobby');
   const resume = el('button', { class: 'primary', text: strings.resume, onClick: actions.resume });
   const notice = el('p', { text: strings.restoring });
   notice.hidden = true;
@@ -169,13 +223,24 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     open(settingsScreen);
   });
   gear.setAttribute('aria-label', strings.settings);
-  const offlineReady = el('div', { class: 'offline-ready', text: strings.offlineReady });
+  const offlineReady = el('div', { class: 'offline-ready' });
   pauseButton.hidden = gear.hidden = offlineReady.hidden = true;
+  /** The Home Lobby's status shows Offline Ready itself, so the badge says nothing there. */
+  const badge = () => {
+    const shown = offline && (actions.bench || start.hidden);
+    offlineReady.hidden = !shown;
+    offlineReady.textContent = shown ? strings.offlineReady : '';
+  };
 
   root.append(offlineReady, pauseButton, gear, loading, start, pause, over, settingsScreen, creditsScreen);
 
   return {
     showCharacters,
+    /** The Graphics Mode drawing, for the Home Lobby's status. */
+    showGraphics(mode: GraphicsMode) {
+      graphics = mode;
+      showStatus();
+    },
     /** With `share`, from 0 to 1, a progress bar under the message. */
     showLoading(message: string = strings.loading, share?: number) {
       loadingText.textContent = message;
@@ -185,7 +250,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     },
     /** A short message over the start screen, gone after a while. */
     showNotice(message: string) {
-      const notice = el('div', { class: 'offline-ready', text: message });
+      const notice = el('div', { class: 'notice', text: message });
       root.append(notice);
       setTimeout(() => notice.remove(), 8000);
     },
@@ -193,6 +258,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
       loading.hidden = pause.hidden = over.hidden = settingsScreen.hidden = creditsScreen.hidden = true;
       pauseButton.hidden = gear.hidden = true;
       start.hidden = false;
+      badge();
     },
     showOver(mode: Mode, { wave, score, kills, best }: Result) {
       again = mode;
@@ -211,6 +277,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     showPlaying() {
       start.hidden = pause.hidden = over.hidden = settingsScreen.hidden = creditsScreen.hidden = true;
       pauseButton.hidden = gear.hidden = false;
+      badge();
     },
     showPause() {
       pauseButton.hidden = gear.hidden = true;
@@ -229,7 +296,9 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
       startUpdate.hidden = pauseUpdate.hidden = false;
     },
     showOfflineReady() {
-      offlineReady.hidden = false;
+      offline = true;
+      showStatus();
+      badge();
     },
   };
 }

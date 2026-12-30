@@ -157,6 +157,8 @@ export function createCameraRig(query: Rays) {
     /** Where to draw from this frame: behind the player, or `eye` itself. The pose is reused. */
     frame(eye: Eye, stance: Stance, seconds: number, look?: FreeLookInput): Eye | typeof pose {
       rig.third = !rig.firstPerson && !stance.scoped;
+      // Through the eyes or a Scope the view is the aim's, and none of Free Look's turn comes back after.
+      if (!rig.third) rig.freeYaw = rig.freePitch = 0;
       const low = Math.min(-FREE_PITCH, eye.pitch);
       const high = Math.max(FREE_PITCH, eye.pitch);
       rig.freeLook = !!look?.held && rig.third && !stance.firing;

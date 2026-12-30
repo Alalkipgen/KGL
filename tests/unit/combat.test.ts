@@ -645,6 +645,22 @@ describe('Aim Assist off', () => {
     expect(combat.state.ammo[WEAPON.m4]).toBeLessThan(WEAPONS[WEAPON.m4].magazine);
   });
 
+  it('does not snap the Knife onto a Bot beside the crosshair', () => {
+    const beside = (assist: boolean) => {
+      const { combat, run } = fight();
+      combat.start('easy');
+      combat.state.aimAssist = assist;
+      combat.state.autoFire = true;
+      run(0.5, { weapon: WEAPON.knife });
+      const bot = stand(combat, 1.5);
+      bot.z = -0.6;
+      run(STEP);
+      return combat.state.onTarget;
+    };
+    expect(beside(true)).toBe(true);
+    expect(beside(false)).toBe(false);
+  });
+
   it('still lands the Knife', () => {
     const { combat, run } = fight();
     combat.start('easy');
@@ -694,6 +710,16 @@ describe('Holstered Weapon', () => {
     expect(free.metres / armed.metres).toBeCloseTo(1.15);
     expect(walk(ACTION.crouch).pace).toBe(0.55);
     expect(walk(ACTION.prone).pace).toBe(0.25);
+  });
+
+  it('gives no extra pace while healing', () => {
+    const { combat, sim, run } = holstered();
+    combat.state.health = 50;
+    run(STEP, { actions: ACTION.medkit });
+    expect(combat.state.healing).toBeGreaterThan(0);
+    run(STEP);
+    expect(combat.state.holstered).toBe(true);
+    expect(sim.player.pace).toBe(0.55);
   });
 
   it('never fires by itself', () => {

@@ -41,7 +41,8 @@ export function createThrown(models: ReadonlyMap<string, Gun>) {
       }
       for (const mesh of meshes.values()) {
         mesh.visible = mesh.count > 0;
-        mesh.instanceMatrix.needsUpdate = true;
+        // Nothing to upload for a kind with none in the air.
+        if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
       }
     },
   };

@@ -4,7 +4,7 @@
  * prisms, a couple of hundred triangles each, and merged into the chunk meshes like the plants.
  */
 import { Color } from 'three';
-import { MAX_BAYS, PROP, SHOP_NAMES, SURFACE, surfaceCode } from '../world/format';
+import { MAX_BAYS, PROP, SHOP_NAMES, SHOP_SIGN_WIDTHS, SURFACE, surfaceCode } from '../world/format';
 import { signUv, SIGN, type SignSlot } from './signs';
 import { empty, type Template } from './template';
 
@@ -341,15 +341,15 @@ function welcome(): Template {
   return t;
 }
 
-/** A painted name over a shop front; the variant is name × 32, +16 above an awning, plus width × 2. */
-function shopSign(variant: number): Template {
-  const t = solid();
-  const name = Math.floor(variant / 32) % SHOP_NAMES;
-  const y = variant & 16 ? 2.98 : 2.62;
-  const width = Math.max(1, (variant & 15) / 2);
-  sign(t, [0.04, y, 0], width, 0.56, SIGN.shops[name], 1);
-  return t;
-}
+/** A painted name over a shop front, its middle `y` up; the variant is name × 4 plus the width's place. */
+const shopSign =
+  (y: number) =>
+  (variant: number): Template => {
+    const t = solid();
+    const name = (variant >> 2) % SHOP_NAMES;
+    sign(t, [0.04, y, 0], SHOP_SIGN_WIDTHS[variant & 3], 0.56, SIGN.shops[name], 1);
+    return t;
+  };
 
 /** A first-floor balcony over a shop front, some with washing hung out; the variant is width × 4. */
 function balcony(variant: number): Template {
@@ -384,7 +384,8 @@ const MODELS: Partial<Record<number, (variant: number) => Template>> = {
   [PROP.tower]: tower,
   [PROP.gate]: (variant) => gate(variant / 4 || 6),
   [PROP.welcome]: welcome,
-  [PROP.shopSign]: shopSign,
+  [PROP.shopSign]: shopSign(2.62),
+  [PROP.shopSignHigh]: shopSign(2.98),
   [PROP.balcony]: balcony,
   [PROP.goods]: goods,
 };

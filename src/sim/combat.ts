@@ -929,7 +929,7 @@ export function createCombat(
       if (!state.healing) state.health = Math.min(PLAYER_HEALTH, state.health + MEDKIT.heal);
     }
     player.pace = state.prone ? 0.25 : state.crouched || state.healing ? 0.55 : state.scoped ? 0.65 : 1;
-    if (state.holstered && !state.crouched && !state.prone) player.pace *= HOLSTER_PACE;
+    if (state.holstered && !state.crouched && !state.prone && !state.healing) player.pace *= HOLSTER_PACE;
     const eye = state.prone ? PRONE_EYE : state.crouched ? CROUCH_EYE : EYE_HEIGHT;
     // The hop rides on top of the smoothed eye height.
     const ground = player.eye - rise;
@@ -1011,7 +1011,14 @@ export function createCombat(
         state.onTarget = shot.bot >= 0;
       }
     } else if (weapon.kind === 'melee') {
-      state.onTarget = assisted(player, weapon.range, 0.5) >= 0;
+      if (state.aimAssist) state.onTarget = assisted(player, weapon.range, 0.5) >= 0;
+      else {
+        // Without Aim Assist only a Bot straight ahead counts, with no snapping onto one beside it.
+        direction(player.yaw, player.pitch);
+        const { x, z } = headOf(player);
+        trace(x, player.eye, z, weapon.range);
+        state.onTarget = shot.bot >= 0;
+      }
     } else if (weapon.kind === 'mortar') {
       sight(player);
     }

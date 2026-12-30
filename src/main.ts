@@ -9,6 +9,7 @@ import { createHdPack, graphicsMode, type GraphicsMode } from './render/graphics
 import { createCombatView } from './render/combat-view';
 import { coverMesh } from './render/cover-shapes';
 import { createBlobShadows } from './render/figure';
+import { LENS, lobbyCamera, lobbyFigure } from './render/lobby';
 import { createLoop } from './render/loop';
 import { createPlayerModel, type PlayerModel } from './render/player';
 import type { Swapped } from './render/swap';
@@ -132,6 +133,38 @@ function run(view: View) {
     return camera;
   };
 
+  // Home Lobby: the player stands before the camera on the live street, idling.
+  let home = false;
+  let drift = 0;
+  const homeFigure = lobbyFigure();
+  const homeCamera: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+  const frameHome = (seconds: number) => {
+    drift += seconds;
+    view.setLens(LENS);
+    view.setPose(lobbyCamera(canvas.clientWidth / canvas.clientHeight, drift, homeCamera));
+    figure.update(homeFigure, seconds);
+    view.render();
+  };
+  const homeLoop = createLoop((elapsed) => frameHome(elapsed / 1000));
+  const showHome = () => {
+    home = true;
+    frameHome(0);
+    // Tests draw the lobby only when something changes: software WebGL is too slow to run it live.
+    if (!params.has('e2e')) homeLoop.start();
+  };
+  const leaveHome = () => {
+    if (!home) return;
+    home = false;
+    homeLoop.stop();
+    view.setLens(0);
+  };
+  /** Draws the current view again while nothing is being played. */
+  const redraw = () => {
+    if (home) return frameHome(0);
+    if (sim) frameCamera(0, sim.eye());
+    view.render();
+  };
+
   /** Sound, effects, camera zoom and HUD after the sim has moved on by `seconds`. */
   const show = (seconds: number, eye: ReturnType<Sim['eye']>, camera: Pose) => {
     if (!combat || !sim || combat.state.status === 'off') return;
@@ -179,6 +212,7 @@ function run(view: View) {
     void enterFullscreen();
     audio.unlock();
     guard.arm();
+    leaveHome();
     playing = true;
     screens.showPlaying();
     hud.show(mode !== 'walk');
@@ -210,6 +244,7 @@ function run(view: View) {
   /** A battle or a walk from the Spawn Point, chosen on the start or Game Over Screen. */
   const begin = (chosen: Mode) => {
     if (contextLost || !sim || !combat) return;
+    leaveHome();
     disarm();
     mode = chosen;
     fallen = 0;
@@ -229,8 +264,8 @@ function run(view: View) {
     audio.pause();
     disarm();
     screens.showStart();
-    if (sim) frameCamera(0, sim.eye());
-    view.render();
+    if (params.has('bench') || held || !sim) redraw();
+    else showHome();
   };
   /** The player is down: after a moment, the Game Over Screen. */
   const fall = (seconds: number) => {
@@ -272,10 +307,7 @@ function run(view: View) {
     }
     if (rig) rig.firstPerson = settings.firstPerson;
     // Paused or on the start screen, show the view chosen at once.
-    if (sim && !playing) {
-      frameCamera(0, sim.eye());
-      view.render();
-    }
+    if (sim && !playing) redraw();
   };
   applySettings();
   // Touch rows are for touch screens; the Gyroscope rows also need a motion sensor to ask.
@@ -326,7 +358,8 @@ function run(view: View) {
     clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => {
       view.resize();
-      view.render();
+      if (home) redraw();
+      else view.render();
     }, 150);
   });
 
@@ -374,10 +407,7 @@ function run(view: View) {
           settings.character = id;
           save(settings);
           void hd.figure.choose(id).then(() => {
-            if (sim && !playing) {
-              frameCamera(0, sim.eye());
-              view.render();
-            }
+            if (sim && !playing) redraw();
           });
         });
       }
@@ -417,9 +447,7 @@ function run(view: View) {
       sim = createSim(query, origin, (intent, seconds) => combat!.step(sim!.player, intent, seconds));
       rig = createCameraRig(query);
       rig.firstPerson = settings.firstPerson;
-      if (held) view.setPose(held);
-      else frameCamera(0, sim.eye());
-      view.render();
+      redraw();
       if (params.has('bench')) {
         // Only the tests may shorten the Bench Walk.
         const short = params.has('e2e') ? Number(params.get('benchSeconds')) : 0;
@@ -432,13 +460,19 @@ function run(view: View) {
           renderSize: () => [view.stats().width, view.stats().height],
         });
       }
+      screens.showGraphics(graphics);
       screens.showStart();
+      if (!held && !params.has('bench')) showHome();
       installTestHooks(view, loaded, {
         player: sim.player,
         combat: () => combat!,
-        hideFigure: () => figure.hide(),
+        hideFigure: () => {
+          leaveHome();
+          figure.hide();
+        },
         graphics: () => graphics,
         stand: (pose) => {
+          leaveHome();
           sim!.place({ x: pose.x, z: pose.z, yaw: pose.yaw });
           rig!.reset();
           const eye = sim!.eye();
