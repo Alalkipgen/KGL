@@ -9,6 +9,8 @@ import { WEAPONS } from '../sim/weapons';
 const VOICES = 24;
 /** Metres at which a distant sound has faded away. */
 const HEARING = 140;
+/** A level at or below this is silence: the envelope starts here, and cannot ramp to zero. */
+const SILENT = 0.0001;
 
 interface Listener {
   x: number;
@@ -67,7 +69,7 @@ export function createAudio() {
     delay = 0,
     sweep = frequency / 3,
   ) {
-    if (voices >= VOICES) return;
+    if (!(level > SILENT) || voices >= VOICES) return;
     const at = context!.currentTime + delay;
     const source = context!.createBufferSource();
     source.buffer = noise!;
@@ -90,7 +92,7 @@ export function createAudio() {
     pan = 0,
     delay = 0,
   ) {
-    if (voices >= VOICES) return;
+    if (!(level > SILENT) || voices >= VOICES) return;
     const at = context!.currentTime + delay;
     const source = context!.createOscillator();
     source.type = type;

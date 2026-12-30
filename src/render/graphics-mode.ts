@@ -19,7 +19,7 @@ const CONCURRENT = 4;
 export const OWNER_MODEL = /^models\/(?:gear|air|props|vehicles|world)\/(\w+)\.glb$/;
 
 /**
- * A character, Weapon or prop model that fails to download leaves HD 3D with its stand-in, rather than
+ * A character, Weapon or prop model that fails to download twice leaves HD 3D with its stand-in, rather than
  * without it.
  */
 const optional = (path: string) =>
@@ -121,13 +121,15 @@ export function createHdPack(
       // The manifest may have changed, so every file is checked against it again.
       verified.clear();
       const held = new Map<string, ArrayBuffer>();
+      const queue = [...listed.files];
+      const retried = new Set<HdFile>();
       let next = 0;
       let done = 0;
       let failed = false;
       progress?.(0);
       const download = async () => {
-        while (!failed && next < listed.files.length) {
-          const entry = listed.files[next++];
+        while (!failed && next < queue.length) {
+          const entry = queue[next++];
           try {
             held.set(entry.path, await file(entry));
           } catch (error) {
@@ -136,6 +138,12 @@ export function createHdPack(
               throw error;
             }
             console.warn(error);
+            // A dropped download gets one more go, after the files still waiting.
+            if (!retried.has(entry)) {
+              retried.add(entry);
+              queue.push(entry);
+              continue;
+            }
           }
           done += entry.bytes;
           if (!failed) progress?.(done / listed.bytes);

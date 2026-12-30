@@ -18,7 +18,7 @@ import { createView, type View } from './render/view';
 import { createCameraRig, type CameraRig } from './sim/camera-rig';
 import { createCombat, seeded, type Combat, MAX_BOTS } from './sim/combat';
 import { placeCover, withCover, type Cover } from './sim/cover';
-import { EVENT } from './sim/events';
+import { EVENT, type CombatEvent } from './sim/events';
 import { clearIntent, createIntent } from './sim/intent';
 import { createAutoWalk, planRoute } from './sim/route';
 import { createSim, STEP, type Sim } from './sim/sim-loop';
@@ -178,20 +178,27 @@ function run(view: View) {
     view.render();
   };
 
+  /** One combat event for the figure, the HUD and the speakers. */
+  const hear = (event: CombatEvent) => {
+    if (!sim) return;
+    if (event.type === EVENT.shot) {
+      raised = RAISED_SECONDS;
+      fired = true;
+    }
+    hud.event(event);
+    audio.event(event, sim.player);
+  };
+
   /** Sound, effects, camera zoom and HUD after the sim has moved on by `seconds`. */
   const show = (seconds: number, eye: ReturnType<Sim['eye']>, camera: Pose) => {
     if (!combat || !sim || combat.state.status === 'off') return;
-    combatView.events(combat);
-    const { list, count } = combat.events;
-    for (let i = 0; i < count; i++) {
-      if (list[i].type === EVENT.shot) {
-        raised = RAISED_SECONDS;
-        fired = true;
-      }
-      audio.event(list[i], sim.player);
-      hud.event(list[i]);
+    // A failed effect or sound costs only itself: the frame goes on and the list is still emptied.
+    try {
+      combatView.events(combat);
+    } catch (error) {
+      reportError(error);
     }
-    combat.events.clear();
+    combat.events.drain(hear, reportError);
     const zoom = combatView.update(combat, seconds, eye, camera);
     view.setZoom(zoom);
     controls.setZoom(zoom);
