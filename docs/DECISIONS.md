@@ -20,8 +20,9 @@ line here in the same pull request as the code; replaced lines stay in git histo
   checks are still open, by the owner's call; the Exit Criteria still apply, during a full wave too.
   (2026-12-28)
 - **Fuller streets.** Up to 24 Bots at once, spaced 20 m apart where the roads allow, with up to 10, 14 or
-  20 alive on Easy, Normal or Hard; only the 8 nearest cast a real shadow in HD 3D. Why: the owner wants the
-  streets to feel fuller, and a shadow for every near Bot passed the HD triangle budget. (2026-12-30)
+  20 alive on Easy, Normal or Hard; only the 6 nearest cast a real shadow in HD 3D, and Bots farther than 20 m
+  carry the pack's simple rifle there. Why: the owner wants the streets to feel fuller, and 20 alive with every
+  near Bot's shadow and Weapon Model passed the HD triangle budget. (2026-12-30)
 - **Bots across the town.** Bots appear spread around the player, mostly ahead, patrol the streets and hunt
   only once they see or hear the player; ones left far behind move back round the player. Why: the owner's
   call, to run into Bots anywhere in Tamu rather than meet them in one crowd. (2026-12-29)
@@ -127,8 +128,14 @@ line here in the same pull request as the code; replaced lines stay in git histo
   alpha discard rather than blending. Why: round blobs looked like blocks; cards look like leaves with no
   download and no sorting. (2026-12-28)
 - **Street Things from code.** Vehicles, stalls, signs and Landmark Features are a few boxes each, built in
-  code and merged into the chunk meshes; painted signs share the Leaf Atlas. Signs carry made-up names, never
-  a real brand. Why: a lived-in street within the draw call and pack budgets. (2026-12-29)
+  code and merged into the chunk meshes; painted signs share the Leaf Atlas. Why: a lived-in street within the
+  draw call and pack budgets. (2026-12-29)
+- **Tamu shop signs.** Shop boards carry the 41 Tamu shop names the owner listed, with no logo, face or
+  number plate, and no name repeats within 45 m where another can stand in. Why: the owner's call, so the
+  streets read as Tamu; it replaces the made-up names. (2026-12-30)
+- **Home Lobby over the live street.** The start screen shows the player's figure on the market street, with
+  the title, status, Character Select and mode in the four corners, and adds no precached image. Why: the
+  owner's design. (2026-12-30)
 - **Street Detail near the camera only.** Street Things and Eaves are drawn within 100 m, by ending each
   chunk's draw range; Landmark Features always. Why: without it the market drew well over 200k
   triangles. (2026-12-29)
@@ -207,7 +214,7 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **HDR, bloom and ACES.** The frame is drawn into a half-float target with 4× multisampling; light brighter
   than white is blurred at half and quarter size and added back before ACES tone mapping. Why: sun glints,
   muzzle flashes, tracers and blasts glow without washing out textures; no add-on effect chain. (2026-12-29)
-- **Sun shadows.** A 2048² `PCFShadowMap` over 64 m, snapped to its texels, with soldiers, the 8 nearest Bots within
+- **Sun shadows.** A 2048² `PCFShadowMap` over 64 m, snapped to its texels, with soldiers, the 6 nearest Bots within
   40 m, Street Things, trees and Shadow Casters; other Bots keep a soft round shadow. Why: PCF soft shadows are
   gone from the pinned `three`, and texel snapping stops the shimmer. (2026-12-29)
 - **Shadow Casters.** Only the chunk triangles near the player are copied into the shadow pass. Why: casting

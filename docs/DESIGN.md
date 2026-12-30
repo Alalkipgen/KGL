@@ -113,6 +113,15 @@ with "First person view" on, it is first person.
 In third person, what the crosshair covers gets hit, unless a wall within 5 m of the muzzle is in the way:
 then the shot stops on that wall, and the crosshair turns into a red ×.
 
+## Home Lobby
+
+The start screen is the live town: the player's figure stands on the market street by the Spawn Point,
+facing the camera and the low sun, left of centre with room above the head, and the camera drifts slightly.
+Only the edges are shaded. Top left, the title between corner brackets, underlined in amber. Top right, the
+Graphics Mode with Offline Ready, then Settings and Credits. Bottom left, Character Select. Bottom right,
+Easy, Normal (chosen at first), Hard or Free Walk above Play. Play puts the camera back behind the player.
+The Bench Walk keeps its one Tap to Start.
+
 ## HUD
 
 - **Walk-Test Milestone.** Only Pause (top right, 48 dp) and the Offline Ready badge. Everything else is
@@ -153,8 +162,8 @@ Low-poly, flat-shaded Tamu in hazy daylight; readable at 350 m, cheap to draw.
   not.
 - **Street life,** from the owner's photos and videos: motorbikes outside shops, green tuk-tuks and yellow
   trucks loaded with sacks on the road shoulders, cows, vendors under coloured umbrellas by the market,
-  vegetables on the open stalls, painted shop name boards with made-up names, upstairs balconies, red-white
-  posts by the water. No real brand, face or number plate.
+  vegetables on the open stalls, painted shop name boards with the owner's Tamu shop names, upstairs
+  balconies, red-white posts by the water. No brand logo, face or number plate.
 - **Buildings.** 1 storey under 80 m², 1–2 storeys under 250 m², 2–3 above, picked by the stable hash;
   3.0 m per storey plus 0.1–0.4 m jitter. Walls from a palette of cream, white, pale yellow, pale green
   and timber brown.
@@ -207,8 +216,8 @@ The default look: the same town and game as Classic, lit and textured like a hig
   and tracers at the end of the barrel. The Mortar stands on the ground ahead of the figure, a little to its right. Heavy Bots carry
   the light machine gun, Marksmen the sniper rifle, Rushers the SMG, and riflemen a rifle by Bot Variant.
   Thrown Frags, Molotovs and Smokes tumble, the Molotov burning and the Smoke trailing.
-- **Character Select.** Three buttons with a portrait and name above Battle on the start screen; the chosen
-  one shows behind the menu and is kept for next time.
+- **Character Select.** Three portrait cards at the bottom left of the Home Lobby; the chosen one stands in
+  the lobby at once and is kept for next time.
 - **HD Bots.** Three looks, mixed evenly: brown camouflage with an olive helmet and a bamboo basket; green
   field camouflage with a patrol cap; dark emerald camouflage with a black helmet and mask. They aim when
   they see the player, walk, run and fall; kinds differ by size.

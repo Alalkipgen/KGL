@@ -43,6 +43,7 @@ names in [GLOSSARY.md](GLOSSARY.md).
   stand-ins until their files arrive.
 - Town Cover stands all over Tamu in both Graphics Modes, and HD 3D shows the owner's Scene Models for it,
   the loot, shield, jet, UAV and banana and tropical trees. The HD Pack is about 53 MB.
+- The start screen is the Home Lobby over the live street, and the shop boards carry Tamu shop names.
 - Next: the phone checks below, then tune Difficulty and controls from what they show.
 
 ## Phone checks waiting
@@ -78,6 +79,7 @@ Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro u
 - [ ] HD 3D Weapons look right in third and first person; muzzle flashes and blasts glow without glare
 - [ ] HD 3D runs on an iPhone 12 or newer: first-open download, no tab reload, smooth in a full wave
 - [ ] HD Bots in a full wave: do the three looks stand out from walls and ground, and stay smooth?
+- [ ] Home Lobby: nothing clips on the phone held sideways, the figure idles smoothly and the battery holds
 - [ ] Character Select: each character looks right walking, aiming, crouched, prone and falling
 - [ ] iPhone 12: a full wave with the characters does not close the tab (textures about 100 MB on the GPU)
 - [ ] Weapon Models in the hands: each sits right, aims down its sights, flashes at the barrel; switching is quick

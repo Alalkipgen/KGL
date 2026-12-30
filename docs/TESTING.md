@@ -87,6 +87,8 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
 - Gyro Look: made-up `devicemotion` events turn nothing while it is off and turn the view once it is on
   in the Settings Screen; On and the sensitivity survive a reload.
 - Context Resume: `loseContext()` shows Pause; restore and tap redraw a non-blank frame.
+- Home Lobby: Normal is chosen at first, Play starts the chosen mode, Settings and Credits come back to the
+  lobby, and the Bench Walk has only Tap to Start.
 - Classic is tested with `?hd=0`. HD 3D boots by default, four third-person views (`stand(name)` hook) stay
   within its budget, and it survives a lost context. With Classic picked in Settings nothing of the HD Pack is
   asked for; Settings downloads it, switches to HD 3D and back.
