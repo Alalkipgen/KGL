@@ -34,7 +34,7 @@ import {
   type Level,
 } from './weapons';
 
-export const MAX_BOTS = 16;
+export const MAX_BOTS = 24;
 /** The looks Bots come in, one character model each; they fight the same. */
 export const BOT_VARIANTS = ['sac', 'pla', 'nscn'] as const;
 export type BotVariant = (typeof BOT_VARIANTS)[number];
@@ -64,7 +64,7 @@ const JUMP = { speed: 3.8, gravity: 12 };
 export const SPAWN_NEAR = 35;
 export const SPAWN_FAR = 135;
 /** Where the roads allow, no Bot appears this close to another. */
-export const SPAWN_GAP = 25;
+export const SPAWN_GAP = 20;
 /** The share of spawns sent ahead of or beside the player; the rest go behind. */
 const AHEAD_SHARE = 0.65;
 /** A Bot this far off and out of view moves back into the player's surroundings. */

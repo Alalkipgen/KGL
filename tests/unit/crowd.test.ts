@@ -83,9 +83,32 @@ describe('HD Bots', () => {
     figures.update([bot({ z: 20 })], 1 / 60, CAMERA);
     expect(mesh.count).toBe(0);
     expect(mesh.visible).toBe(false);
-    const wave = Array.from({ length: MAX_BOTS }, (_, i) => bot({ x: i - 8, z: -20, kind: i % 4 }));
+    const wave = Array.from({ length: MAX_BOTS }, (_, i) => bot({ x: i - MAX_BOTS / 2, z: -20, kind: i % 4 }));
     figures.update(wave, 1 / 60, CAMERA);
     expect(mesh.count).toBe(MAX_BOTS);
+  });
+
+  it('cast real shadows from the nearest eight, the rest standing on round ones', () => {
+    const [, blobs] = figures.meshes as InstancedMesh[];
+    /** What the shadow pass would draw. */
+    const casters = () => {
+      mesh.onBeforeShadow(null!, null!, null!, null!, null!, null!, null!);
+      const count = mesh.count;
+      mesh.onAfterShadow(null!, null!, null!, null!, null!, null!, null!);
+      return count;
+    };
+    const line = (count: number) => Array.from({ length: count }, (_, i) => bot({ z: -10 - i }));
+    figures.update(line(8), 1 / 60, CAMERA);
+    expect(blobs.count).toBe(0);
+    expect(casters()).toBe(8);
+    figures.update(line(MAX_BOTS).reverse(), 1 / 60, CAMERA);
+    expect(blobs.count).toBe(MAX_BOTS - 8);
+    expect(casters()).toBe(8);
+    expect(mesh.count).toBe(MAX_BOTS);
+    // Nearest first, so those are the eight that cast.
+    const first = new Matrix4();
+    mesh.getMatrixAt(0, first);
+    expect(first.elements[14]).toBeCloseTo(-10);
   });
 
   it('leave the picture once their body is cleared', () => {
@@ -115,6 +138,16 @@ describe('HD Bot Variants', () => {
 
   const wave = (variants: readonly BotVariant[]) =>
     variants.map((variant, i) => bot({ x: i - variants.length / 2, z: -20, variant }));
+
+  it('draw a full pool across the three variants', () => {
+    figures.update(
+      wave(Array.from({ length: MAX_BOTS }, (_, i) => BOT_VARIANTS[i % BOT_VARIANTS.length])),
+      1 / 60,
+      CAMERA,
+    );
+    for (const look of looks) expect(look.count).toBe(MAX_BOTS / BOT_VARIANTS.length);
+    expect(rifles.count).toBe(MAX_BOTS);
+  });
 
   it('draw each variant with its own model, and their rifles together', () => {
     figures.update(wave(['sac', 'pla', 'nscn', 'sac', 'pla']), 1 / 60, CAMERA);

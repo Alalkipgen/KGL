@@ -19,6 +19,9 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Battle modes.** Wave Survival on Easy, Normal or Hard, beside Free Walk. It ships while Walk-Test
   checks are still open, by the owner's call; the Exit Criteria still apply, during a full wave too.
   (2026-12-28)
+- **Fuller streets.** Up to 24 Bots at once, spaced 20 m apart where the roads allow, with up to 10, 14 or
+  20 alive on Easy, Normal or Hard; only the 8 nearest cast a real shadow in HD 3D. Why: the owner wants the
+  streets to feel fuller, and a shadow for every near Bot passed the HD triangle budget. (2026-12-30)
 - **Bots across the town.** Bots appear spread around the player, mostly ahead, patrol the streets and hunt
   only once they see or hear the player; ones left far behind move back round the player. Why: the owner's
   call, to run into Bots anywhere in Tamu rather than meet them in one crowd. (2026-12-29)
@@ -177,8 +180,8 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **HDR, bloom and ACES.** The frame is drawn into a half-float target with 4× multisampling; light brighter
   than white is blurred at half and quarter size and added back before ACES tone mapping. Why: sun glints,
   muzzle flashes, tracers and blasts glow without washing out textures; no add-on effect chain. (2026-12-29)
-- **Sun shadows.** A 2048² `PCFShadowMap` over 64 m, snapped to its texels, with soldiers, Bots within 40 m,
-  Street Things, trees and Shadow Casters; farther Bots keep a soft round shadow. Why: PCF soft shadows are
+- **Sun shadows.** A 2048² `PCFShadowMap` over 64 m, snapped to its texels, with soldiers, the 8 nearest Bots within
+  40 m, Street Things, trees and Shadow Casters; other Bots keep a soft round shadow. Why: PCF soft shadows are
   gone from the pinned `three`, and texel snapping stops the shimmer. (2026-12-29)
 - **Shadow Casters.** Only the chunk triangles near the player are copied into the shadow pass. Why: casting
   whole 250 m chunks would double the triangles drawn. (2026-12-29)
@@ -196,7 +199,7 @@ line here in the same pull request as the code; replaced lines stay in git histo
   Soldier with orange helmet and arm bands, its kind tinting the jacket; textured variants keep their own
   colours, so only size tells their kinds apart. Why: the owner's models. (2026-12-30)
 - **Characters.** The Playable Characters ship as supplied; the Bot models are cut to about 7,000 triangles
-  by the HD Pack Builder, keeping all 65 joints, their weights and 1024 px textures, since up to 16 are on
+  by the HD Pack Builder, keeping all 65 joints, their weights and 1024 px textures, since up to 24 are on
   screen. The models carry no clips, so the Mixamo Rig poses them in code. Why: a full wave at 60 fps.
   (2026-12-30)
 

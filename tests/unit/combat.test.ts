@@ -145,6 +145,8 @@ describe('Wave Survival', () => {
     const wave = () => {
       const { combat, run } = fight(grid());
       combat.start('normal');
+      // No shots, so no Bot dies and unbalances the mix.
+      combat.state.autoFire = false;
       for (let t = 0; t < 200; t++) {
         run(0.1);
         combat.state.health = PLAYER_HEALTH;
@@ -432,6 +434,53 @@ describe('open-map Bots', () => {
         for (let k = 0; k < i; k++)
           expect(Math.hypot(bots[k].x - bots[i].x, bots[k].z - bots[i].z)).toBeGreaterThan(SPAWN_GAP - 0.2);
       });
+    }
+  });
+
+  it('keeps every Difficulty inside the pool', () => {
+    expect(MAX_BOTS).toBe(24);
+    for (const level of Object.values(LEVELS)) expect(level.alive).toBeLessThanOrEqual(MAX_BOTS);
+  });
+
+  /** Runs a later hard wave until `full` Bots are alive, checking each arrives clear of the rest. */
+  function fill(full: number, seed: number) {
+    const game = fight(grid(), seed);
+    const { bots, state } = game.combat;
+    game.combat.start('hard');
+    state.autoFire = false;
+    // The third wave is 22 strong, the fourth 27.
+    state.wave = full > 22 ? 3 : 2;
+    const alive = () => bots.filter((bot) => bot.alive);
+    let sent = 0;
+    for (let k = 0; k < 1500 && alive().length < full; k++) {
+      game.run(STEP * 2);
+      state.health = PLAYER_HEALTH;
+      if (state.sent === sent) continue;
+      sent = state.sent;
+      const bot = bots[sent - 1];
+      for (const other of alive())
+        if (other !== bot)
+          expect(Math.hypot(other.x - bot.x, other.z - bot.z)).toBeGreaterThan(SPAWN_GAP - 0.2);
+    }
+    // Longer than the next Bot would take, had the wave room for it.
+    for (let t = 0; t < 30; t++) {
+      game.run(0.1);
+      state.health = PLAYER_HEALTH;
+    }
+    return alive().length;
+  }
+
+  it('has 20 Bots about in a later hard wave, each arriving clear of the rest', () => {
+    for (let seed = 1; seed <= 3; seed++) expect(fill(LEVELS.hard.alive, seed)).toBe(20);
+  });
+
+  it('can fill the whole pool with well spaced Bots', () => {
+    const { alive } = LEVELS.hard;
+    LEVELS.hard.alive = MAX_BOTS;
+    try {
+      expect(fill(MAX_BOTS, 1)).toBe(MAX_BOTS);
+    } finally {
+      LEVELS.hard.alive = alive;
     }
   });
 
