@@ -1,9 +1,9 @@
 /**
- * Painted signs, drawn with the phone's own Burmese font into the lower half of the atlas: the market
- * gate's name, the town's welcome sign and fictional shop names. Without a canvas they stay plain boards.
+ * Painted signs, drawn with the phone's own Burmese font below the leaves in the atlas: the market gate's
+ * name, the town's welcome sign and the names of real Tamu shops. Without a canvas they stay plain boards.
  */
 export const ATLAS_WIDTH = 512;
-export const ATLAS_HEIGHT = 512;
+export const ATLAS_HEIGHT = 1024;
 
 export interface SignSlot {
   x: number;
@@ -15,30 +15,92 @@ export interface SignSlot {
   ink: string;
 }
 
-const shop = (i: number, text: string, back: string, ink: string): SignSlot => ({
-  x: (i % 2) * 256,
-  y: 384 + Math.floor(i / 2) * 32,
-  w: 256,
-  h: 32,
-  text,
-  back,
-  ink,
-});
+/** Board and lettering colours as painted on Myanmar shop fronts, each pair far apart in lightness. */
+const PAINT = {
+  red: ['#b3261e', '#fff4d6'],
+  crimson: ['#a31621', '#ffd54a'],
+  maroon: ['#6e1423', '#ffd86b'],
+  gold: ['#e6b93a', '#5a0f0f'],
+  orange: ['#e8782a', '#2b1406'],
+  brown: ['#5e3418', '#ffe7ad'],
+  cream: ['#f3e8c8', '#5a2a0c'],
+  white: ['#f4f2ea', '#b3261e'],
+  mint: ['#f2f0e8', '#14612f'],
+  paper: ['#f4f4f0', '#153a8a'],
+  green: ['#1f6b43', '#fff8e0'],
+  teal: ['#0f6466', '#ffffff'],
+  blue: ['#1f4e9c', '#ffffff'],
+  sky: ['#1565c0', '#ffe44d'],
+  navy: ['#14213d', '#ffcf4a'],
+  purple: ['#4b2373', '#ffffff'],
+  pink: ['#f6c4d8', '#6b1040'],
+  black: ['#1b1b1b', '#ffd23a'],
+  night: ['#161616', '#ff8fc4'],
+} as const;
+
+/** In the order of the sign's name number; the owner lists them. */
+const SHOPS: readonly (readonly [string, keyof typeof PAINT])[] = [
+  ['တမူးမြို့မစျေး', 'green'],
+  ['နန်းဖာလုံ ဈေး', 'maroon'],
+  ['Sweet tea shop', 'brown'],
+  ['ပန်းသတင်း ကဖေး', 'pink'],
+  ['Htun Star Cafe', 'black'],
+  ['အာရုဏ်သစ် ကဖေး', 'orange'],
+  ['Tea Empire', 'cream'],
+  ['Jasmine-2 Restaurant', 'mint'],
+  ['ရေကမ္ဘာ', 'sky'],
+  ['Shwe Eain Mat', 'gold'],
+  ['Tamu', 'navy'],
+  ['Paradise', 'teal'],
+  ['Lamataw Restaurant', 'red'],
+  ['ဇွဲမာန်', 'white'],
+  ['Phone Station mobile', 'blue'],
+  ['FAMOUS - Mobile', 'crimson'],
+  ['Ye Htut Phone Shop', 'paper'],
+  ['CHAMPION', 'black'],
+  ['Zeyar Tun Mobile', 'green'],
+  ['ဘာဘူ ဆန်ဆိုင်', 'cream'],
+  ['Ko Aung Naing Store', 'navy'],
+  ['မစမ်း ကုန်စုံဆိုင်', 'red'],
+  ['UU Kam Mung & Daw Htwe Store', 'mint'],
+  ['ဦးအာရ်ဂျွန်း ကုန်စုံဆိုင်', 'blue'],
+  ['နဒီဦး စတိုး', 'purple'],
+  ['nu nu wai', 'pink'],
+  ['Kaung Htet Tar', 'teal'],
+  ['SHWE LUCK MOE', 'maroon'],
+  ['ဦးချစ်ဝင်း', 'paper'],
+  ['Superfashion shop', 'night'],
+  ['Galaxy Fashion', 'navy'],
+  ['ကိုရာမူး (အထည်ဆိုင်)', 'purple'],
+  ['Tourist', 'orange'],
+  ['နီလာဝင်း ရွှေဆိုင်', 'crimson'],
+  ['Shwe Linn Yone', 'gold'],
+  ['အောင်ရွှေဆိုင်', 'maroon'],
+  ['ရွှေညီကို', 'red'],
+  ['မြတ်အကယ်ဒမီ ရွှေဆိုင်', 'gold'],
+  ['SMK Electronic', 'white'],
+  ['HeinZayar Second House', 'brown'],
+  ['Sangpi', 'sky'],
+];
+
+/** Shop boards in two columns below the welcome sign. */
+const BOARD = { width: 256, height: 30, top: 384 };
 
 export const SIGN = {
   gate: { x: 0, y: 256, w: 512, h: 64, text: 'မြို့နယ်စည်ပင်သာယာဈေး တမူးမြို့', back: '#1f6b43', ink: '#fff3c4' },
   welcome: { x: 0, y: 320, w: 512, h: 64, text: 'တမူးမြို့ မှ လှိုက်လှဲစွာကြိုဆိုပါ၏', back: '#146c3c', ink: '#ffe27a' },
-  /** In the order of SHOP_NAMES; none is a real business. */
-  shops: [
-    shop(0, 'ရွှေစင် ကုန်စုံဆိုင်', '#b3261e', '#fff4d6'),
-    shop(1, 'မေတ္တာ ဆေးဆိုင်', '#f2f0e8', '#1e6b3a'),
-    shop(2, 'ပန်းခရေ လက်ဖက်ရည်', '#6b3f1f', '#ffe7ad'),
-    shop(3, 'နွေဦး ဖုန်းဆိုင်', '#1f4e9c', '#ffffff'),
-    shop(4, 'သီတာ အထည်ဆိုင်', '#8a2f6b', '#ffe9f4'),
-    shop(5, 'အောင်ဇေယျ စက်ပြင်', '#222222', '#ffd23a'),
-    shop(6, 'HILL VIEW CAFE', '#e6c34a', '#3a2412'),
-    shop(7, 'ချမ်းမြေ့ ထမင်းဆိုင်', '#2e7d4f', '#fffbe8'),
-  ],
+  /** By name number. */
+  shops: SHOPS.map(
+    ([text, paint], i): SignSlot => ({
+      x: (i % 2) * BOARD.width,
+      y: BOARD.top + Math.floor(i / 2) * BOARD.height,
+      w: BOARD.width,
+      h: BOARD.height,
+      text,
+      back: PAINT[paint][0],
+      ink: PAINT[paint][1],
+    }),
+  ),
 } satisfies { gate: SignSlot; welcome: SignSlot; shops: SignSlot[] };
 
 /** u0, v0 (top left) and u1, v1 of a slot, half a texel in. */

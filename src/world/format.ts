@@ -80,11 +80,15 @@ export const PROP = {
   shopSign: 15,
   balcony: 16,
   goods: 17,
+  /** A shop sign mounted above an awning. */
+  shopSignHigh: 18,
 } as const;
 /** Kinds with a heading and a variant in place of a scale and tint. */
 export const FIRST_STREET_THING = PROP.bike;
-/** Painted shop names, in the atlas's order; a shop sign's variant is the name × 32 plus its width × 4. */
-export const SHOP_NAMES = 8;
+/** Painted shop names, in the atlas's order; a shop sign's variant is the name × 4 plus its width's place. */
+export const SHOP_NAMES = 41;
+/** Metres a shop sign can be across. */
+export const SHOP_SIGN_WIDTHS = [2.2, 2.9, 3.6, 4.3] as const;
 /** Road widths in metres, by class (DESIGN.md › Visual style). */
 export const ROAD_WIDTHS: Record<RoadClass, number> = {
   primary: 8,

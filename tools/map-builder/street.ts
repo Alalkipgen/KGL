@@ -7,7 +7,7 @@ import { inCore } from '../../src/geo/areas.ts';
 import { lonLatToXZ, type Point } from '../../src/geo/projection.ts';
 import { pointInRing } from '../../src/geo/rings.ts';
 import { distanceToSegment } from '../../src/geo/segments.ts';
-import { PROP, ROAD_WIDTHS, SHOP_NAMES } from '../../src/world/format.ts';
+import { PROP, ROAD_WIDTHS, SHOP_NAMES, SHOP_SIGN_WIDTHS } from '../../src/world/format.ts';
 import { frontWall, marketStalls, shopAwning, type Front } from './details.ts';
 import type { Footprint } from './footprints.ts';
 import { fnv1a } from './hash.ts';
@@ -37,6 +37,34 @@ const TRAFFIC = ['primary', 'secondary', 'tertiary'] as const;
 const SHOP_ROAD = 11;
 const SPAWN_CLEARANCE = 3;
 const PAINTS = 6;
+/** Metres within which no two shop signs carry the same name. */
+export const SIGN_SPACING = 45;
+
+/**
+ * Names each shop sign: the first from `start` that no sign within `SIGN_SPACING` carries, or, where every
+ * name is taken, the one whose nearest sign is farthest.
+ */
+export function shopNames() {
+  const placed = createSpatialHash<{ x: number; z: number; name: number }>(SIGN_SPACING);
+  const nearest = new Float64Array(SHOP_NAMES);
+  return (x: number, z: number, start: number) => {
+    nearest.fill(Infinity);
+    for (const sign of placed.query(boxOf([[x, z]], SIGN_SPACING))) {
+      nearest[sign.name] = Math.min(nearest[sign.name], Math.hypot(sign.x - x, sign.z - z));
+    }
+    let name = start;
+    for (let offset = 0; offset < SHOP_NAMES; offset++) {
+      const candidate = (start + offset) % SHOP_NAMES;
+      if (nearest[candidate] > nearest[name]) name = candidate;
+      if (nearest[candidate] > SIGN_SPACING) {
+        name = candidate;
+        break;
+      }
+    }
+    placed.insert(boxOf([[x, z]]), { x, z, name });
+    return name;
+  };
+}
 
 /** A value from 0 to 1 that depends only on the key. */
 function unit(key: string): number {
@@ -122,6 +150,7 @@ export function placeStreet(input: StreetInput): Prop[] {
   }
 
   // Shop fronts: a painted name or a balcony, and motorbikes parked outside.
+  const nameSign = shopNames();
   for (const footprint of footprints) {
     const { id, style, neutral, height, roof } = footprint;
     if (style || neutral || roof === 'stupa') continue;
@@ -139,9 +168,10 @@ export function placeStreet(input: StreetInput): Prop[] {
       add(PROP.balcony, x, z, heading, Math.round(Math.min(length - 0.6, 6) * 4));
     } else if (unit(`sign ${id}`) < 0.6 && (!awning || height >= 3.2)) {
       const [x, z] = at(length / 2, 0.06);
-      const name = Math.floor(unit(`name ${id}`) * SHOP_NAMES);
-      const width = Math.round(Math.min(length - 0.5, 4.5) * 2);
-      add(PROP.shopSign, x, z, heading, name * 32 + (awning ? 16 : 0) + width);
+      const name = nameSign(x, z, Math.floor(unit(`name ${id}`) * SHOP_NAMES));
+      // The widest that leaves a margin at the ends of the front.
+      const size = SHOP_SIGN_WIDTHS.findLastIndex((width) => width <= length - 0.5);
+      add(awning ? PROP.shopSignHigh : PROP.shopSign, x, z, heading, name * 4 + Math.max(0, size));
     }
     if (unit(`bikes ${id}`) >= 0.08) continue;
     const count = 1 + Math.floor(unit(`many ${id}`) * 2.5);

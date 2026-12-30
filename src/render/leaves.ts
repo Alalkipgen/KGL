@@ -1,17 +1,20 @@
 /**
  * The leaf atlas the plants' cards are cut from, drawn in code so nothing has to be downloaded: clusters
  * of small leaves, big leaves, bamboo sprays, a palm frond and a banana leaf. RGB tints the card's
- * vertex colour (0.5 leaves it as it is) and alpha cuts out the shape. The lower half holds painted signs.
+ * vertex colour (0.5 leaves it as it is) and alpha cuts out the shape. Below the leaves are painted signs.
  */
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat } from 'three';
 import { ATLAS_HEIGHT, ATLAS_WIDTH, drawSigns } from './signs';
 
 export const CELL = { broad: 0, large: 1, bamboo: 2, frond: 3, banana: 4 } as const;
 export const COLUMNS = 4;
-export const ROWS = 4;
 const SIZE = 128;
 const WIDTH = ATLAS_WIDTH;
 const HEIGHT = ATLAS_HEIGHT;
+/** Cell rows in the atlas's height, so a cell's v is its row plus the share of it, over this. */
+export const ROWS = HEIGHT / SIZE;
+/** Texel rows at the top that hold leaf cells; signs fill the rest. */
+const LEAF_HEIGHT = 2 * SIZE;
 /** Alpha the shader cuts at; mips keep the share of texels above it. */
 export const CUT = 0.5;
 
@@ -138,9 +141,9 @@ function draw(): Uint8Array {
   return data;
 }
 
-/** Share of leaf texels (the upper half) the shader would keep, after scaling alpha by `by`. */
+/** Share of leaf texels (the top rows) the shader would keep, after scaling alpha by `by`. */
 function coverage(data: Uint8Array, by = 1): number {
-  const end = Math.max(4, data.length / 2);
+  const end = Math.max(4, Math.floor((data.length * LEAF_HEIGHT) / HEIGHT / 4) * 4);
   let kept = 0;
   for (let i = 3; i < end; i += 4) if ((data[i] / 255) * by >= CUT) kept++;
   return kept / (end / 4);
