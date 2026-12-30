@@ -17,6 +17,8 @@ export interface ScreenActions {
   /** Ends the battle or walk and goes back to the start screen. */
   menu: () => void;
   settings: Node[];
+  /** Called when the Settings or Credits Screen opens over another screen, and when it closes. */
+  coverChanged: () => void;
   /** Opens the button layout editor, then calls `done`; only on touch screens. */
   customize?: (done: () => void) => void;
   /** The Bench Walk has one Tap to Start and nothing else to choose. */
@@ -40,6 +42,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     returnTo = start.hidden ? pause : start;
     returnTo.hidden = true;
     next.hidden = false;
+    actions.coverChanged();
   };
   const backButton = (from: () => HTMLElement) =>
     el('button', {
@@ -47,6 +50,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
       onClick: () => {
         from().hidden = true;
         returnTo.hidden = false;
+        actions.coverChanged();
       },
     });
   const row = (...children: Node[]) => el('div', { class: 'row' }, ...children);
@@ -236,6 +240,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
 
   return {
     showCharacters,
+    /** Whether the start screen is out of sight, as under the Settings or Credits Screen. */
+    lobbyCovered: () => start.hidden,
     /** The Graphics Mode drawing, for the Home Lobby's status. */
     showGraphics(mode: GraphicsMode) {
       graphics = mode;

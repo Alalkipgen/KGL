@@ -1,6 +1,15 @@
 import { PerspectiveCamera, Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
-import { ACROSS, HEAD, HEADROOM, LENS, STAGE, lobbyCamera, lobbyFigure } from '../../src/render/lobby';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  ACROSS,
+  HEAD,
+  HEADROOM,
+  LENS,
+  STAGE,
+  lobbyAspect,
+  lobbyCamera,
+  lobbyFigure,
+} from '../../src/render/lobby';
 
 /** Where a spot at this height over the figure lands, each from 0 at the left or top edge. */
 function seen(aspect: number, height: number, seconds = 0) {
@@ -38,8 +47,36 @@ describe('the Home Lobby camera', () => {
     const out = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
     for (let seconds = 0; seconds < 60; seconds += 5) {
       const camera = lobbyCamera(2.2, seconds, out);
-      const ahead = -Math.sin(figure.yaw) * (camera.x - figure.x) - Math.cos(figure.yaw) * (camera.z - figure.z);
+      const ahead =
+        -Math.sin(figure.yaw) * (camera.x - figure.x) - Math.cos(figure.yaw) * (camera.z - figure.z);
       expect(ahead).toBeGreaterThan(3);
     }
+  });
+});
+
+describe('the Home Lobby guards', () => {
+  afterEach(() => {
+    vi.doUnmock('../../src/sim/weapons');
+    vi.resetModules();
+  });
+
+  it('frames nothing while the screen measures nothing, as during a rotation', () => {
+    for (const [width, height] of [
+      [0, 412],
+      [915, 0],
+      [0, 0],
+      [-1, 412],
+    ]) {
+      expect(lobbyAspect(width, height)).toBeUndefined();
+    }
+    expect(lobbyAspect(915, 412)).toBeCloseTo(915 / 412);
+  });
+
+  it("puts a Weapon in the figure's hands, even were the rifle renamed", async () => {
+    expect(lobbyFigure().weapon).toBeGreaterThanOrEqual(0);
+    vi.resetModules();
+    vi.doMock('../../src/sim/weapons', () => ({ WEAPONS: [{ name: 'Pistol' }] }));
+    const renamed = await import('../../src/render/lobby');
+    expect(renamed.lobbyFigure().weapon).toBe(0);
   });
 });

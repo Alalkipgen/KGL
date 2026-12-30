@@ -316,8 +316,11 @@ reloads the page.
   (the HD 3D code is precached; its assets are not),
   `clientsClaim: true`, `navigateFallbackDenylist: [/^\/ci\//]`. Other navigations, such as `/?debug=1`,
   open `index.html` offline.
-- Update Prompt: Update sends skip-waiting and reloads that page on `controllerchange`; no other page or
-  tab reloads on its own.
+- Update Prompt: the page looks for a new version on load and each time it comes back into view. Applying it
+  sends skip-waiting and reloads once on `controllerchange`. On the Home Lobby that happens by itself; during
+  play and Pause only the Update tap does it, and otherwise the return to the lobby.
+- `public/_headers` (Cloudflare Pages): `sw.js`, the app shell and the manifest revalidate; `/assets/*` is
+  immutable for a year.
 - Manifest: `name` Kuki Galhang, `short_name` KGL, `display: fullscreen`, `orientation: landscape`, icons
   192 and 512 plus maskable.
 - `public/404.html` turns off Cloudflare Pages' single-page fallback.

@@ -51,8 +51,8 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
 ### `build`
 
 - Every file in `dist/` is in the Workbox precache manifest in `dist/sw.js`, except `sw.js`, the Workbox
-  runtime, `404.html` and `/ci/`; a file skipped for size fails the job (Workbox only warns). A build
-  without the World Pack fails.
+  runtime, `404.html`, `_headers` and `/ci/`; a file skipped for size fails the job (Workbox only warns). A
+  build without the World Pack or `_headers` fails.
 - Budgets from AGENTS.md: precache total ≤ 7 MB, each pack within its limit (from World Pack on), JavaScript ≤ 300 KB gzip,
   `dist/404.html` present.
 - HD Pack: not precached, ≤ 60 MB in all, each file under 25 MiB, textures ≤ 215 MB on the GPU (KTX2 at
@@ -112,8 +112,9 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
 HD 3D, the default, is checked the same way: after the first open has downloaded the HD Pack, a reload with
 the server gone must start in HD 3D.
 
-The same job proves the Update Prompt: a changed `sw.js` in a copy of `dist/` shows Update, nothing
-reloads until the tap, and the tap reloads into the new version.
+The same job proves the Update Prompt with a changed `sw.js` in a copy of `dist/`: on the Home Lobby the new
+version applies itself with one reload; during play and Pause nothing reloads until the Update tap or the
+return to the lobby.
 
 ### `deploy`
 

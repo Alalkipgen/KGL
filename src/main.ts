@@ -9,7 +9,7 @@ import { createHdPack, graphicsMode, type GraphicsMode } from './render/graphics
 import { createCombatView } from './render/combat-view';
 import { coverMesh } from './render/cover-shapes';
 import { createBlobShadows } from './render/figure';
-import { LENS, lobbyCamera, lobbyFigure } from './render/lobby';
+import { LENS, lobbyAspect, lobbyCamera, lobbyFigure } from './render/lobby';
 import { createLoop } from './render/loop';
 import { createPlayerModel, type PlayerModel } from './render/player';
 import type { Swapped } from './render/swap';
@@ -139,23 +139,36 @@ function run(view: View) {
   const homeFigure = lobbyFigure();
   const homeCamera: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
   const frameHome = (seconds: number) => {
+    const aspect = lobbyAspect(canvas.clientWidth, canvas.clientHeight);
+    if (aspect === undefined) return;
     drift += seconds;
     view.setLens(LENS);
-    view.setPose(lobbyCamera(canvas.clientWidth / canvas.clientHeight, drift, homeCamera));
+    view.setPose(lobbyCamera(aspect, drift, homeCamera));
     figure.update(homeFigure, seconds);
     view.render();
   };
   const homeLoop = createLoop((elapsed) => frameHome(elapsed / 1000));
+  /** The player is on the Home Lobby itself: not in play or paused, and no menu over it. */
+  const onHomeLobby = () => home && !screens.lobbyCovered();
+  /**
+   * Runs the lobby live only while it is seen, sparing the battery and the GPU: a menu over it leaves the
+   * last frame behind. Back on the lobby, a waiting version is let in.
+   */
+  const lobbyChanged = () => {
+    // Tests draw the lobby only when something changes: software WebGL is too slow to run it live.
+    if (onHomeLobby() && !document.hidden && !contextLost && !params.has('e2e')) homeLoop.start();
+    else homeLoop.stop();
+    updates.homeShown();
+  };
   const showHome = () => {
     home = true;
     frameHome(0);
-    // Tests draw the lobby only when something changes: software WebGL is too slow to run it live.
-    if (!params.has('e2e')) homeLoop.start();
+    lobbyChanged();
   };
   const leaveHome = () => {
     if (!home) return;
     home = false;
-    homeLoop.stop();
+    lobbyChanged();
     view.setLens(0);
   };
   /** Draws the current view again while nothing is being played. */
@@ -317,6 +330,7 @@ function run(view: View) {
     resume: play,
     pause,
     menu,
+    coverChanged: () => lobbyChanged(),
     bench: params.has('bench'),
     customize: matchMedia('(pointer: coarse)').matches ? (done) => hud.edit(done) : undefined,
     settings: settingsRows(settings, applySettings, matchMedia('(pointer: coarse)').matches, ask, {
@@ -334,7 +348,10 @@ function run(view: View) {
   });
 
   document.addEventListener('keydown', (event) => event.key === 'Escape' && pause());
-  document.addEventListener('visibilitychange', () => document.hidden && pause());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pause();
+    lobbyChanged();
+  });
   // In a browser tab the back gesture first leaves fullscreen without touching history.
   document.addEventListener('fullscreenchange', () => !document.fullscreenElement && pause());
   document.addEventListener('contextmenu', (event) => event.preventDefault());
@@ -345,11 +362,13 @@ function run(view: View) {
       bench?.contextLost();
       pause();
       screens.showContextLost(true);
+      lobbyChanged();
     },
     () => {
       contextLost = false;
       screens.showContextLost(false);
       view.render();
+      lobbyChanged();
     },
   );
 
@@ -387,9 +406,10 @@ function run(view: View) {
       look: () => look?.(),
     });
   }
-  startServiceWorker({
+  const updates = startServiceWorker({
     onUpdate: screens.showUpdate,
     onOfflineReady: screens.showOfflineReady,
+    isOnHomeLobby: onHomeLobby,
   });
   /** Swaps in HD 3D, downloading the HD Pack first if needed. Classic stays when that fails. */
   const enterHd = async (loaded: WorldData, swaps: readonly Swapped[], cover: readonly Cover[]) => {

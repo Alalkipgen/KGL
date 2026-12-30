@@ -32,7 +32,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Back Guard | `pushState` entry made after Tap to Start; the Android back gesture opens Pause instead of leaving | `src/ui/` |
 | Pause | Overlay for back gesture, Esc, hidden page and context loss: Resume, Credits Screen, Update Prompt | `src/ui/` |
 | Offline Ready | Badge shown once the precache is complete and `navigator.storage.persist()` was asked | `src/ui/` |
-| Update Prompt | `registerType: 'prompt'`: a new version waits until the player taps Update on Tap to Start or Pause | `src/ui/` |
+| Update Prompt | `registerType: 'prompt'`: a new version applies itself on the Home Lobby; during play it waits for the Update tap on Pause or the way back | `src/ui/` |
 | Credits Screen | Offline ODbL attribution and third-party licences | `src/ui/` |
 | Debug HUD | `?debug=1` overlay refreshed at 4 Hz: frame times, draw calls, triangles, render size, GPU, lat/lon, Look Probe, recent errors | `src/ui/` |
 | Look Probe | Debug HUD line naming the building in the crosshair (id, height) through `WorldQuery.raycast` | `src/ui/` |

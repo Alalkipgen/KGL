@@ -260,6 +260,10 @@ line here in the same pull request as the code; replaced lines stay in git histo
 
 ## PWA and hosting
 
+- **A new version applies itself on the Home Lobby only.** During play and Pause it waits for the Update tap
+  or the way back to the lobby, and the service worker never skips waiting on its own. `public/_headers` makes
+  the app shell and service worker revalidate and lets hashed assets be kept for a year. Why: phones stayed on
+  old versions, and a mid-match switch could mix old and new files. (2026-12-30)
 - **Cloudflare Pages.** `registerType: 'prompt'` (an update never reloads mid-game),
   `navigator.storage.persist()`, `public/404.html` (no single-page fallback for missing packs), Workbox
   `globPatterns` that include every pack type. (2026-12-28)

@@ -13,9 +13,10 @@ const PACK_LIMITS = [
   ['packs/ground.webp', 'Ground Raster', 1_500_000],
 ];
 const PACKS = [...PACK_LIMITS.map(([file]) => file), 'packs/packs.json'];
-// Served from the network only: the service worker itself, the 404 page, CI screenshots and the HD Pack,
-// which has its own budget and is downloaded into the Cache API when HD 3D first starts.
-const NOT_PRECACHED = [/^sw\.js$/, /^workbox-[\w-]+\.js$/, /^404\.html$/, /^ci\//, /^hd-pack\//];
+// Never precached: the service worker itself, the 404 page, the Cloudflare Pages header rules, CI
+// screenshots and the HD Pack, which has its own budget and is downloaded into the Cache API when HD 3D
+// first starts.
+const NOT_PRECACHED = [/^sw\.js$/, /^workbox-[\w-]+\.js$/, /^404\.html$/, /^_headers$/, /^ci\//, /^hd-pack\//];
 const HD_DIR = 'hd-pack/v2/';
 const HD_LIMIT = 60_000_000;
 // Cloudflare Pages Free refuses files of 25 MiB or more.
@@ -87,6 +88,9 @@ for (const file of files) {
   } else if (size(file) > FILE_LIMIT) problems.push(`${file} is larger than 8 MiB`);
 }
 if (!existsSync(join(DIST, '404.html'))) problems.push('404.html is missing');
+// Without it a refresh can be answered with a stale app shell or service worker.
+if (!existsSync(join(DIST, '_headers'))) problems.push('_headers is missing');
+if (precached.has('_headers')) problems.push('_headers is precached');
 // Without the packs the game stops at "The map could not be loaded".
 for (const pack of PACKS) {
   if (!precached.has(pack)) problems.push(`${pack} is missing; run npm run map before the build`);
