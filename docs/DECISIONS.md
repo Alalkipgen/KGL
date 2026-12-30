@@ -162,8 +162,10 @@ line here in the same pull request as the code; replaced lines stay in git histo
   would save about 50 MB if an iPhone runs short. (2026-12-30)
 - **The owner's Weapon Models.** HD 3D shows the Weapon and throwable models the owner made with Tripo3D,
   not CC0, cut by the HD Pack Builder to about 2,500 triangles for side arms and the knife, 5,000 for long
-  Weapons and 1,400 for throwables, with 1024 px textures on firearms and 512 px on throwables. A Weapon
-  without one keeps the pack's simple model. Why: the owner wants their own Weapons in hand. (2026-12-30)
+  Weapons and 1,400 for throwables, with 1024 px textures on firearms and 512 px on throwables. A model
+  exported in parts is joined into one mesh with one texture atlas and keeps about 12,000 triangles, as it
+  tears below that. A Weapon without a model keeps the pack's simple one. Why: the owner wants their own
+  Weapons in hand. (2026-12-30)
 - **Texture budget raised for the Weapon Models.** From 175 to 200 MB decoded: the Weapon in hand keeps
   1024 px maps, about 17 MB, and the Bots' Weapons and throwables 256 px copies, about 1 MB each. Why: the
   held Weapon fills the view; dropping it to 512 px would give back about 13 MB if an iPhone runs short.

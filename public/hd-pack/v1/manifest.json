@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "bytes": 33495584,
+  "bytes": 35080536,
   "files": [
     {
       "path": "LICENSES.txt",
-      "bytes": 2945,
-      "sha256": "dbc38399ba9d22734df756dc21a31b443bb8a3513176d5ad5d41a826c95bd3e1"
+      "bytes": 2969,
+      "sha256": "90694d07bfd616cbfa5ce7bafd7c861ca7ba80cb292e740f576df675e34474a9"
     },
     {
       "path": "models/bot-rifle.glb",
@@ -111,6 +111,11 @@
       "path": "models/weapons/Pistol.glb",
       "bytes": 711268,
       "sha256": "975dd000639d70a19268dd9dde285dc1809619934c175ec89933c28d02a2037e"
+    },
+    {
+      "path": "models/weapons/RPG.glb",
+      "bytes": 1584928,
+      "sha256": "d2bd83e9d5f432ae7f21deee7f24ca789668937c317c9ab9d42bad612051cea7"
     },
     {
       "path": "models/weapons/SMG.glb",

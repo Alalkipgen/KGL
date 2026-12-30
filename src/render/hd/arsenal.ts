@@ -73,6 +73,11 @@ export const ARSENAL: Readonly<Record<string, Fit>> = {
   G3: { size: 1.02, faces: 1, grip: [-0.165, 0.115], muzzle: [0.5, 0.175], fore: [0.17, 0.165], sight: 0.25 },
   LMG: { size: 1.04, faces: -1, grip: [0.17, 0.15], muzzle: [-0.5, 0.223], fore: [-0.14, 0.15], sight: 0.295 },
   Sniper: { size: 1.12, faces: 1, grip: [-0.21, 0.11], muzzle: [0.5, 0.148], fore: [0.07, 0.11], sight: 0.235 },
+  // Held as it is, the RPG would hide a third of the screen.
+  RPG: {
+    size: 1.2, faces: -1, grip: [-0.16, 0.085], muzzle: [-0.5, 0.205], fore: [-0.33, 0.14], sight: 0.37,
+    view: { scale: 0.7, at: [0.04, -0.04, -0.1] },
+  },
   Mortar: {
     size: 0.85, stands: true, faces: -1, grip: [0.25, 0], muzzle: [-0.27, 0.97], fore: [0.08, 0.35],
     view: { scale: 0.45, at: [0, -0.2, -0.08] },
@@ -80,7 +85,6 @@ export const ARSENAL: Readonly<Record<string, Fit>> = {
   // Not supplied yet: fitted like their nearest kin, to check against the file when it comes.
   M4: { size: 0.82, faces: 1, grip: [-0.185, 0.19], muzzle: [0.495, 0.258], fore: [0.13, 0.235], sight: 0.33 },
   AK: { size: 0.88, faces: 1, grip: [-0.195, 0.16], muzzle: [0.5, 0.232], fore: [0.12, 0.205], sight: 0.29 },
-  RPG: { size: 1.2, faces: 1, grip: [0, 0.08], muzzle: [0.5, 0.15], fore: [0.2, 0.1], sight: 0.25 },
   MA1: { size: 0.94, faces: 1, grip: [-0.195, 0.16], muzzle: [0.5, 0.232], fore: [0.12, 0.205], sight: 0.29 },
   Frag: { size: 0.1, stands: true, faces: 1, grip: [0, 0.5], muzzle: [0, 1] },
   Molotov: { size: 0.24, stands: true, faces: 1, grip: [0, 0.5], muzzle: [0, 1] },

@@ -426,8 +426,9 @@ export function createViewModel() {
           part.hands.geometry = handsFor(weapon.name, gun.view?.scale ? undefined : gun.fore);
         }
       }
-      // Aiming brings the model's own sights to just under the middle of the screen.
-      const aimY = gun?.sight === undefined ? SIGHTS.y : -gun.sight - 0.008;
+      // Aiming brings the model's own sights to just under the middle of the screen, however the view holds it.
+      const [size, lifted] = [gun?.view?.scale ?? 1, gun?.view?.at?.[1] ?? 0];
+      const aimY = gun?.sight === undefined ? SIGHTS.y : -gun.sight * size - lifted - 0.008;
       const carried = sprint * (1 - aimed);
       rig.position.set(
         HIP.x + (SIGHTS.x - HIP.x) * aimed + Math.sin(bob) * 0.009 * sway * calm - slash * 0.22,
