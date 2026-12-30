@@ -148,7 +148,7 @@ export interface Level {
 
 // prettier-ignore
 export const LEVELS: Record<Difficulty, Level> = {
-  easy: { bots: 4, more: 2, alive: 6, health: 60, damage: 4, interval: 1.3, accuracy: 0.35, reaction: 1.3, speed: 2.6, assist: 0.07, regen: 8, calm: 4, raid: 75, raidFrom: 4 },
-  normal: { bots: 6, more: 2, alive: 9, health: 100, damage: 7, interval: 0.95, accuracy: 0.48, reaction: 0.85, speed: 3.1, assist: 0.045, regen: 4, calm: 6, raid: 55, raidFrom: 3 },
-  hard: { bots: 8, more: 3, alive: 14, health: 125, damage: 10, interval: 0.7, accuracy: 0.62, reaction: 0.45, speed: 3.7, assist: 0.02, regen: 0, calm: 0, raid: 38, raidFrom: 2 },
+  easy: { bots: 8, more: 3, alive: 10, health: 60, damage: 4, interval: 1.3, accuracy: 0.35, reaction: 1.3, speed: 2.6, assist: 0.07, regen: 8, calm: 4, raid: 75, raidFrom: 4 },
+  normal: { bots: 10, more: 4, alive: 14, health: 100, damage: 7, interval: 0.95, accuracy: 0.48, reaction: 0.85, speed: 3.1, assist: 0.045, regen: 4, calm: 6, raid: 55, raidFrom: 3 },
+  hard: { bots: 12, more: 5, alive: 20, health: 125, damage: 10, interval: 0.7, accuracy: 0.62, reaction: 0.45, speed: 3.7, assist: 0.02, regen: 0, calm: 0, raid: 38, raidFrom: 2 },
 };

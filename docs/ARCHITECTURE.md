@@ -144,7 +144,7 @@ shots use `WorldQuery.raycast`; smoke and Shield Walls also block them.
 
 Bots are spread over the streets rather than sent at the player:
 
-- **Spawning.** 35–135 m from the player, never near a Neutral Site. A node 25 m or more from every other Bot
+- **Spawning.** 35–135 m from the player, never near a Neutral Site. A node 20 m or more from every other Bot
   wins first, then one out of sight, then the wanted side: about 65 % ahead of or beside where the player
   walks or faces, the rest behind.
 - **Patrol.** A new Bot roams node to node at an easy pace, without doubling back where there is a choice, and
@@ -288,8 +288,8 @@ reloads the page.
 - **HD Bots** (`hd/crowd.ts`) replace the Classic Bots with one `InstancedMesh` per Bot Variant: each Bot has
   its own `SkeletonUtils` copy of the skeleton, sharing geometry and textures, its bone matrices one row of a
   float `DataTexture` that the patched model material skins from, and each Weapon carried is one more
-  instanced mesh placed from each right hand. Bots within 40 m cast sun shadows; farther ones get a round
-  shadow from another instanced mesh. The sim gives each new Bot the variant fewest Bots in play wear,
+  instanced mesh placed from each right hand. The 8 nearest Bots in view within 40 m cast sun shadows; the
+  others get a round shadow from another instanced mesh. The sim gives each new Bot the variant fewest Bots in play wear,
   without touching its random numbers.
 - **Effects.** A point light flashes at the muzzle or blast (`hd/flash.ts`). Muzzle flames (`muzzle-flame.ts`,
   both modes), tracers and blasts are fire-coloured and partly cover what is behind, so they stay orange; HD 3D

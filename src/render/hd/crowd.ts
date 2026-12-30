@@ -2,8 +2,8 @@
  * The Bots in HD 3D, one instanced draw per look. Each Bot Variant with a character model is posed by the
  * Mixamo Rig and keeps its own textures, the rifles drawn together in one more call. Without the model, the
  * Bot is the soldier's lighter copy, posed by the same code as the player's soldier, its kind tinting the
- * jacket. Each Bot's bone matrices fill one row of a texture that the vertex shader reads. Bots near the
- * camera cast real sun shadows; further ones get a soft round shadow instead.
+ * jacket. Each Bot's bone matrices fill one row of a texture that the vertex shader reads. Bots are drawn
+ * nearest first, and only the first few cast real sun shadows; the others get a soft round one instead.
  */
 import {
   BufferAttribute,
@@ -23,7 +23,6 @@ import {
   Quaternion,
   RGBAFormat,
   SkinnedMesh,
-  Vector2,
   Vector3,
   type Material,
   type Object3D,
@@ -48,8 +47,9 @@ const QUARTER_RATE = 70;
 const CONE = Math.cos((65 * Math.PI) / 180);
 /** Metres across the round shadow under a Bot. */
 const BLOB = 1;
-/** Bots within this many metres cast real shadows. */
+/** Bots within this many metres cast real shadows, at most this many of them, the nearest first. */
 const SHADOWED = 40;
+const SHADOW_CASTERS = 8;
 /** Metres a character model stands, under the Bots' hit box. */
 const TALL = 1.82;
 /** The height of a Bot's rifle above its feet, for aiming up or down at the player. */
@@ -169,20 +169,14 @@ totalEmissiveRadiance += diffuseColor.rgb * ${fill.toFixed(2)};`,
   return material;
 }
 
-/** The shadow pass skins the same way and drops Bots too far from `eye` to cast. */
-function crowdDepthMaterial(bones: DataTexture, eye: { value: Vector2 }) {
+/** The shadow pass skins the same way. */
+function crowdDepthMaterial(bones: DataTexture) {
   const material = new MeshDepthMaterial();
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     shader.uniforms.crowdBones = { value: bones };
-    shader.uniforms.crowdEye = eye;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform vec2 crowdEye;\n${SKIN_PARS}`)
-      .replace(
-        '#include <begin_vertex>',
-        `${SKIN}
-vec3 transformed = (crowdSkin * vec4(position, 1.0)).xyz;
-if (distance(instanceMatrix[3].xz, crowdEye) > ${SHADOWED.toFixed(1)}) transformed = vec3(0.0);`,
-      );
+      .replace('#include <common>', `#include <common>\n${SKIN_PARS}`)
+      .replace('#include <begin_vertex>', `${SKIN}\nvec3 transformed = (crowdSkin * vec4(position, 1.0)).xyz;`);
   };
   material.customProgramCacheKey = () => 'kgl-hd-crowd-depth';
   return material;
@@ -216,7 +210,6 @@ function createLook(
   material: (bones: DataTexture) => Material,
   skin: SkinnedMesh,
   figure: () => Figure,
-  eye: { value: Vector2 },
 ) {
   const names = skin.skeleton.bones.map((bone) => bone.name);
   const inverses = skin.skeleton.boneInverses;
@@ -233,7 +226,7 @@ function createLook(
   const mesh = instanced(geometry, material(texture));
   mesh.receiveShadow = true;
   mesh.castShadow = true;
-  mesh.customDepthMaterial = crowdDepthMaterial(texture, eye);
+  mesh.customDepthMaterial = crowdDepthMaterial(texture);
 
   const slot = () => {
     const made = figure();
@@ -260,7 +253,8 @@ function createLook(
     };
   };
   const slots: (ReturnType<typeof slot> | undefined)[] = [];
-  return { mesh, texture, stride, inverses, bind: skin.bindMatrix, slots, slot, count: 0 };
+  const casters = castFirst(mesh);
+  return { mesh, casters, texture, stride, inverses, bind: skin.bindMatrix, slots, slot, count: 0 };
 }
 
 type Look = ReturnType<typeof createLook>;
@@ -276,6 +270,19 @@ function instanced(geometry: BufferGeometry, material: Material) {
   return mesh;
 }
 
+/** Has the shadow pass draw only the first `count` instances of `mesh`. */
+function castFirst(mesh: InstancedMesh) {
+  const casters = { count: 0, drawn: 0 };
+  mesh.onBeforeShadow = () => {
+    casters.drawn = mesh.count;
+    mesh.count = casters.count;
+  };
+  mesh.onAfterShadow = () => {
+    mesh.count = casters.drawn;
+  };
+  return casters;
+}
+
 /**
  * `soldier` is the player's rigged soldier and `bots` the lighter copy and its rifle; `variants` are the
  * character models of the Bot Variants that loaded, and `arms` the Weapon models they carry, by name. A Bot
@@ -289,7 +296,6 @@ export function createCrowd(
 ) {
   const body = skinOf(bots.soldier.scene);
   body.updateMatrixWorld(true);
-  const eye = { value: new Vector2() };
 
   // Copied now: the player's figure takes over the soldier's own skeleton, rifle and all.
   const template = clone(soldier.scene);
@@ -323,7 +329,6 @@ export function createCrowd(
       spare = undefined;
       return made;
     },
-    eye,
   );
   tinted.slots[0] = tinted.slot();
   for (let i = 0; i < MAX_BOTS; i++) tinted.mesh.setColorAt(i, KIND_TINTS[0]);
@@ -343,7 +348,6 @@ export function createCrowd(
         (bones) => skinFromRows(material.clone(), bones, TEXTURED_FILL, false),
         skin,
         () => createMixamoFigure(model.scene, TALL, null),
-        eye,
       ),
     );
   }
@@ -356,6 +360,7 @@ export function createCrowd(
     new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }),
   );
   rifles.castShadow = rifles.receiveShadow = true;
+  const rifleCasters = castFirst(rifles);
   // One instanced mesh for each Weapon model. They cast no shadow, to keep the draws of a full wave low.
   const carried = new Map<Gun, InstancedMesh>();
   for (const gun of arms.values()) {
@@ -388,6 +393,9 @@ export function createCrowd(
   const size = new Vector3();
   const flat = new Quaternion();
   let frame = 0;
+  /** The Bots in view, by their place in the list, nearest first, and how far off each is. */
+  const order = new Int32Array(MAX_BOTS);
+  const distances = new Float32Array(MAX_BOTS);
 
   /** Poses one Bot and keeps its bone matrices relative to its feet. */
   function poseBot(look: Look, slot: Slot, bot: Bot, camera: Pose | undefined, away: number, gun?: Gun, name?: string) {
@@ -427,12 +435,8 @@ export function createCrowd(
       frame++;
       const fx = camera ? -Math.sin(camera.yaw) : 0;
       const fz = camera ? -Math.cos(camera.yaw) : 0;
-      if (camera) eye.value.set(camera.x, camera.z);
-      for (const look of looks) look.count = 0;
-      let drawn = 0;
-      for (const mesh of held) mesh.count = 0;
-      let blobs = 0;
-      for (let i = 0; i < list.length && drawn < MAX_BOTS; i++) {
+      let near = 0;
+      for (let i = 0; i < list.length && i < MAX_BOTS; i++) {
         const bot = list[i];
         if (!bot.alive && bot.dying < 0) continue;
         const look = lookOf(bot);
@@ -444,6 +448,22 @@ export function createCrowd(
         const dz = camera ? bot.z - camera.z : 0;
         const away = Math.hypot(dx, dz);
         if (away > 4 && dx * fx + dz * fz < away * CONE) continue;
+        let k = near++;
+        for (; k > 0 && distances[order[k - 1]] > away; k--) order[k] = order[k - 1];
+        order[k] = i;
+        distances[i] = away;
+      }
+      for (const look of looks) look.count = look.casters.count = 0;
+      for (const mesh of held) mesh.count = 0;
+      let armedCasters = 0;
+      let blobs = 0;
+      for (let k = 0; k < near; k++) {
+        const i = order[k];
+        const bot = list[i];
+        const look = lookOf(bot);
+        const slot = look.slots[i]!;
+        const away = distances[i];
+        const casts = k < SHADOW_CASTERS && away <= SHADOWED;
         const every = away > QUARTER_RATE ? 4 : away > HALF_RATE ? 2 : 1;
         const name = look === tinted ? undefined : botWeapon(bot.kind, bot.variant);
         const arm = name === undefined ? undefined : arms.get(name);
@@ -452,7 +472,7 @@ export function createCrowd(
           poseBot(look, slot, bot, camera, away, arm, name);
         }
         const n = look.count++;
-        drawn++;
+        if (casts) look.casters.count++;
         (look.texture.image.data as Float32Array).set(slot.pose, n * look.stride);
         const scale = KIND_SIZES[bot.kind];
         // A dead Bot lies where it fell, then sinks.
@@ -465,8 +485,9 @@ export function createCrowd(
           gun.multiplyMatrices(world, slot.grip);
           if (!arm) gun.multiply(rifle.matrixWorld);
           mesh.setMatrixAt(mesh.count++, gun);
+          if (!arm && casts) armedCasters++;
         }
-        if (away > SHADOWED) {
+        if (!casts) {
           const shade = scale * Math.max(0, 1 - sink * 2);
           blob.setMatrixAt(blobs++, world.compose(at.set(bot.x, 0.02, bot.z), flat, size.set(shade, 1, shade)));
         }
@@ -479,6 +500,7 @@ export function createCrowd(
         look.texture.needsUpdate = true;
       }
       tinted.mesh.instanceColor!.needsUpdate = true;
+      rifleCasters.count = armedCasters;
       blob.count = blobs;
       for (const mesh of [...held, blob]) {
         mesh.visible = mesh.count > 0;
