@@ -76,7 +76,8 @@ export function createCharacterModel(
       if (gun) {
         deployed.geometry = gun.geometry;
         deployed.material = gun.material;
-        const [sin, cos] = [Math.sin(pose.yaw), Math.cos(pose.yaw)];
+        const sin = Math.sin(pose.yaw);
+        const cos = Math.cos(pose.yaw);
         deployed.position.set(pose.x - sin * SET_DOWN + cos * ASIDE, 0, pose.z - cos * SET_DOWN - sin * ASIDE);
         deployed.rotation.y = pose.yaw;
       }

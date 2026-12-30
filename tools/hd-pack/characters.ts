@@ -1,8 +1,8 @@
 /**
- * The owner's Mixamo-rigged characters. The three playable ones go into the pack byte for byte, since only
- * one is on screen at a time. The three Bot ones are simplified so a full wave stays cheap to draw: whole
- * vertices are dropped, so the joints and weights that remain are the authored ones, and the textures are
- * copied unchanged.
+ * The owner's Mixamo-rigged characters. The three playable ones keep every triangle, since only one is on
+ * screen at a time. The three Bot ones are simplified so a full wave stays cheap to draw: whole vertices are
+ * dropped, so the joints and weights that remain are the authored ones. compress.ts then turns every
+ * character's textures into KTX2 from these originals.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

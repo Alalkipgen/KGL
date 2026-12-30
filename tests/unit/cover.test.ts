@@ -1,6 +1,6 @@
 /** Cover over the real town: the same on every run, on open ground, blocking movement and bullets. */
 import { existsSync, readFileSync } from 'node:fs';
-import { NodeIO } from '@gltf-transform/core';
+import type { Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { POSES } from '../../src/render/poses.ts';
 import { NEUTRAL_GAP } from '../../src/sim/combat.ts';
@@ -8,6 +8,7 @@ import { COVER, placeCover, withCover, type Cover, type CoverKind } from '../../
 import { ROAD_CLASSES, ROAD_WIDTHS } from '../../src/world/format.ts';
 import { parseWorldPack } from '../../src/world/world-pack.ts';
 import { createWorldQuery } from '../../src/world/world-query.ts';
+import { packModel } from './models.ts';
 
 const file = readFileSync('public/packs/world-pack.bin');
 const world = parseWorldPack(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
@@ -77,15 +78,14 @@ describe('cover models', () => {
   const folders = ['gear', 'air', 'props', 'vehicles', 'world'];
   it.each(Object.keys(COVER) as CoverKind[])('the %s box is the size of its model', async (kind) => {
     const { model, length, width, height } = COVER[kind];
-    const path = folders.map((f) => `public/hd-pack/v1/models/${f}/${model}.glb`).find(existsSync);
-    if (!path) return;
-    const doc = await new NodeIO().read(path);
-    const near = doc.getRoot().listNodes().find((node) => node.getName() === model)!;
-    const position = near.getMesh()!.listPrimitives()[0].getAttribute('POSITION')!;
-    const [min, max] = [position.getMin([0, 0, 0]), position.getMax([0, 0, 0])];
-    expect(min[1]).toBeCloseTo(0, 3);
-    expect(max[0] - min[0]).toBeCloseTo(length, 1);
-    expect(max[1] - min[1]).toBeCloseTo(height, 1);
-    expect(max[2] - min[2]).toBeCloseTo(width, 1);
+    const folder = folders.find((f) => existsSync(`public/hd-pack/v2/models/${f}/${model}.glb`));
+    if (!folder) return;
+    const near = (await packModel(`${folder}/${model}.glb`)).scene.getObjectByName(model) as Mesh;
+    near.geometry.computeBoundingBox();
+    const { min, max } = near.geometry.boundingBox!;
+    expect(min.y).toBeCloseTo(0, 3);
+    expect(max.x - min.x).toBeCloseTo(length, 1);
+    expect(max.y - min.y).toBeCloseTo(height, 1);
+    expect(max.z - min.z).toBeCloseTo(width, 1);
   });
 });

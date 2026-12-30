@@ -29,11 +29,12 @@ import { CHARACTERS, type CharacterId } from '../characters';
 import type { CombatView } from '../combat-view';
 import { standIn } from '../cover-shapes';
 import { builtIndex } from '../detail';
+import type { HdFiles } from '../graphics-mode';
 import type { Swapped } from '../swap';
 import type { View } from '../view';
 import type { GunModel } from '../viewmodel';
 import { BOT_WEAPONS, createArsenal, THROWN, type Gun, type Rack } from './arsenal';
-import { loadCharacter, loadHdAssets, type HdAssets } from './assets';
+import { loadHdAssets, type HdAssets } from './assets';
 import { createCasters } from './casters';
 import { createCharacterModel, type CharacterModel } from './character';
 import { createCrowd } from './crowd';
@@ -43,6 +44,7 @@ import { createGear } from './gear';
 import { GOLDEN } from './golden';
 import { createGrass } from './grass';
 import { groundMask, hdGround } from './ground';
+import { createLoaders, loadModel } from './loader';
 import { hdCityMaterial, leafDepthMaterial } from './materials';
 import { loadOwnerModels, type OwnerModel } from './models';
 import { createPost } from './post';
@@ -134,18 +136,19 @@ function coverLayers(cover: readonly Cover[], models: ReadonlyMap<string, OwnerM
 export async function enterHd(
   view: View,
   world: WorldData,
-  files: Map<string, ArrayBuffer>,
+  files: HdFiles,
   swaps: readonly Swapped[],
   combat: CombatView,
   character: CharacterId,
   cover: readonly Cover[],
 ): Promise<{ figure: CharacterModel; bots: BotFigures }> {
-  const assets = await loadHdAssets(files, view.anisotropy);
-  const arsenal = createArsenal(files, view.anisotropy);
+  const loaders = createLoaders(view.renderer, view.anisotropy);
+  const assets = await loadHdAssets(files, loaders);
+  const arsenal = createArsenal(files, loaders);
   const [botArms, thrownModels, owned] = await Promise.all([
     arsenal.small(BOT_WEAPONS),
     arsenal.small(THROWN),
-    loadOwnerModels(files, view.anisotropy),
+    loadOwnerModels(files, loaders),
   ]);
   // Should the AK be missing, the Bots who carry it take the Type 81, its near kin.
   const kin = botArms.get('Type 81');
@@ -160,11 +163,13 @@ export async function enterHd(
   const rack: Rack = (name) => arsenal.hold(name) ?? painted.get(name === 'Mortar' ? 'RPG' : name);
   const figure = createCharacterModel(
     createSoldier(assets, rack),
-    (id) => loadCharacter(files, CHARACTERS.find((c) => c.id === id)!.file, view.anisotropy),
+    (id) => loadModel(files, CHARACTERS.find((c) => c.id === id)!.file, loaders),
     rack,
     () => arsenal.hold('Mortar'),
   );
   await figure.choose(character);
+  // Everything HD 3D draws at once is read; a Weapon or character asked for later comes from the cache.
+  files.release();
   /** Seconds, for the wind and the ripples. */
   const time = { value: 0 };
   view.upgrade(({ renderer, scene, sky, chunks, ground }) => {

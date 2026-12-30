@@ -1,8 +1,8 @@
 /**
- * Builds the HD Pack from its pinned sources: PBR texture sets as WebP, the rigged soldier and its
+ * Builds the HD Pack from its pinned sources: PBR texture sets as KTX2, the rigged soldier and its
  * lighter copy for the Bots, the owner's characters and Weapon models, the stand-in weapons, street things and
- * trees, the licences and the manifest.
- * `npm run hd-pack` runs it; the "HD Pack" workflow commits what it writes under public/hd-pack/v1/.
+ * trees, the licences and the manifest. Every model is meshopt-compressed (compress.ts).
+ * `npm run hd-pack` runs it; the "HD Pack" workflow commits what it writes under public/hd-pack/v2/.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -10,29 +10,53 @@ import { join } from 'node:path';
 import { NodeIO, type Document, type Primitive } from '@gltf-transform/core';
 import sharp from 'sharp';
 import { BOTS, CHARACTER_DIR, characters, PLAYABLE } from './characters.ts';
+import { compress } from './compress.ts';
+import { closeKtx2, encodeKtx2 } from './ktx2.ts';
 import { cross, dot, primitiveOf, prune, smooth, sub, thin, unit, type Vec } from './mesh.ts';
 import { composedModels, MODEL_CREDITS } from './models.ts';
 import { hash, OUT, pinned, sources } from './sources.ts';
 import { props, PROPS } from './props.ts';
 import { weapons } from './weapons.ts';
 
-const VERSION = 1;
+const VERSION = 2;
 const TEXTURE_SIZE = 1024;
 
-/** albedo, normal and roughness of one ambientCG set, square so the game can stack them in an array. */
-async function textureSet(name: string, asset: string, sha256: string) {
+const linear = (byte: number) => {
+  const c = byte / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+
+/**
+ * The colour of one ambientCG set, and its detail: the tangent-space normal x and y in red and green and the
+ * roughness in blue. Both are square, so the game can stack them in an array, and bottom row first, since
+ * texture v runs up the image as the normal map expects. Returns the mean linear albedo.
+ */
+async function textureSet(name: string, asset: string, sha256: string): Promise<number[]> {
   const zip = await pinned({ urls: [`https://ambientcg.com/get?file=${asset}_1K-JPG.zip`], sha256 }, `${asset}.zip`);
-  const jpg = (map: string) =>
-    sharp(execFileSync('unzip', ['-p', zip, `${asset}_1K-JPG_${map}.jpg`], { maxBuffer: 64 << 20 })).resize(
-      TEXTURE_SIZE,
-      TEXTURE_SIZE,
-      { fit: 'fill' },
-    );
-  const to = (map: string) => join(OUT, 'textures', `${name}-${map}.webp`);
-  await jpg('Color').webp({ quality: 90, effort: 6 }).toFile(to('color'));
-  // Smart subsampling keeps the two slopes of a normal map apart in lossy WebP.
-  await jpg('NormalGL').webp({ quality: 94, smartSubsample: true, effort: 6 }).toFile(to('normal'));
-  await jpg('Roughness').grayscale().webp({ quality: 88, effort: 6 }).toFile(to('roughness'));
+  const pixels = (map: string) =>
+    sharp(execFileSync('unzip', ['-p', zip, `${asset}_1K-JPG_${map}.jpg`], { maxBuffer: 64 << 20 }))
+      .resize(TEXTURE_SIZE, TEXTURE_SIZE, { fit: 'fill' })
+      .flip()
+      .ensureAlpha()
+      .raw()
+      .toBuffer();
+  const [colour, normal, roughness] = await Promise.all(['Color', 'NormalGL', 'Roughness'].map(pixels));
+  const detail = Buffer.from(normal);
+  const sum = [0, 0, 0];
+  for (let k = 0; k < detail.length; k += 4) {
+    detail[k + 2] = roughness[k];
+    for (let c = 0; c < 3; c++) sum[c] += linear(colour[k + c]);
+  }
+  const square = { width: TEXTURE_SIZE, height: TEXTURE_SIZE };
+  await Promise.all(
+    [
+      ['color', colour, true] as const,
+      ['detail', detail, false] as const,
+    ].map(async ([map, data, srgb]) => {
+      writeFileSync(join(OUT, 'textures', `${name}-${map}.ktx2`), await encodeKtx2({ data, srgb, ...square }));
+    }),
+  );
+  return sum.map((total) => total / (TEXTURE_SIZE * TEXTURE_SIZE));
 }
 
 /** One vertex-coloured primitive out of many colour-only ones; `place` moves each position and normal. */
@@ -316,10 +340,22 @@ function licences() {
       ([file, names]) => `${file}: ${names.map((name) => `${sources.models[name].name}. ${sources.models[name].page}`).join('; ')}`,
     ),
     ...Object.entries(textures).map(
-      ([name, { asset }]) => `textures/${name}-*.webp: ${asset}, ambientCG. https://ambientcg.com/a/${asset}`,
+      ([name, { asset }]) => `textures/${name}-*.ktx2: ${asset}, ambientCG. https://ambientcg.com/a/${asset}`,
     ),
   ];
   writeFileSync(join(OUT, 'LICENSES.txt'), `${lines.join('\n')}\n`);
+}
+
+/** Folders of models whose textures become KTX2. The Weapons keep JPEG: as KTX2 they would double the download. */
+const KTX2 = ['characters', 'gear', 'air', 'props', 'vehicles', 'world'];
+
+async function compressModels() {
+  const models = readdirSync(join(OUT, 'models'), { recursive: true })
+    .map((file) => String(file).replaceAll('\\', '/'))
+    .filter((file) => file.endsWith('.glb'));
+  await Promise.all(
+    models.map((file) => compress(join(OUT, 'models', file), { ktx2: KTX2.includes(file.split('/')[0]) })),
+  );
 }
 
 function manifest() {
@@ -339,14 +375,18 @@ function manifest() {
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, 'textures'), { recursive: true });
 mkdirSync(join(OUT, 'models'), { recursive: true });
+const means: Record<string, number[]> = {};
 for (const [name, { asset, sha256 }] of Object.entries(sources.textures)) {
-  await textureSet(name, asset, sha256);
+  means[name] = await textureSet(name, asset, sha256);
 }
+writeFileSync(join(OUT, 'textures', 'means.json'), `${JSON.stringify(means)}\n`);
 await soldier();
 await bot();
 await composedModels();
 await characters();
 await weapons();
 await props();
+await compressModels();
+await closeKtx2();
 licences();
 manifest();

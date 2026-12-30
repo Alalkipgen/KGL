@@ -155,10 +155,11 @@ async function optimise(name: string, data: Uint8Array): Promise<Uint8Array> {
       texture.dispose();
       continue;
     }
-    const jpeg = sharp(texture.getImage()!).resize(spec.texture, spec.texture, { fit: 'fill' });
-    if (spec.leaf) jpeg.blur(2).linear(0.45, 62).tint(spec.leaf);
-    const bytes = await jpeg.removeAlpha().jpeg({ quality: 82 }).toBuffer();
-    texture.setImage(new Uint8Array(bytes)).setMimeType('image/jpeg');
+    // Lossless here; compress.ts makes it KTX2 once.
+    const image = sharp(texture.getImage()!).resize(spec.texture, spec.texture, { fit: 'fill' });
+    if (spec.leaf) image.blur(2).linear(0.45, 62).tint(spec.leaf);
+    const bytes = await image.removeAlpha().png().toBuffer();
+    texture.setImage(new Uint8Array(bytes)).setMimeType('image/png');
   }
   return io.writeBinary(doc);
 }

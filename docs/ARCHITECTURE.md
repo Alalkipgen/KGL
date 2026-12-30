@@ -26,8 +26,8 @@ clear error screen, never a blank canvas.
 ```text
 pinned CC0 sources (tools/hd-pack/sources.json)
         │  HD Pack Builder — `npm run hd-pack`, run and committed by the `HD Pack` workflow
-public/hd-pack/v1/  manifest.json · models/*.glb · textures/*.webp · LICENSES.txt   (committed)
-        │  only when HD 3D is picked: fetch, check SHA-256, keep in the Cache API (`kgl-hd-v1`)
+public/hd-pack/v2/  manifest.json · models/*.glb · textures/*.ktx2 · foliage.webp · LICENSES.txt   (committed)
+        │  only when HD 3D is picked: fetch four at a time, check SHA-256, keep in the Cache API (`kgl-hd-v2`)
         ▼
 src/render/hd ─► swaps the chunk material, ground and Player Figure of the Classic scene
 ```
@@ -253,6 +253,12 @@ the Classic city, then the HD Pack (from the Cache API, else the network, under 
 phone cannot draw float render targets, the game says so and stays Classic. Changing the Graphics Mode
 reloads the page.
 
+- **Compression.** Models are packed with meshopt and their vertices quantized; textures are KTX2 (UASTC,
+  Zstandard), which the GPU keeps compressed, except the Weapons' JPEGs and the foliage atlas. `hd/loader.ts`
+  holds the one `GLTFLoader` and `KTX2Loader`, with the Basis transcoder from `public/basis/`, precached, and
+  turns still models' vertices back into floats. Once the start has read the pack, its bytes are let go; a
+  Weapon or character asked for later is read from the Cache API.
+
 - **Surfaces.** Chunk meshes get byte normals and a `MeshStandardMaterial` that picks one PBR layer per
   Surface Code; walls darken where they meet the ground, windows and zinc roofs mirror the sky. The Ground
   Raster mesh gives way to one plane whose 2048² road, earth and water mask is drawn from the World Pack, the
@@ -272,6 +278,7 @@ reloads the page.
   file shows the boxes or the pack's simple model, and those files are optional to the HD Pack download.
 - **Characters and Weapons.** The chosen Playable Character (`hd/character.ts`) replaces the Player Figure
   and hides the Blob Shadows; choosing another loads it and frees the last one's GPU buffers and textures.
+  Only the chosen one is on the GPU.
   Character models (`models/characters/`) share one Mixamo skeleton of 65 joints and have no clips, so the
   Mixamo Rig (`hd/mixamo.ts`) poses them: two-bone IK for the legs along the way walked and for both hands
   on the Weapon, which rides the right hand, and turns of the spine and head. If a model is missing or broken, the CC0 HD Soldier (`hd/soldier.ts`), posed
@@ -279,7 +286,7 @@ reloads the page.
 - **Weapon Models** (`hd/arsenal.ts`). One table gives each Weapon and throwable its real length, the way
   its muzzle points in the file, and where its grip, muzzle, other hand and sights are. A model is read and
   fitted on first use: scaled, turned to −z and moved so the grip is at the origin. The last three held stay
-  read, and only the one in hand keeps its 1024 px textures on the GPU. The Viewmodel puts it where the boxes
+  on the GPU with their 1024 px textures, so switching back uploads nothing, and the longest unheld is freed. The Viewmodel puts it where the boxes
   were, with lit hands refitted to its fore-end, aims down its own sights and starts tracers and flashes at
   its muzzle; the player's figure holds the same one, and sets the Mortar down on the ground ahead. Bots'
   Weapons (by kind, riflemen by Bot Variant) and the throwables in flight (`hd/thrown.ts`) are copies with

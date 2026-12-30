@@ -292,8 +292,8 @@ export function createViewModel() {
   own.visible = false;
   rig.add(own);
   let rack: Rack | undefined;
-  /** The muzzle of one that the view moves. */
-  const placed = new Vector3();
+  /** The muzzle of each one that the view moves. */
+  const placed = new Map<string, Vector3>();
   /** The hand boxes and stand-in of each Weapon once models are in use, and whose hands fit their model. */
   const parts: { hands: Mesh; standIn: Mesh }[] = [];
   const fitted = new Set<string>();
@@ -415,11 +415,17 @@ export function createViewModel() {
       if (gun) {
         own.geometry = gun.geometry;
         own.material = gun.material;
+        const at = gun.view?.at;
+        const turn = gun.view?.turn;
         own.scale.setScalar(gun.view?.scale ?? 1);
-        own.position.fromArray(gun.view?.at ?? [0, 0, 0]);
-        own.rotation.fromArray([...(gun.view?.turn ?? [0, 0, 0])]);
+        own.position.set(at?.[0] ?? 0, at?.[1] ?? 0, at?.[2] ?? 0);
+        own.rotation.set(turn?.[0] ?? 0, turn?.[1] ?? 0, turn?.[2] ?? 0);
         own.updateMatrix();
-        muzzles.set(weapon.name, gun.view ? placed.copy(gun.muzzle).applyMatrix4(own.matrix) : gun.muzzle);
+        if (gun.view) {
+          let muzzle = placed.get(weapon.name);
+          if (!muzzle) placed.set(weapon.name, (muzzle = new Vector3()));
+          muzzles.set(weapon.name, muzzle.copy(gun.muzzle).applyMatrix4(own.matrix));
+        } else muzzles.set(weapon.name, gun.muzzle);
         if (part && !fitted.has(weapon.name)) {
           fitted.add(weapon.name);
           part.hands.geometry.dispose();
@@ -427,7 +433,8 @@ export function createViewModel() {
         }
       }
       // Aiming brings the model's own sights to just under the middle of the screen, however the view holds it.
-      const [size, lifted] = [gun?.view?.scale ?? 1, gun?.view?.at?.[1] ?? 0];
+      const size = gun?.view?.scale ?? 1;
+      const lifted = gun?.view?.at?.[1] ?? 0;
       const aimY = gun?.sight === undefined ? SIGHTS.y : -gun.sight * size - lifted - 0.008;
       const carried = sprint * (1 - aimed);
       rig.position.set(

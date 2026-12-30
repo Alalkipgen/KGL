@@ -1,13 +1,12 @@
-import { readFileSync } from 'node:fs';
 import { BufferGeometry, MeshStandardMaterial, Vector3, type Object3D } from 'three';
-import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createMixamoFigure, skinOf } from '../../src/render/hd/mixamo.ts';
 import { muzzleOf } from '../../src/render/hd/weapons.ts';
 import type { PlayerPose } from '../../src/render/player.ts';
 import { CROUCH_EYE, EYE_HEIGHT, PRONE_EYE } from '../../src/sim/sim-loop.ts';
 import { WEAPON } from '../../src/sim/weapons.ts';
-import { characterModel } from './models.ts';
+import { characterModel, packModel } from './models.ts';
 
 const pose = (over: Partial<PlayerPose> = {}): PlayerPose => ({
   x: 0,
@@ -26,8 +25,7 @@ describe('Mixamo Rig', () => {
 
   beforeAll(async () => {
     model = await characterModel('John');
-    const data = new Uint8Array(readFileSync('public/hd-pack/v1/models/weapons.glb'));
-    const guns = await new GLTFLoader().parseAsync(data.buffer, '');
+    const guns = await packModel('weapons.glb');
     weapons = new Map();
     guns.scene.traverse((object) => {
       if ('isMesh' in object) weapons.set(object.name, (object as unknown as { geometry: BufferGeometry }).geometry);

@@ -29,8 +29,12 @@ function storage() {
     match: async (url: string) => (kept.has(url) ? new Response(kept.get(url)!.slice(0)) : undefined),
     put: async (url: string, response: Response) => void kept.set(url, await response.arrayBuffer()),
   };
-  return { kept, caches: { open: async () => cache } as unknown as CacheStorage };
+  const deleted: string[] = [];
+  const caches = { open: async () => cache, delete: async (name: string) => !!deleted.push(name) };
+  return { kept, deleted, caches: caches as unknown as CacheStorage };
 }
+
+const text = (data: ArrayBuffer) => new TextDecoder().decode(data);
 
 describe('Graphics Mode', () => {
   it('takes `?hd` over the kept setting', () => {
@@ -53,13 +57,55 @@ describe('HD Pack', () => {
 
     const shares: number[] = [];
     const loaded = await pack.load((share) => shares.push(share));
-    expect([...loaded.keys()]).toEqual(Object.keys(files));
+    expect(loaded.paths()).toEqual(Object.keys(files));
     expect(shares.at(-1)).toBe(1);
     expect(await pack.downloaded()).toBe(12);
+    // The last pack's cache goes once this one is whole.
+    expect(disk.deleted).toEqual(['kgl-hd-v1']);
 
     net.state.online = false;
     const again = await pack.load();
-    expect(new TextDecoder().decode(again.get('textures/b.webp'))).toBe('brick');
+    expect(text(await again.read('textures/b.webp'))).toBe('brick');
+  });
+
+  it('fetches four files at once and reports progress that only grows', async () => {
+    const net = server(Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`textures/${i}.ktx2`, 'x'.repeat(i)])));
+    let busy = 0;
+    let most = 0;
+    const slow = (async (input: string, init?: RequestInit) => {
+      most = Math.max(most, ++busy);
+      await new Promise((resolve) => setTimeout(resolve, (String(input).length * 7) % 11));
+      busy--;
+      return net.get(input, init);
+    }) as typeof fetch;
+    const shares: number[] = [];
+    const loaded = await createHdPack(BASE, slow, storage().caches).load((share) => shares.push(share));
+    expect(most).toBe(4);
+    expect(shares).toEqual([...shares].sort((a, b) => a - b));
+    expect(shares.at(-1)).toBe(1);
+    expect(loaded.paths()).toHaveLength(12);
+  });
+
+  it('reads a released file back from the cache', async () => {
+    const net = server({ ...files, 'models/weapons/AK.glb': 'ak' });
+    const loaded = await createHdPack(BASE, net.get, storage().caches).load();
+    loaded.release();
+    net.asked.length = 0;
+    expect(text(await loaded.read('models/weapons/AK.glb'))).toBe('ak');
+    expect(net.asked).toEqual([]);
+  });
+
+  it('keeps what is read later in memory where there is no Cache API', async () => {
+    const net = server({ ...files, 'models/weapons/AK.glb': 'ak', 'models/characters/John.glb': 'john' });
+    const loaded = await createHdPack(BASE, net.get, undefined).load();
+    loaded.release();
+    net.asked.length = 0;
+    expect(text(await loaded.read('models/weapons/AK.glb'))).toBe('ak');
+    expect(text(await loaded.read('models/characters/John.glb'))).toBe('john');
+    expect(net.asked).toEqual([]);
+    // Anything else was read at startup; asking again fetches it.
+    expect(text(await loaded.read('textures/b.webp'))).toBe('brick');
+    expect(net.asked).toEqual(['textures/b.webp']);
   });
 
   it('does not count a half download as a whole one', async () => {
@@ -72,14 +118,19 @@ describe('HD Pack', () => {
     expect(await pack.downloaded()).toBe(0);
   });
 
-  it('plays on without a character model that fails, but not without any other file', async () => {
-    const net = server({ ...files, 'models/characters/John.glb': 'john' });
+  it.each([
+    'models/characters/John.glb',
+    'models/weapons/AK.glb',
+    'models/gear/Medkit.glb',
+  ])('plays on without %s', async (path) => {
+    const net = server({ ...files, [path]: 'model' });
     const disk = storage();
     const missing = (async (input: string, init?: RequestInit) =>
-      String(input).endsWith('John.glb') ? new Response('', { status: 404 }) : net.get(input, init)) as typeof fetch;
+      String(input).endsWith(path) ? new Response('', { status: 404 }) : net.get(input, init)) as typeof fetch;
     const pack = createHdPack(BASE, missing, disk.caches);
     const loaded = await pack.load();
-    expect([...loaded.keys()]).toEqual(Object.keys(files));
+    expect(loaded.paths()).toEqual(Object.keys(files));
+    expect(loaded.has(path)).toBe(false);
     expect(await pack.downloaded()).toBeGreaterThan(0);
   });
 
@@ -95,7 +146,7 @@ describe('HD Pack', () => {
     disk.kept.set(`${BASE}${HD_ROOT}models/a.glb`, bytes('damaged').buffer);
     net.asked.length = 0;
     const loaded = await pack.load();
-    expect(new TextDecoder().decode(loaded.get('models/a.glb'))).toBe('soldier');
+    expect(text(await loaded.read('models/a.glb'))).toBe('soldier');
     expect(net.asked).toEqual(['manifest.json', 'models/a.glb']);
   });
 });
