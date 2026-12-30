@@ -110,7 +110,10 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   const bar = el('progress');
   bar.max = 1;
   bar.hidden = true;
-  const loading = screen(el('h1', { text: strings.title }), loadingText, bar);
+  const emblem = el('img', { class: 'emblem' });
+  emblem.src = `${import.meta.env.BASE_URL}icons/icon-192.png`;
+  emblem.alt = '';
+  const loading = screen(emblem, el('h1', { text: strings.title }), loadingText, bar);
   // Home Lobby: a clear view of the live street, with the choices in the four corners.
   const icon = (className: string, svg: string, label: string, act: () => void) => {
     const button = el('button', { class: className, onClick: act });

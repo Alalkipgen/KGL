@@ -32,6 +32,11 @@ body {
   display: none !important;
 }
 
+.screen .emblem {
+  width: min(112px, 28vh);
+  border-radius: 20%;
+}
+
 .screen progress {
   width: min(320px, 70vw);
   height: 8px;

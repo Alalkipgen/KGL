@@ -122,7 +122,7 @@ Only the edges are shaded. Top left, the title between corner brackets, underlin
 Graphics Mode with Offline Ready, then Settings and Credits. Bottom left, Character Select. Bottom right,
 Easy, Normal (chosen at first), Hard or Free Walk above Play. Play puts the camera back behind the player.
 The Bench Walk keeps its one Tap to Start. The camera stops moving, keeping the last picture, while Settings
-or Credits is open, the page is hidden or the graphics context is lost.
+or Credits is open, the page is hidden or the graphics context is lost. The Loading screen shows the emblem.
 
 ## HUD
 
