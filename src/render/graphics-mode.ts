@@ -9,8 +9,11 @@ export type GraphicsMode = 'classic' | 'hd';
 export const HD_ROOT = 'hd-pack/v1/';
 export const HD_CACHE = 'kgl-hd-v1';
 
-/** A character model that fails to download leaves HD 3D with its soldier, rather than without it. */
-const optional = (path: string) => path.startsWith(CHARACTER_ROOT);
+/** The HD Pack's folders of the owner's prop and vehicle models; each file is named after its model. */
+export const OWNER_MODEL = /^models\/(?:gear|air|props|vehicles|world)\/(\w+)\.glb$/;
+
+/** A character or prop model that fails to download leaves HD 3D with its stand-in, rather than without it. */
+const optional = (path: string) => path.startsWith(CHARACTER_ROOT) || OWNER_MODEL.test(path);
 
 export interface HdFile {
   path: string;

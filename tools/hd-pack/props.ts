@@ -17,7 +17,7 @@ interface Spec {
   triangles: number;
   texture: 256 | 512;
   /** Quarter turns anticlockwise, seen from above, that bring the front to +x. */
-  turns?: -1 | 1 | 2;
+  turns?: -1 | 0 | 1 | 2;
   /** Metres along x (front to back), y and z after the turn; the axes not given scale with x, else y, z. */
   size: { x?: number; y?: number; z?: number };
   /** Triangles of a lighter copy seen from afar, kept as a second node. */
@@ -37,13 +37,13 @@ export const PROPS: Record<string, Spec> = {
   UAV: { dir: 'air', triangles: 4000, texture: 256, size: { z: 1.6 } },
   SandbagBunker: { dir: 'props', triangles: 4500, texture: 512, turns: 1, size: { x: 4.2 } },
   Checkpoint: { dir: 'props', triangles: 4000, texture: 512, size: { x: 3.2 } },
-  ConcreteBarrier: { dir: 'props', triangles: 1600, texture: 256, turns: 1, size: { x: 2.4 } },
+  ConcreteBarrier: { dir: 'props', triangles: 1600, texture: 256, turns: 1, size: { x: 2.4, y: 1 } },
   OilDrum: { dir: 'props', triangles: 1400, texture: 256, size: { y: 0.9 } },
-  Pickup: { dir: 'vehicles', triangles: 5000, texture: 512, turns: 1, size: { x: 5.1 } },
-  Kenbo125: { dir: 'vehicles', triangles: 4500, texture: 512, size: { x: 2 } },
-  HtawLarGyi: { dir: 'vehicles', triangles: 5000, texture: 512, turns: 2, size: { x: 4.2 } },
-  TamuStiltHouse: { dir: 'world', triangles: 7000, texture: 512, turns: 1, size: { z: 7.5 } },
-  TamuShophouse: { dir: 'world', triangles: 7000, texture: 512, turns: 1, size: { z: 8 } },
+  Pickup: { dir: 'vehicles', triangles: 5000, texture: 512, turns: 1, size: { x: 5.1 }, far: 2200 },
+  Kenbo125: { dir: 'vehicles', triangles: 4500, texture: 512, size: { x: 2 }, far: 2000 },
+  HtawLarGyi: { dir: 'vehicles', triangles: 5000, texture: 512, turns: 2, size: { x: 4.2 }, far: 2200 },
+  TamuStiltHouse: { dir: 'world', triangles: 7000, texture: 512, turns: 1, size: { z: 7.5 }, far: 3000 },
+  TamuShophouse: { dir: 'world', triangles: 7000, texture: 512, turns: 1, size: { z: 8 }, far: 3000 },
   BananaTree: {
     dir: 'world',
     triangles: 3500,
@@ -53,7 +53,7 @@ export const PROPS: Record<string, Spec> = {
     seams: true,
     leaf: { r: 105, g: 150, b: 45 },
   },
-  TropicalTree: { dir: 'world', triangles: 4000, texture: 512, far: 900, size: { y: 9.5 } },
+  TropicalTree: { dir: 'world', triangles: 4000, texture: 512, far: 2600, size: { y: 9.5 } },
 };
 
 /** Turns, sizes and stands the mesh: x and z centred on the origin, the lowest point at y = 0. */
@@ -114,13 +114,19 @@ function smooth(primitive: Primitive) {
 }
 
 /** A second node with the same material and fewer triangles, for when the model is far away. */
-async function lighten(doc: Document, primitive: Primitive, name: string, triangles: number) {
+async function lighten(doc: Document, primitive: Primitive, name: string, { far, seams }: Spec) {
   const buffer = doc.getRoot().listBuffers()[0];
   const copy = doc.createPrimitive().setMaterial(primitive.getMaterial());
   const clone = (semantic: string) => primitive.getAttribute(semantic)!.clone().setBuffer(buffer);
   for (const semantic of primitive.listSemantics()) copy.setAttribute(semantic, clone(semantic));
   copy.setIndices(primitive.getIndices()!.clone().setBuffer(buffer));
-  await simplify(copy, triangles, ['Permissive']);
+  // Merging across seams tears flat walls and body panels, so only the models that need it use it.
+  await simplify(copy, far!, seams ? ['Permissive'] : []);
+  // Set back on the ground, should simplifying have taken the lowest points.
+  const position = copy.getAttribute('POSITION')!.getArray() as Float32Array;
+  let floor = Infinity;
+  for (let i = 1; i < position.length; i += 3) floor = Math.min(floor, position[i]);
+  for (let i = 1; i < position.length; i += 3) position[i] -= floor;
   const mesh = doc.createMesh(name).addPrimitive(copy);
   doc.getRoot().listScenes()[0].addChild(doc.createNode(name).setMesh(mesh));
 }
@@ -143,7 +149,7 @@ async function optimise(name: string, data: Uint8Array): Promise<Uint8Array> {
   material.setMetallicFactor(0).setRoughnessFactor(0.85);
   const node = root.listNodes().find((node) => node.getMesh()?.listPrimitives().includes(primitive))!;
   node.setName(name).getMesh()!.setName(name);
-  if (spec.far) await lighten(doc, primitive, `${name}_far`, spec.far);
+  if (spec.far) await lighten(doc, primitive, `${name}_far`, spec);
   for (const texture of root.listTextures()) {
     if (texture !== material.getBaseColorTexture()) {
       texture.dispose();

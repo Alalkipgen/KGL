@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "bytes": 39303210,
+  "bytes": 40035234,
   "files": [
     {
       "path": "LICENSES.txt",
@@ -84,8 +84,8 @@
     },
     {
       "path": "models/props/ConcreteBarrier.glb",
-      "bytes": 72476,
-      "sha256": "39be93f09ce9134ec4b3db8344935aa2a3e442be0fa2a3cb7b4b5ef5746b8424"
+      "bytes": 72460,
+      "sha256": "1c0ad9f7dcde862130f83c2a62e2cc29c7ef6801669d7facea962a3a82fd11d5"
     },
     {
       "path": "models/props/OilDrum.glb",
@@ -114,18 +114,18 @@
     },
     {
       "path": "models/vehicles/HtawLarGyi.glb",
-      "bytes": 261324,
-      "sha256": "39d459617e422bdd97344d02a77e9baeb0b3e62df9181b64e69715db284d386b"
+      "bytes": 379988,
+      "sha256": "47a2a5e3bbda15379252bf579eda05a5931940c69c806766c8a4e07a2c175696"
     },
     {
       "path": "models/vehicles/Kenbo125.glb",
-      "bytes": 250888,
-      "sha256": "6acd677972c2426fb3e0390ebfb9d585c5b6b9f4825ee180840648c223e76a87"
+      "bytes": 350492,
+      "sha256": "98bd04bf58483d892c43bfc25f4b6ad9dc09083956491a1fe101618056bf8b6f"
     },
     {
       "path": "models/vehicles/Pickup.glb",
-      "bytes": 230596,
-      "sha256": "d62bf4696e8e64a725184b800b47a9c9a86e361926b2f4cef684b34d276e276e"
+      "bytes": 323904,
+      "sha256": "13cc01bb6395e108472f7f8f42454aeb89b7461506fd67184b159b1efc148601"
     },
     {
       "path": "models/weapons.glb",
@@ -214,18 +214,18 @@
     },
     {
       "path": "models/world/TamuShophouse.glb",
-      "bytes": 247312,
-      "sha256": "4b50027032ebaa4035074bd3a0334944730a62f79ebd4747d5cf10dcb7a62f01"
+      "bytes": 338216,
+      "sha256": "b5e12492b6a55c5ca24aa7dad0c8a0372b1fca76b616452de28306e1af474b49"
     },
     {
       "path": "models/world/TamuStiltHouse.glb",
-      "bytes": 366336,
-      "sha256": "8c2017b52ffc46e45318d093f79d60136512e2f5f5fc5a7e905b058199715373"
+      "bytes": 598296,
+      "sha256": "7a22a85635e21bf06d477127ec363d3bef0f44b25cff72fc49ab437376810eb0"
     },
     {
       "path": "models/world/TropicalTree.glb",
-      "bytes": 312716,
-      "sha256": "f5b13d2b1b99eab9d578e9517e526ca8b57519f67c52a5a5da8394fcce5e1653"
+      "bytes": 410316,
+      "sha256": "d249ae4d62609ba605d0285ccc117713512349ecd9000471db3863228d6fd1bf"
     },
     {
       "path": "textures/asphalt-color.webp",

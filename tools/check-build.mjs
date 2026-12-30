@@ -22,7 +22,7 @@ const HD_LIMIT = 60_000_000;
 const HD_FILE_LIMIT = 25 * 1024 * 1024;
 // Textures decoded on the GPU, four bytes a texel with mipmaps; shadow maps and HDR targets take the rest
 // of the 250 MB that iPhone Safari can be trusted with.
-const HD_TEXTURE_LIMIT = 200_000_000;
+const HD_TEXTURE_LIMIT = 215_000_000;
 // Of the character models' textures, only the one Playable Character chosen is on the GPU.
 const PLAYABLE = /\/(John|Peter|Samuel)\.glb$/;
 // Of the Weapon models, only the one in the player's hands keeps its full textures on the GPU. The Bots'

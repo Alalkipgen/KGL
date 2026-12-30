@@ -7,6 +7,7 @@ import { askMotion } from './input/gyro';
 import { loadCity } from './render/city';
 import { createHdPack, graphicsMode, type GraphicsMode } from './render/graphics-mode';
 import { createCombatView } from './render/combat-view';
+import { coverMesh } from './render/cover-shapes';
 import { createBlobShadows } from './render/figure';
 import { createLoop } from './render/loop';
 import { createPlayerModel, type PlayerModel } from './render/player';
@@ -15,6 +16,7 @@ import { POSES, isPoseName, type Pose } from './render/poses';
 import { createView, type View } from './render/view';
 import { createCameraRig, type CameraRig } from './sim/camera-rig';
 import { createCombat, seeded, type Combat, MAX_BOTS } from './sim/combat';
+import { placeCover, withCover, type Cover } from './sim/cover';
 import { EVENT } from './sim/events';
 import { clearIntent, createIntent } from './sim/intent';
 import { createAutoWalk, planRoute } from './sim/route';
@@ -340,14 +342,14 @@ function run(view: View) {
     onOfflineReady: screens.showOfflineReady,
   });
   /** Swaps in HD 3D, downloading the HD Pack first if needed. Classic stays when that fails. */
-  const enterHd = async (loaded: WorldData, swaps: readonly Swapped[]) => {
+  const enterHd = async (loaded: WorldData, swaps: readonly Swapped[], cover: readonly Cover[]) => {
     const loading = (share: number) =>
       screens.showLoading(`${strings.hdLoading} ${Math.round(share * 100)}%`, share);
     try {
       loading(0);
       const files = await hdPack.load(loading);
       const { enterHd } = await import('./render/hd/hd');
-      const hd = await enterHd(view, loaded, files, swaps, combatView, settings.character);
+      const hd = await enterHd(view, loaded, files, swaps, combatView, settings.character, cover);
       figure = hd.figure;
       // Without the models there is only the soldier, so nothing to choose.
       if (CHARACTERS.some(({ file }) => files.has(file))) {
@@ -372,11 +374,16 @@ function run(view: View) {
     }
   };
   Promise.all([loadWorldPack(base), loadCity(base, { swaps: chosen === 'hd' })]).then(
-    async ([loaded, city]) => {
+    async ([pack, city]) => {
+      // The cover goes into the collision before anything looks at the town.
+      const cover = placeCover(pack, createWorldQuery(pack));
+      const loaded = withCover(pack, cover);
       world = loaded;
       look = createLookProbe(loaded, view.aim);
       view.setCity(city);
-      if (chosen === 'hd') await enterHd(loaded, city.swaps);
+      if (chosen === 'hd') await enterHd(loaded, city.swaps, cover);
+      // HD 3D draws the cover itself.
+      if (graphics === 'classic') view.add(coverMesh(cover));
       view.add(...figure.meshes, shadows.mesh);
       view.addCombat(combatView);
       if (graphics === 'hd') view.warm();
