@@ -25,7 +25,11 @@ const TILT = 0.12;
 const DRIFT = 0.045;
 const DRIFT_RATE = 0.25;
 
-const RIFLE = WEAPONS.findIndex((weapon) => weapon.name === 'M4');
+// Never −1: were the rifle renamed, the figure would hold the first Weapon rather than none.
+const RIFLE = Math.max(
+  0,
+  WEAPONS.findIndex((weapon) => weapon.name === 'M4'),
+);
 
 /** The figure standing at the ready. */
 export const lobbyFigure = (): PlayerPose => ({
@@ -41,6 +45,10 @@ export const lobbyFigure = (): PlayerPose => ({
   aim: false,
   fired: false,
 });
+
+/** The screen's aspect ratio, or undefined while it measures nothing, as during a rotation. */
+export const lobbyAspect = (width: number, height: number) =>
+  width > 0 && height > 0 ? width / height : undefined;
 
 /** Writes the camera into `out` for a screen of this aspect ratio, `seconds` into the drift. */
 export function lobbyCamera(aspect: number, seconds: number, out: Pose): Pose {

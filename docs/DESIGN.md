@@ -56,7 +56,8 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
 - **Free Look.** Hold the eye button and drag: the camera circles the player all the way round while the
   player keeps facing, walking and aiming the same way, so the Floating Joystick still works. It tips ±60°
   (*tune*), walls and the ground pull it in as ever, and the crosshair hides meanwhile. Letting go, firing,
-  a Scope or first person swing it back in a fraction of a second. Third person only.
+  a Scope or first person swing it back in a fraction of a second. Third person only. A touch drag turns it
+  2.2 times as far as Look Drag, so one swipe looks behind.
 - **Button Layout.** "Customize buttons" in the Settings Screen: drag any button or the Minimap, set size
   (60–180 %) and opacity (20–100 %), hide all but Fire, or start from a 2, 3 or 4 finger grip. The editor
   panel drags out of the way. Kept on the phone.
@@ -120,7 +121,8 @@ facing the camera and the low sun, left of centre with room above the head, and 
 Only the edges are shaded. Top left, the title between corner brackets, underlined in amber. Top right, the
 Graphics Mode with Offline Ready, then Settings and Credits. Bottom left, Character Select. Bottom right,
 Easy, Normal (chosen at first), Hard or Free Walk above Play. Play puts the camera back behind the player.
-The Bench Walk keeps its one Tap to Start.
+The Bench Walk keeps its one Tap to Start. The camera stops moving, keeping the last picture, while Settings
+or Credits is open, the page is hidden or the graphics context is lost. The Loading screen shows the emblem.
 
 ## HUD
 

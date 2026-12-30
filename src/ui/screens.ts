@@ -17,6 +17,8 @@ export interface ScreenActions {
   /** Ends the battle or walk and goes back to the start screen. */
   menu: () => void;
   settings: Node[];
+  /** Called when the Settings or Credits Screen opens over another screen, and when it closes. */
+  coverChanged: () => void;
   /** Opens the button layout editor, then calls `done`; only on touch screens. */
   customize?: (done: () => void) => void;
   /** The Bench Walk has one Tap to Start and nothing else to choose. */
@@ -40,6 +42,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     returnTo = start.hidden ? pause : start;
     returnTo.hidden = true;
     next.hidden = false;
+    actions.coverChanged();
   };
   const backButton = (from: () => HTMLElement) =>
     el('button', {
@@ -47,6 +50,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
       onClick: () => {
         from().hidden = true;
         returnTo.hidden = false;
+        actions.coverChanged();
       },
     });
   const row = (...children: Node[]) => el('div', { class: 'row' }, ...children);
@@ -106,7 +110,10 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   const bar = el('progress');
   bar.max = 1;
   bar.hidden = true;
-  const loading = screen(el('h1', { text: strings.title }), loadingText, bar);
+  const emblem = el('img', { class: 'emblem' });
+  emblem.src = `${import.meta.env.BASE_URL}icons/icon-192.png`;
+  emblem.alt = '';
+  const loading = screen(emblem, el('h1', { text: strings.title }), loadingText, bar);
   // Home Lobby: a clear view of the live street, with the choices in the four corners.
   const icon = (className: string, svg: string, label: string, act: () => void) => {
     const button = el('button', { class: className, onClick: act });
@@ -236,6 +243,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
 
   return {
     showCharacters,
+    /** Whether the start screen is out of sight, as under the Settings or Credits Screen. */
+    lobbyCovered: () => start.hidden,
     /** The Graphics Mode drawing, for the Home Lobby's status. */
     showGraphics(mode: GraphicsMode) {
       graphics = mode;
