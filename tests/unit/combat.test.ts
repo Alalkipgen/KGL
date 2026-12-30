@@ -589,6 +589,107 @@ describe('open-map Bots', () => {
   });
 });
 
+describe('Bots after a player off the road', () => {
+  /** A fight between waves with the player `north` of the road, in smoke so that no Bot can see them. */
+  function hidden(north: number) {
+    const world = town([], [footprint(box(300, 300, 310, 310))]);
+    const game = fight(world);
+    game.combat.start('easy');
+    game.combat.state.pause = 1e9;
+    game.sim.player.z = north;
+    const smoke = game.combat.zones[0];
+    Object.assign(smoke, { kind: 'smoke', active: true, x: 0, z: north, radius: 5, life: 1e9, span: 1e9 });
+    const nav = createNav(world.roads, world.query);
+    const bot = game.combat.bots[0];
+    Object.assign(bot, { x: -40, z: 0, alive: true, health: 60, kind: 0, cooldown: 99, dying: -1 });
+    Object.assign(bot, { from: -1, node: nav.nearest(-40, 0), pause: 0, seen: 0, look: 0 });
+    const away = () => Math.hypot(bot.x - game.sim.player.x, bot.z - game.sim.player.z);
+    /** Runs for `seconds` and returns the furthest the Bot ever turned back towards the road. */
+    const walk = (seconds: number) => {
+      let most = bot.z;
+      let back = 0;
+      for (let t = 0; t < seconds * 4; t++) {
+        game.run(0.25);
+        most = Math.max(most, bot.z);
+        back = Math.max(back, most - bot.z);
+      }
+      return back;
+    };
+    return { ...game, bot, smoke, away, walk };
+  }
+
+  it('keeps on past the end of the road until it reaches the player', () => {
+    const { bot, away, walk } = hidden(20);
+    Object.assign(bot, { mode: 'alert', alertTimer: LOST_SECONDS });
+    expect(walk(40)).toBeLessThan(0.1);
+    expect(bot.visible).toBe(false);
+    expect(away()).toBeLessThan(2.1);
+  });
+
+  it('takes to the road again when the player moves on', () => {
+    const { sim, bot, smoke, away, walk } = hidden(20);
+    Object.assign(bot, { mode: 'alert', alertTimer: LOST_SECONDS });
+    walk(40);
+    sim.player.x = smoke.x = 60;
+    walk(60);
+    expect(away()).toBeLessThan(2.1);
+  });
+
+  it('sends the last Bots of a wave off the road after the player', () => {
+    const { combat, bot, away, walk } = hidden(50);
+    Object.assign(combat.state, { status: 'fighting', wave: 1, total: 1, sent: 1 });
+    bot.mode = 'patrol';
+    expect(walk(60)).toBeLessThan(0.1);
+    expect(bot.mode).toBe('alert');
+    expect(away()).toBeLessThan(2.1);
+  });
+});
+
+describe('Bot fire', () => {
+  /** A Bot 20 m East that has had the player in sight long enough to shoot, and will not look again yet. */
+  function aiming() {
+    const game = fight(town([], [footprint(box(8, 2, 12, 8))]));
+    game.combat.start('easy');
+    game.combat.state.pause = 1e9;
+    const bot = stand(game.combat, 20);
+    Object.assign(bot, { mode: 'alert', alertTimer: LOST_SECONDS, seen: 0, look: 0 });
+    game.run(2);
+    expect(bot.visible).toBe(true);
+    Object.assign(bot, { x: 20, z: 0, cooldown: 0, look: 10, flash: 0 });
+    return { ...game, bot };
+  }
+
+  it('shoots a player it can still see', () => {
+    const { bot, run } = aiming();
+    run(STEP);
+    expect(bot.flash).toBeGreaterThan(0);
+  });
+
+  const covers: [string, (game: ReturnType<typeof aiming>) => unknown][] = [
+    [
+      'smoke',
+      ({ combat }) =>
+        Object.assign(combat.zones[0], { kind: 'smoke', active: true, x: 10, z: 0, radius: 3, life: 9, span: 9 }),
+    ],
+    [
+      'a Shield Wall',
+      ({ combat }) =>
+        Object.assign(combat.walls[0], { active: true, ax: 10, az: -2, bx: 10, bz: 2, life: 9, health: 100 }),
+    ],
+    ['a building', ({ sim }) => (sim.player.z = 6)],
+  ];
+
+  it.each(covers)('holds its shot when %s comes between since its last look', (_, cover) => {
+    const game = aiming();
+    const health = game.combat.state.health;
+    cover(game);
+    game.run(STEP);
+    expect(game.bot.flash).toBe(0);
+    expect(game.bot.visible).toBe(false);
+    expect(game.combat.state.health).toBe(health);
+  });
+});
+
 describe('patrol turns', () => {
   it('takes another way than the one just come, unless at a dead end', () => {
     const world = grid();

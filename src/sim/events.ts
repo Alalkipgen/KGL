@@ -71,6 +71,23 @@ export function createEvents() {
     clear() {
       this.count = 0;
     },
+    /**
+     * Hands each event to `hear`, then empties the list. One that throws goes to `failed`; the rest are still
+     * heard, and none is ever heard twice.
+     */
+    drain(hear: (event: CombatEvent) => void, failed: (error: unknown) => void) {
+      try {
+        for (let i = 0; i < this.count; i++) {
+          try {
+            hear(list[i]);
+          } catch (error) {
+            failed(error);
+          }
+        }
+      } finally {
+        this.count = 0;
+      }
+    },
   };
 }
 

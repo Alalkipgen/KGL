@@ -151,6 +151,21 @@ describe('HD Pack', () => {
     expect(await pack.downloaded()).toBeGreaterThan(0);
   });
 
+  it('tries a dropped model download once more', async () => {
+    const path = 'models/characters/John.glb';
+    const net = server({ ...files, [path]: 'john' });
+    let drops = 1;
+    const flaky = (async (input: string, init?: RequestInit) => {
+      if (String(input).endsWith(path) && drops-- > 0) throw new TypeError('connection lost');
+      return net.get(input, init);
+    }) as typeof fetch;
+    const shares: number[] = [];
+    const loaded = await createHdPack(BASE, flaky, storage().caches).load((share) => shares.push(share));
+    expect(loaded.has(path)).toBe(true);
+    expect(text(await loaded.read(path))).toBe('john');
+    expect(shares.at(-1)).toBe(1);
+  });
+
   it('refuses a file that does not match the manifest, and fetches a damaged kept one again', async () => {
     const net = server(files);
     const disk = storage();

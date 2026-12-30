@@ -137,6 +137,8 @@ export interface Bot {
   stride: number;
   /** Seconds left of its muzzle flash. */
   flash: number;
+  /** Past the end of its road path, walking the last stretch straight to the player. */
+  homing: boolean;
 }
 
 export type ProjectileKind = 'frag' | 'molotov' | 'smoke' | 'rocket' | 'shell';
@@ -242,7 +244,7 @@ export function createCombat(
   const bots = pool<Bot>(MAX_BOTS, () => ({
     x: 0, z: 0, yaw: 0, kind: 0, variant: 'sac', health: 0, alive: false, dying: -1, node: 0, from: -1, mode: 'patrol',
     alertTimer: 0, pause: 0, lastX: 0, lastZ: 0, since: 0, seen: 0, visible: false, look: 0, cooldown: 0,
-    side: 1, stride: 0, flash: 0,
+    side: 1, stride: 0, flash: 0, homing: false,
   }));
   // prettier-ignore
   const projectiles = pool<Projectile>(MAX_PROJECTILES, () => ({
@@ -1090,7 +1092,7 @@ export function createCombat(
     bot.node = nav.any(node, random(), -1, allowed);
     bot.mode = 'patrol';
     bot.alertTimer = bot.pause = bot.since = bot.seen = bot.stride = bot.flash = bot.look = 0;
-    bot.visible = false;
+    bot.visible = bot.homing = false;
     bot.cooldown = level.interval;
     bot.yaw = Math.atan2(bot.x - roads.x[bot.node], bot.z - roads.z[bot.node]);
   }
@@ -1146,6 +1148,8 @@ export function createCombat(
   function roam(bot: Bot, away: number) {
     const here = bot.node;
     let next = closing && away > CLOSE_TO ? nav.closer(here) : here;
+    // No road leads nearer: a Bot closing in leaves it and hunts the player down.
+    if (next === here && closing && away > CLOSE_TO && nav.distance[here] !== Infinity) return alert(bot);
     if (next === here) next = nav.any(here, random(), bot.from, allowed);
     bot.from = here;
     bot.node = next;
@@ -1182,6 +1186,16 @@ export function createCombat(
     if (hit) hurtPlayer(level.damage * kind.damage, bot.x, bot.z);
   }
 
+  /** No wall, smoke or Shield Wall between the Bot's eyes and the player's head. */
+  function inSight(bot: Bot, player: Actor): boolean {
+    const at = headOf(player);
+    const flat = Math.hypot(at.x - bot.x, at.z - bot.z);
+    return (
+      !query.raycast(bot.x, 1.5, bot.z, at.x - bot.x, player.eye - 1.5, at.z - bot.z, flat) &&
+      !screened(bot.x, bot.z, at.x, at.z)
+    );
+  }
+
   function think(bot: Bot, player: Actor, dt: number) {
     const kind = BOT_KINDS[bot.kind];
     const dx = player.x - bot.x;
@@ -1190,12 +1204,7 @@ export function createCombat(
     bot.look -= dt;
     if (bot.look <= 0) {
       bot.look = 0.2 + random() * 0.1;
-      const at = headOf(player);
-      const flat = Math.hypot(at.x - bot.x, at.z - bot.z);
-      bot.visible =
-        away < kind.sight &&
-        !query.raycast(bot.x, 1.5, bot.z, at.x - bot.x, player.eye - 1.5, at.z - bot.z, flat) &&
-        !screened(bot.x, bot.z, at.x, at.z);
+      bot.visible = away < kind.sight && inSight(bot, player);
       if (bot.visible) alert(bot, true);
     }
     bot.seen = bot.visible ? bot.seen + dt : Math.max(0, bot.seen - dt);
@@ -1204,6 +1213,7 @@ export function createCombat(
       else if ((bot.alertTimer -= dt) <= 0) {
         bot.mode = 'patrol';
         bot.from = -1;
+        bot.homing = false;
       }
     }
     let pace = 1;
@@ -1230,13 +1240,15 @@ export function createCombat(
         mz = (roads.z[bot.node] - bot.z) / length;
       }
     } else {
-      let straight = bot.visible;
-      if (Math.hypot(roads.x[bot.node] - bot.x, roads.z[bot.node] - bot.z) < 0.9) {
+      // It keeps to the last stretch while the path still ends at the same node, however far it has walked
+      // from there; once the path moves on, it goes back to that node and takes the road again.
+      if (bot.homing) bot.homing = nav.closer(bot.node) === bot.node;
+      if (!bot.homing && Math.hypot(roads.x[bot.node] - bot.x, roads.z[bot.node] - bot.z) < 0.9) {
         const next = nav.closer(bot.node);
-        // At the end of the path: walk the last stretch to the player.
-        if (next === bot.node) straight = true;
+        bot.homing = next === bot.node;
         bot.node = next;
       }
+      const straight = bot.visible || bot.homing;
       const tx = straight ? player.x : roads.x[bot.node];
       const tz = straight ? player.z : roads.z[bot.node];
       const length = Math.hypot(tx - bot.x, tz - bot.z) || 1;
@@ -1269,6 +1281,7 @@ export function createCombat(
           bot.from = bot.node;
           bot.node = back;
         } else {
+          bot.homing = false;
           bot.node =
             nav.distance[bot.node] === Infinity ? nav.nearest(bot.x, bot.z) : nav.any(bot.node, random());
         }
@@ -1284,7 +1297,11 @@ export function createCombat(
     bot.cooldown -= dt;
     bot.flash = Math.max(0, bot.flash - dt);
     const reaction = level.reaction * (bot.kind === 3 ? 1.8 : 1);
-    if (bot.visible && bot.seen >= reaction && bot.cooldown <= 0) shoot(bot, player, dx, dz, away);
+    if (bot.visible && bot.seen >= reaction && bot.cooldown <= 0) {
+      // The last look may be a moment old: cover or smoke since then holds the shot.
+      if (inSight(bot, player)) shoot(bot, player, dx, dz, away);
+      else bot.visible = false;
+    }
   }
 
   /** Keeps Bots from standing in each other. */

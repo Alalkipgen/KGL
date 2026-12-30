@@ -140,7 +140,8 @@ it. Classic draws all of it as one mesh of boxes (`render/cover-shapes.ts`); HD 
 `src/sim/combat.ts` holds the whole fight as plain data in fixed pools (Bots, projectiles, zones, walls,
 pickups), so a step allocates nothing and runs in Node; a seeded random makes a fight replayable in tests.
 `src/sim/nav.ts` gives every Road Graph node its distance to the player (Dijkstra, every 0.5 s). Sight and
-shots use `WorldQuery.raycast`; smoke and Shield Walls also block them.
+shots use `WorldQuery.raycast`; smoke and Shield Walls also block them, and a Bot checks again as it fires.
+The frame hands each combat event to the HUD and Game Sound once, and empties the list even when one fails.
 
 Bots are spread over the streets rather than sent at the player:
 
@@ -150,11 +151,13 @@ Bots are spread over the streets rather than sent at the player:
 - **Patrol.** A new Bot roams node to node at an easy pace, without doubling back where there is a choice, and
   sometimes stands at a junction. It keeps off nodes near Neutral Sites when another way is open.
 - **Alert.** Seeing the player, being hurt, or hearing a shot (70 m) or a rocket, mortar or blast (100 m) sets
-  a Bot hunting: it walks to the closer neighbour, then fights. One that sees the player or is hurt also
+  a Bot hunting: it walks to the closer neighbour, and from the end of the path straight on to the player,
+  then fights. One that sees the player or is hurt also
   alerts the Bots within 30 m. After 12 s with the player out of sight and past 90 m it patrols again.
 - **Recycling.** A Bot more than 165 m away and out of view moves to a fresh spawn node, without counting as a
   kill or a new Bot.
-- **Last Bots.** With 3 or fewer left in a wave, patrols head for the player, and recycling starts at 120 m.
+- **Last Bots.** With 3 or fewer left in a wave, patrols head for the player, hunting from the end of the
+  path, and recycling starts at 120 m.
 In third person a shot is aimed along the crosshair line from the shoulder point, and walls close to the
 muzzle are checked from the muzzle. The Camera Rig checks walls and ground first, then thick trunks alone,
 easing the camera in for those instead of jumping. Free Look is an offset the Camera Rig adds to the view
@@ -277,6 +280,7 @@ reloads the page.
   draws the loot, fighter jet and UAV; `hd/things.ts` draws the Town Cover, each kind within its own reach
   with a lighter copy farther off, and puts the trees and motorbike in the place of the pack's. A missing
   file shows the boxes or the pack's simple model, and those files are optional to the HD Pack download.
+  A model download that fails is tried once more in the same load, for these and the ones below.
 - **Characters and Weapons.** The chosen Playable Character (`hd/character.ts`) replaces the Player Figure
   and hides the Blob Shadows; choosing another loads it and frees the last one's GPU buffers and textures.
   Only the chosen one is on the GPU.

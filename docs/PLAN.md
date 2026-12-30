@@ -46,6 +46,8 @@ names in [GLOSSARY.md](GLOSSARY.md).
 - The start screen is the Home Lobby over the live street, and the shop boards carry Tamu shop names.
 - Free Look turns further per swipe, a new version applies itself on the Home Lobby, the lobby rests while
   unseen, and the app has the Kuki Galhang emblem as its icon.
+- Bots follow the player off the road and hold fire when cover or smoke comes up, a far-off blast no longer
+  breaks Game Sound, and a dropped HD Pack model download is tried once more.
 - Next: the phone checks below, then tune Difficulty and controls from what they show.
 
 ## Phone checks waiting
