@@ -147,7 +147,7 @@ export async function enterHd(
     arsenal.small(THROWN),
     loadOwnerModels(files, view.anisotropy),
   ]);
-  // Until an AK is supplied, the Bots who would carry it take the Type 81, its near kin.
+  // Should the AK be missing, the Bots who carry it take the Type 81, its near kin.
   const kin = botArms.get('Type 81');
   if (kin && !botArms.has('AK')) botArms.set('AK', kin);
   // The Bots copy the soldier's skeleton before the player's figure takes it over.

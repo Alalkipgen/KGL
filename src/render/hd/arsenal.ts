@@ -82,9 +82,9 @@ export const ARSENAL: Readonly<Record<string, Fit>> = {
     size: 0.85, stands: true, faces: -1, grip: [0.25, 0], muzzle: [-0.27, 0.97], fore: [0.08, 0.35],
     view: { scale: 0.45, at: [0, -0.2, -0.08] },
   },
-  // Not supplied yet: fitted like their nearest kin, to check against the file when it comes.
-  M4: { size: 0.82, faces: 1, grip: [-0.185, 0.19], muzzle: [0.495, 0.258], fore: [0.13, 0.235], sight: 0.33 },
-  AK: { size: 0.88, faces: 1, grip: [-0.195, 0.16], muzzle: [0.5, 0.232], fore: [0.12, 0.205], sight: 0.29 },
+  M4: { size: 0.82, faces: 1, grip: [-0.17, 0.165], muzzle: [0.5, 0.247], fore: [0.14, 0.22], sight: 0.33 },
+  AK: { size: 0.88, faces: 1, grip: [-0.185, 0.17], muzzle: [0.5, 0.238], fore: [0.13, 0.22], sight: 0.305 },
+  // Not supplied yet: fitted like its nearest kin, to check against the file when it comes.
   MA1: { size: 0.94, faces: 1, grip: [-0.195, 0.16], muzzle: [0.5, 0.232], fore: [0.12, 0.205], sight: 0.29 },
   Frag: { size: 0.1, stands: true, faces: 1, grip: [0, 0.5], muzzle: [0, 1] },
   Molotov: { size: 0.24, stands: true, faces: 1, grip: [0, 0.5], muzzle: [0, 1] },
