@@ -1,7 +1,8 @@
 /**
  * Touch, mouse, keyboard and gyroscope into one Intent. A pointer's role is fixed where it lands: the
- * Floating Joystick on the left, Look Drag on the right, and the Fire button, which also drags the look.
- * Input Reset drops everything when the page loses it.
+ * Floating Joystick on the left, Look Drag on the right, the Fire button, which also drags the look, and
+ * the Free Look button, which looks round without turning. Holding Alt is Free Look with a mouse. Input
+ * Reset drops everything when the page loses it.
  */
 import { ACTION, type Intent } from '../sim/intent';
 import { addGyro } from './gyro';
@@ -27,7 +28,8 @@ const KEYS = {
   right: ['KeyD', 'ArrowRight'],
   sprint: ['ShiftLeft', 'ShiftRight'],
 };
-const USED = new Set(Object.values(KEYS).flat());
+const ALT = ['AltLeft', 'AltRight'];
+const USED = new Set([...Object.values(KEYS).flat(), ...ALT]);
 /** One-off Combat keys; the digits pick Weapons and the wheel steps through them. */
 const ACTIONS: Record<string, number> = {
   KeyR: ACTION.reload,
@@ -44,6 +46,7 @@ const ACTIONS: Record<string, number> = {
   KeyE: ACTION.sight,
   KeyH: ACTION.peekLeft,
   KeyJ: ACTION.peekRight,
+  Backquote: ACTION.holster,
 };
 const DIGIT = /^Digit([0-9])$/;
 
@@ -63,8 +66,12 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
   const last = { x: 0, y: 0 };
   const stick: Stick = { right: 0, forward: 0, sprint: false };
   const held = new Set<string>();
-  /** Look gathered since the last read. */
+  /** Look gathered since the last read, and the same for Free Look. */
   const pending = { turn: 0, tilt: 0 };
+  const free = { turn: 0, tilt: 0 };
+  let freePointer: number | null = null;
+  let freeButton: HTMLElement | undefined;
+  const freeLast = { x: 0, y: 0 };
   let touch = 1;
   let gyro = 0;
   let lastMotion = 0;
@@ -88,12 +95,18 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
     ring.style.left = ring.style.top = knob.style.transform = '';
   }
 
+  function releaseFree() {
+    freePointer = null;
+    freeButton?.classList.remove('is-active');
+  }
+
   /** Input Reset: every pointer, key and pending turn. */
   function reset() {
     releaseStick();
+    releaseFree();
     lookPointer = null;
     held.clear();
-    pending.turn = pending.tilt = 0;
+    pending.turn = pending.tilt = free.turn = free.tilt = 0;
     lastMotion = 0;
     firing.clear();
     mouse = false;
@@ -121,7 +134,8 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
     const seconds = lastMotion ? Math.min(MOTION_GAP, (timeStamp - lastMotion) / 1000) : 0;
     lastMotion = timeStamp;
     if (rate?.alpha == null || rate.beta == null) return;
-    addGyro(pending, rate.alpha, rate.beta, screen.orientation?.angle ?? 90, seconds, gyro * slow());
+    const out = looking() ? free : pending;
+    addGyro(out, rate.alpha, rate.beta, screen.orientation?.angle ?? 90, seconds, gyro * slow());
   }
 
   /** The sensor is listened to only while it is used, to spare the battery. */
@@ -185,8 +199,9 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
 
   document.addEventListener('mousemove', ({ movementX, movementY }) => {
     if (!enabled || !locked || Math.abs(movementX) > SPIKE || Math.abs(movementY) > SPIKE) return;
-    pending.turn -= movementX * MOUSE_LOOK * slow();
-    pending.tilt -= movementY * MOUSE_LOOK * slow();
+    const out = any(ALT) ? free : pending;
+    out.turn -= movementX * MOUSE_LOOK * slow();
+    out.tilt -= movementY * MOUSE_LOOK * slow();
   });
   document.addEventListener('mousedown', (event) => {
     if (!enabled || !locked) return;
@@ -210,16 +225,23 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
     const digit = DIGIT.exec(event.code);
     if (!event.repeat && digit) weapon = (Number(digit[1]) + 9) % 10;
     if (!event.repeat) actions |= ACTIONS[event.code] ?? 0;
+    // Alt with a key is a browser menu shortcut.
+    if (event.altKey) event.preventDefault();
     if (!USED.has(event.code)) return;
     held.add(event.code);
     event.preventDefault();
   });
-  document.addEventListener('keyup', (event) => held.delete(event.code));
+  document.addEventListener('keyup', (event) => {
+    // Letting Alt go would otherwise move the focus to the browser's menu.
+    if (held.delete(event.code) && ALT.includes(event.code)) event.preventDefault();
+  });
 
   function any(codes: string[]) {
     for (const code of codes) if (held.has(code)) return true;
     return false;
   }
+
+  const looking = () => freePointer !== null || any(ALT);
 
   return {
     /** Turns the controls on for play and off, dropping what is held, for everything else. */
@@ -249,6 +271,30 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
       const lift = (event: PointerEvent) => {
         if (!firing.delete(event.pointerId)) return;
         if (lookPointer === event.pointerId) lookPointer = null;
+      };
+      target.addEventListener('pointerup', lift);
+      target.addEventListener('pointercancel', lift);
+      target.addEventListener('lostpointercapture', lift);
+    },
+    /** Makes a button the Free Look button: held, its finger's drag looks round, not turning the player. */
+    addFreeLook(target: HTMLElement) {
+      freeButton = target;
+      target.addEventListener('pointerdown', (event) => {
+        if (!enabled || freePointer !== null) return;
+        freePointer = event.pointerId;
+        [freeLast.x, freeLast.y] = [event.clientX, event.clientY];
+        target.classList.add('is-active');
+        target.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      });
+      target.addEventListener('pointermove', (event) => {
+        if (event.pointerId !== freePointer) return;
+        free.turn -= (event.clientX - freeLast.x) * TOUCH_LOOK * touch;
+        free.tilt -= (event.clientY - freeLast.y) * TOUCH_LOOK * touch;
+        [freeLast.x, freeLast.y] = [event.clientX, event.clientY];
+      });
+      const lift = (event: PointerEvent) => {
+        if (event.pointerId === freePointer) releaseFree();
       };
       target.addEventListener('pointerup', lift);
       target.addEventListener('pointercancel', lift);
@@ -302,7 +348,10 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
       }
       intent.turn = pending.turn;
       intent.tilt = pending.tilt;
-      pending.turn = pending.tilt = 0;
+      intent.freeLook = looking();
+      intent.freeTurn = free.turn;
+      intent.freeTilt = free.tilt;
+      pending.turn = pending.tilt = free.turn = free.tilt = 0;
       intent.fire = firing.size > 0 || mouse;
       intent.actions = actions;
       intent.weapon = wheel ? (current + wheel + count) % count : weapon;

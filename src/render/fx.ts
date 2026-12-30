@@ -570,7 +570,7 @@ export function createFx() {
         ring(state.raid.x, state.raid.z, (state.raid.warning / RAID.warning) * 8, RING, pulse);
       }
       const weapon = WEAPONS[state.weapon];
-      if (weapon.kind === 'mortar' && state.status !== 'over')
+      if (weapon.kind === 'mortar' && !state.holstered && state.status !== 'over')
         ring(state.mortar.x, state.mortar.z, weapon.blast * 0.6, AIM, 0.8);
       for (const t of tracers) {
         if (t.life <= 0) continue;

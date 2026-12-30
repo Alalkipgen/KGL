@@ -17,8 +17,10 @@ export interface Settings {
   touchSensitivity: number;
   gyro: boolean;
   gyroSensitivity: number;
-  /** In a battle, fire by itself while a Bot is under the crosshair. */
+  /** In a battle, fire by itself while a Bot is under the crosshair; off until turned on. */
   autoFire: boolean;
+  /** In a battle, bend shots onto a Bot near the crosshair. */
+  aimAssist: boolean;
   sound: boolean;
   /** Always look through the eyes, instead of from behind the shoulder. */
   firstPerson: boolean;
@@ -37,7 +39,8 @@ export function loadSettings(): Settings {
     touchSensitivity: 100,
     gyro: false,
     gyroSensitivity: 100,
-    autoFire: true,
+    autoFire: false,
+    aimAssist: true,
     sound: true,
     firstPerson: false,
     scopeSensitivity: 100,
@@ -52,7 +55,8 @@ export function loadSettings(): Settings {
     settings.touchSensitivity = inside(kept.touchSensitivity, TOUCH);
     settings.gyro = kept.gyro === true;
     settings.gyroSensitivity = inside(kept.gyroSensitivity, GYRO);
-    settings.autoFire = kept.autoFire !== false;
+    settings.autoFire = kept.autoFire === true;
+    settings.aimAssist = kept.aimAssist !== false;
     settings.sound = kept.sound !== false;
     settings.firstPerson = kept.firstPerson === true;
     settings.scopeSensitivity = inside(kept.scopeSensitivity, SCOPE);
@@ -195,7 +199,7 @@ export function settingsRows(
     save(settings);
     changed();
   };
-  const flag = (name: string, key: 'autoFire' | 'sound' | 'firstPerson') =>
+  const flag = (name: string, key: 'autoFire' | 'aimAssist' | 'sound' | 'firstPerson') =>
     toggle(
       name,
       () => settings[key],
@@ -214,6 +218,7 @@ export function settingsRows(
     flag(strings.firstPerson, 'firstPerson'),
     scope.row,
     flag(strings.autoFire, 'autoFire'),
+    flag(strings.aimAssist, 'aimAssist'),
     flag(strings.sound, 'sound'),
   ];
   if (!touchScreen) return common;

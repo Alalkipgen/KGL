@@ -41,3 +41,19 @@ describe('Character setting', () => {
     expect(loadSettings().character).toBe('john');
   });
 });
+
+describe('aiming settings', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('leave Auto Fire off and Aim Assist on for a new player', () => {
+    keep();
+    expect(loadSettings()).toMatchObject({ autoFire: false, aimAssist: true });
+  });
+
+  it('keep what the player chose', () => {
+    keep({ autoFire: true, aimAssist: false });
+    expect(loadSettings()).toMatchObject({ autoFire: true, aimAssist: false });
+    keep({ autoFire: false, aimAssist: true });
+    expect(loadSettings()).toMatchObject({ autoFire: false, aimAssist: true });
+  });
+});

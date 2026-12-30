@@ -100,6 +100,26 @@ describe('Mixamo Rig', () => {
     expect(where(made, 'LeftHand').distanceTo(right)).toBeLessThan(0.45);
   });
 
+  it('swings empty hands at its sides while the Weapon is holstered', () => {
+    const made = figure();
+    const armless = { weapon: -1, unarmed: true };
+    play(made, () => pose(armless));
+    expect(made.muzzle(new Vector3())).toBe(false);
+    for (const side of ['Left', 'Right']) expect(where(made, `${side}Hand`).y).toBeLessThan(1.05);
+    let [ahead, behind, against] = [0, 0, 0];
+    play(made, (k) => {
+      const hands = where(made, 'LeftHand').z - where(made, 'RightHand').z;
+      const feet = where(made, 'LeftFoot').z - where(made, 'RightFoot').z;
+      [ahead, behind] = [Math.max(ahead, hands), Math.min(behind, hands)];
+      if (k > 20) against += Math.sign(-hands * feet);
+      return pose({ ...armless, z: -k * (6 / 60) });
+    });
+    // Running towards -z, each hand takes its turn in front, against the leg on its side.
+    expect(ahead).toBeGreaterThan(0.25);
+    expect(behind).toBeLessThan(-0.25);
+    expect(against).toBeGreaterThan(20);
+  });
+
   it('kicks back on a shot', () => {
     const made = figure();
     play(made, () => pose({ aim: true }));

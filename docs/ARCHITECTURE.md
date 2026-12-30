@@ -157,7 +157,8 @@ Bots are spread over the streets rather than sent at the player:
 - **Last Bots.** With 3 or fewer left in a wave, patrols head for the player, and recycling starts at 120 m.
 In third person a shot is aimed along the crosshair line from the shoulder point, and walls close to the
 muzzle are checked from the muzzle. The Camera Rig checks walls and ground first, then thick trunks alone,
-easing the camera in for those instead of jumping.
+easing the camera in for those instead of jumping. Free Look is an offset the Camera Rig adds to the view
+alone: shots and movement keep the player's facing.
 
 ## Render Pack (`render-pack.glb`) and Ground Raster
 

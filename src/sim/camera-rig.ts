@@ -1,7 +1,8 @@
 /**
  * Camera Rig: in third person the camera sits behind the player's right shoulder, or the left while
  * peeking left. The crosshair passes through the shoulder point, so Wave Survival aims from there. Walls
- * and the ground pull the camera in; too close, it looks through the eyes instead. Thick trees only ease it in. Pure TypeScript.
+ * and the ground pull the camera in; too close, it looks through the eyes instead. Thick trees only ease it
+ * in. Free Look orbits the camera round the shoulder point and leaves the player's aim alone. Pure TypeScript.
  */
 import type { WorldQuery } from '../world/world-query';
 import { CROUCH_EYE, LEAN, PRONE_EYE } from './sim-loop';
@@ -23,6 +24,13 @@ export const ROOMY = 1;
 /** Trees at least this thick pull the camera in, gently and never closer than TREE_NEAR; poles do not. */
 const TREE = 0.18;
 export const TREE_NEAR = 1.2;
+/** Free Look tips no further up or down than this, unless the player already looks further. */
+export const FREE_PITCH = 1.05;
+/** How fast the camera swings back after Free Look, and when it counts as back. */
+const FREE_EASE = 14;
+const FREE_SNAP = 0.001;
+/** Radians of orbit past which the crosshair no longer matches the view. */
+const FREE_SHOWN = 0.05;
 
 type Rays = Pick<WorldQuery, 'raycast'>;
 
@@ -44,7 +52,18 @@ export interface Stance {
   scoped: boolean;
   prone: boolean;
   sprint: boolean;
+  /** The Weapon is firing: the camera returns behind it. */
+  firing?: boolean;
 }
+
+/** This frame's Free Look input: whether it is held, and the radians dragged since the last frame. */
+export interface FreeLookInput {
+  held: boolean;
+  turn: number;
+  tilt: number;
+}
+
+const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
 /** 1 over the right shoulder, −1 over the left, in between while the head moves out to the left. */
 export const cameraSide = (lean: number) => 1 - 2 * Math.min(1, Math.max(0, -lean / LEAN));
@@ -118,38 +137,68 @@ export function createCameraRig(query: Rays) {
     firstPerson: false,
     /** Whether the last frame looked from behind; Wave Survival aims to match. */
     third: true,
+    /** Free Look is held and in use. */
+    freeLook: false,
+    /** Radians the camera is turned away from the player's own view. */
+    freeYaw: 0,
+    freePitch: 0,
+    /** The view is turned far enough that the crosshair no longer matches the aim. */
+    get lookingAway() {
+      return rig.freeLook || Math.abs(rig.freeYaw) > FREE_SHOWN || Math.abs(rig.freePitch) > FREE_SHOWN;
+    },
     /** Forgets the smoothing, as when the player is put somewhere else. */
     reset() {
       want = arm = tree = ARM.stand;
       close = false;
       rig.third = !rig.firstPerson;
+      rig.freeLook = false;
+      rig.freeYaw = rig.freePitch = 0;
     },
     /** Where to draw from this frame: behind the player, or `eye` itself. The pose is reused. */
-    frame(eye: Eye, stance: Stance, seconds: number): Eye | typeof pose {
+    frame(eye: Eye, stance: Stance, seconds: number, look?: FreeLookInput): Eye | typeof pose {
       rig.third = !rig.firstPerson && !stance.scoped;
+      const low = Math.min(-FREE_PITCH, eye.pitch);
+      const high = Math.max(FREE_PITCH, eye.pitch);
+      rig.freeLook = !!look?.held && rig.third && !stance.firing;
+      if (look && rig.freeLook) {
+        const yaw = rig.freeYaw + look.turn;
+        // All the way round, so the way back is always the shorter one.
+        rig.freeYaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+        rig.freePitch = clamp(eye.pitch + rig.freePitch + look.tilt, low, high) - eye.pitch;
+      } else if (rig.freeYaw || rig.freePitch) {
+        const keep = Math.exp(-FREE_EASE * seconds);
+        rig.freeYaw *= keep;
+        rig.freePitch *= keep;
+        if (Math.abs(rig.freeYaw) < FREE_SNAP) rig.freeYaw = 0;
+        if (Math.abs(rig.freePitch) < FREE_SNAP) rig.freePitch = 0;
+      }
       if (!rig.third) return eye;
+      const orbiting = rig.freeLook || rig.freeYaw !== 0 || rig.freePitch !== 0;
+      const yaw = eye.yaw + rig.freeYaw;
+      const pitch = orbiting ? clamp(eye.pitch + rig.freePitch, low, high) : eye.pitch;
       const ease = (rate: number) => 1 - Math.exp(-rate * seconds);
       shoulderPoint(query, eye.x, eye.y, eye.z, eye.yaw, eye.lean, anchor);
       const reach = stance.prone ? ARM.prone : stance.sprint ? ARM.sprint : ARM.stand;
       want += (reach - want) * ease(6);
-      const room = armLength(query, anchor, eye.yaw, eye.pitch, want);
+      const room = armLength(query, anchor, yaw, pitch, want);
       // In at once, so no wall ever comes between; out again gently.
       arm = room < arm ? room : arm + (room - arm) * ease(8);
-      close = room < (close ? ROOMY : TOO_CLOSE);
+      // Looking round, the camera stays outside: through the eyes it would turn the aim's view instead.
+      close = !orbiting && room < (close ? ROOMY : TOO_CLOSE);
       if (close) {
         rig.third = false;
         return eye;
       }
       arm = Math.max(arm, Math.min(room, TOO_CLOSE));
-      const clear = Math.max(TREE_NEAR, armLength(query, anchor, eye.yaw, eye.pitch, want, TREE));
+      const clear = Math.max(TREE_NEAR, armLength(query, anchor, yaw, pitch, want, TREE));
       tree += (clear - tree) * ease(clear < tree ? 14 : 6);
       const back = Math.min(arm, tree);
-      const flat = Math.cos(eye.pitch);
-      pose.x = anchor.x + Math.sin(eye.yaw) * flat * back;
-      pose.y = anchor.y - Math.sin(eye.pitch) * back;
-      pose.z = anchor.z + Math.cos(eye.yaw) * flat * back;
-      pose.yaw = eye.yaw;
-      pose.pitch = eye.pitch;
+      const flat = Math.cos(pitch);
+      pose.x = anchor.x + Math.sin(yaw) * flat * back;
+      pose.y = anchor.y - Math.sin(pitch) * back;
+      pose.z = anchor.z + Math.cos(yaw) * flat * back;
+      pose.yaw = yaw;
+      pose.pitch = pitch;
       return pose;
     },
   };

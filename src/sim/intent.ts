@@ -14,6 +14,8 @@ export const ACTION = {
   prone: 2048,
   peekLeft: 4096,
   peekRight: 8192,
+  /** Stows the Weapon in hand, or draws it again. */
+  holster: 16384,
 } as const;
 
 /** What the player wants this frame: touch, mouse, keyboard and the Bench Walk all write one. */
@@ -33,6 +35,10 @@ export interface Intent {
   weapon: number;
   /** Scope to put on the Weapon in hand, or −1. */
   sight: number;
+  /** Free Look is held, and the radians dragged in it since the last frame. */
+  freeLook: boolean;
+  freeTurn: number;
+  freeTilt: number;
 }
 
 export function createIntent(): Intent {
@@ -46,12 +52,16 @@ export function createIntent(): Intent {
     actions: 0,
     weapon: -1,
     sight: -1,
+    freeLook: false,
+    freeTurn: 0,
+    freeTilt: 0,
   };
 }
 
 export function clearIntent(intent: Intent) {
   intent.right = intent.forward = intent.turn = intent.tilt = 0;
-  intent.sprint = intent.fire = false;
+  intent.freeTurn = intent.freeTilt = 0;
+  intent.sprint = intent.fire = intent.freeLook = false;
   intent.actions = 0;
   intent.weapon = intent.sight = -1;
 }

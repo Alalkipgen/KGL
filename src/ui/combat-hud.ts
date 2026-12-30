@@ -20,6 +20,13 @@ export interface HudControls {
   choose: (weapon: number) => void;
   chooseSight: (sight: number) => void;
   addFire: (button: HTMLElement) => void;
+  addFreeLook: (button: HTMLElement) => void;
+}
+
+/** What the HUD needs of the Camera Rig. */
+export interface LookState {
+  firstPerson: boolean;
+  lookingAway: boolean;
 }
 
 /** A button that acts the moment it is touched, even while another finger holds the Floating Joystick. */
@@ -92,11 +99,13 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     const name = el('b');
     const ammo = el('span', { class: 'hud-ammo' });
     const bar = el('i');
+    // The slot in use stows its Weapon and draws it again; the other switches to its own.
     const button = press('hud-slot', '', () => {
-      if (i === active) toggle(!!picker.hidden);
+      toggle(false);
+      if (i === active) controls.command(ACTION.holster);
       else controls.choose(slots[i]);
     });
-    button.append(el('em', { text: String(i + 1) }), gun, name, ammo, bar);
+    button.append(el('em', { text: String(i + 1) }), gun, name, ammo, bar, el('small', { text: strings.draw }));
     return { button, gun: art(gun), name: text(name), ammo: text(ammo), bar };
   });
   const all = press('hud-all', '', () => toggle(!!picker.hidden));
@@ -112,6 +121,9 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
   };
   const fire = fireButton('fire', strings.fire);
   const fireLeft = fireButton('fire-left', strings.leftFire);
+  const freeLook = el('button', { class: 'hud-button hud-freelook' }, picture(ICON.eye));
+  freeLook.setAttribute('aria-label', strings.freeLook);
+  controls.addFreeLook(freeLook);
   const action = (name: string, svg: string, label: string, bits: number) =>
     round(name, svg, label, () => controls.command(bits));
   const scoped = action('zoom', ICON.scope, strings.scope, ACTION.scope);
@@ -182,6 +194,7 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     weapon,
     fire,
     fireLeft,
+    freeLook,
     scoped,
     crouch,
     prone,
@@ -207,6 +220,7 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     fire,
     fireLeft,
     aim: scoped,
+    freeLook,
     sight,
     crouch,
     prone,
@@ -240,13 +254,14 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     if (open) sights.hidden = true;
   }
 
-  function drawSlots(ammo: (weapon: number) => string) {
+  function drawSlots(ammo: (weapon: number) => string, holstered = false) {
     slotViews.forEach((view, i) => {
       const id = slots[i];
       view.gun(GUN_ICON[WEAPONS[id].name]);
       view.name(WEAPONS[id].name);
       view.ammo(ammo(id));
-      view.button.classList.toggle('chosen', i === active);
+      view.button.classList.toggle('active', i === active);
+      view.button.classList.toggle('chosen', i === active && !holstered);
     });
   }
 
@@ -278,7 +293,8 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       toggle(false);
       sights.hidden = true;
       // Show every button, with sample labels where no fight has filled them in.
-      for (const button of [scoped, sight, strike]) button.hidden = false;
+      for (const button of [scoped, sight, strike, freeLook]) button.hidden = false;
+      weapon.classList.remove('holstered');
       drawSlots((id) => ammoText(WEAPONS[id].kind, WEAPONS[id].magazine, Infinity));
       write.sight(SIGHTS[3].label);
       count('throw', THROWS[0].carried);
@@ -324,7 +340,7 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       }
     },
     /** Brings the HUD up to date; `seconds` since the last call. */
-    update(combat: Combat, player: Actor, seconds: number) {
+    update(combat: Combat, player: Actor, seconds: number, look?: LookState) {
       const { state } = combat;
       const held = WEAPONS[state.weapon];
       const fitted = state.sight[state.weapon];
@@ -341,7 +357,9 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       feed.style.opacity = Math.min(1, fed * 2).toFixed(2);
       warning.hidden = state.raid.warning <= 0;
       reticle.show(aiming ? fitted : -1);
-      aim.hidden = aiming || held.kind === 'mortar';
+      aim.hidden = aiming || held.kind === 'mortar' || !!look?.lookingAway;
+      freeLook.hidden = !!look?.firstPerson || state.scoped;
+      weapon.classList.toggle('holstered', state.holstered);
       aim.classList.toggle('on', state.onTarget);
       aim.classList.toggle('blocked', state.blocked);
       from.style.opacity = Math.min(1, source.life * 2).toFixed(2);
@@ -365,7 +383,7 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
         if (other >= 0) active = other;
         else slots[active] = state.weapon;
       }
-      drawSlots((id) => ammoText(WEAPONS[id].kind, state.ammo[id], state.reserve[id]));
+      drawSlots((id) => ammoText(WEAPONS[id].kind, state.ammo[id], state.reserve[id]), state.holstered);
       const reloaded = state.reloading ? 1 - state.reloading / held.reload : 0;
       slotViews.forEach(({ bar }, i) => {
         bar.style.transform = `scaleX(${i === active ? reloaded.toFixed(2) : 0})`;

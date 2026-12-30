@@ -288,6 +288,21 @@ export function createMixamoFigure(
     }
   }
 
+  /** Empty hands: the arms hang and swing against the legs, the elbows bending more at a run. */
+  function swing(moving: number, running: number, prone: number) {
+    const reach = Math.cos(phase) * mix(0.45, 0.8, running) * moving * (1 - prone);
+    for (const [upper, lower, way] of [
+      ['LeftArm', 'LeftForeArm', 1],
+      ['RightArm', 'RightForeArm', -1],
+    ] as const) {
+      bone(upper).quaternion.copy(hang.get(upper)!);
+      bone(upper).updateMatrixWorld(true);
+      // A turn about +X carries a hanging arm back, the same way the left leg is ahead.
+      rotate(upper, X, reach * way);
+      rotate(lower, X, -(0.15 + 1.1 * running) * moving * (1 - prone));
+    }
+  }
+
   function arms(p: PlayerPose, prone: number) {
     const name = modelName(p.weapon);
     const knife = p.weapon === KNIFE;
@@ -399,7 +414,7 @@ export function createMixamoFigure(
       root.updateMatrixWorld(true);
       heading.setFromAxisAngle(UP, facing);
 
-      inHand = p.empty ? undefined : rack?.(WEAPONS[p.weapon]?.name ?? 'M4');
+      inHand = p.empty || p.unarmed ? undefined : rack?.(WEAPONS[p.weapon]?.name ?? 'M4');
       carried.visible = !!inHand;
       if (inHand) {
         carried.geometry = inHand.geometry;
@@ -419,7 +434,7 @@ export function createMixamoFigure(
       rotate('Hips', UP, sway);
 
       // Rifle stance: the left shoulder leads and the head stays on the target.
-      const blade = p.weapon === KNIFE ? 0 : -0.26 * (1 - sprinting) * standing;
+      const blade = p.weapon === KNIFE || p.unarmed ? 0 : -0.26 * (1 - sprinting) * standing;
       rotate('Spine', Z, (p.lean / LEAN) * 0.3);
       rotate('Spine', X, (0.3 * crouch + 0.06 + 0.16 * running) * standing);
       rotate('Spine1', UP, blade * 0.5 - sway);
@@ -435,7 +450,8 @@ export function createMixamoFigure(
         rotate('LeftUpLeg', UP, 0.12);
         rotate('RightUpLeg', UP, -0.12);
       } else step(p, moving, running, crouch, rise);
-      arms(p, prone);
+      if (p.unarmed) swing(moving, running, prone);
+      else arms(p, prone);
 
       if (fall <= 0) return;
       // Buckle, then topple onto the face, limbs going slack on the way down.

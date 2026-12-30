@@ -275,6 +275,7 @@ export function createViewModel() {
   let spark: PointLight | undefined;
 
   let shown = -1;
+  let stowed = false;
   let kick = 0;
   let draw = 0;
   let swing = 0;
@@ -382,9 +383,13 @@ export function createViewModel() {
         draw = 1;
         kick = swing = flashFor = 0;
       }
-      // A magnifying Scope takes over the screen, and from behind the player's figure holds the Weapon.
+      // Drawn again from its holster, the Weapon comes up as on a switch.
+      if (stowed && !state.holstered) draw = 1;
+      stowed = state.holstered;
+      // A magnifying Scope takes over the screen, from behind the player's figure holds the Weapon, and
+      // holstered there is none to hold.
       const playing = state.status !== 'off' && state.status !== 'over';
-      this.visible = playing && !state.third && magnification(state) < 2;
+      this.visible = playing && !state.third && !stowed && magnification(state) < 2;
       const step = Math.hypot(x - lastX, z - lastZ);
       const moved = Math.min(0.4, step);
       // A jump of more than a step is a new start, not running.

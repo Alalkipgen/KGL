@@ -40,18 +40,23 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
   300 %), pitch clamped to ±80°, no smoothing, no acceleration; deltas summed and applied once per frame.
   Mouse look is 0.12° per pixel (*tune*).
 - **Settings Screen.** Opens from Tap to Start, Pause and the gear button during play: touch sensitivity,
-  Gyroscope On/Off, gyro sensitivity, First person view, Scope sensitivity, Auto Fire, sound and Button Layout, all kept on
-  the phone, 100 % to start.
+  Gyroscope On/Off, gyro sensitivity, First person view, Scope sensitivity, Auto Fire (off to start), Aim
+  Assist (on to start), sound and Button Layout, all kept on the phone, sensitivities 100 % to start.
 - **Combat buttons** (Wave Survival). Round see-through buttons with pictures, placed as popular phone
   shooters place them. Fire (a cartridge) on the right, under the thumb, also drags the look. Scope (a
   crosshair with corner marks) sits above and right of it, with a small round button beside it that shows
   the fitted Scope and changes it. Jump, crouch and prone run along the bottom right corner; reload,
   Shield Wall and Airstrike ring Fire. The two Weapon Slots sit bottom middle, with the medkit to their
   left, the backpack that opens the picker beside them, and the throwable with its change tab to their
-  right; counts show in each button's corner. The two Peek buttons sit on the left above the joystick, or
+  right; counts show in each button's corner. The Free Look eye sits upper right, above Fire's ring and
+  left of the Scope button. The two Peek buttons sit on the left above the joystick, or
   beside the Minimap on short screens. A finger on Fire gives the look to a new drag, so claw grips
   can hold Fire and aim. Left Fire sits under the left forefinger when on. All pictures are our own
   drawings.
+- **Free Look.** Hold the eye button and drag: the camera circles the player all the way round while the
+  player keeps facing, walking and aiming the same way, so the Floating Joystick still works. It tips ±60°
+  (*tune*), walls and the ground pull it in as ever, and the crosshair hides meanwhile. Letting go, firing,
+  a Scope or first person swing it back in a fraction of a second. Third person only.
 - **Button Layout.** "Customize buttons" in the Settings Screen: drag any button or the Minimap, set size
   (60–180 %) and opacity (20–100 %), hide all but Fire, or start from a 2, 3 or 4 finger grip. The editor
   panel drags out of the way. Kept on the phone.
@@ -61,10 +66,11 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
 - **Input Reset.** `pointercancel`, `lostpointercapture`, `blur` and `visibilitychange` clear every
   pointer and the Intent, so nothing keeps running after a notification shade, app switch or call.
 - **Desktop Controls.** WASD to move, Shift to sprint, mouse look with Pointer Lock (click to lock; Esc
-  releases and opens Pause). Single mouse deltas above 200 px are dropped as spikes. In Wave Survival: left
+  releases and opens Pause). Single mouse deltas above 200 px are dropped as spikes. Holding Alt is Free
+  Look. In Wave Survival: left
   button fires, right button or Q aims, digits and wheel pick Weapons, R reload, G throw, T next
   throwable, E next Scope, Space jump, C crouch, Z prone, H and J peek left and right, F medkit, V Shield Wall,
-  B Airstrike, X previous Weapon.
+  B Airstrike, X previous Weapon, ` (backquote) holster.
 
 ## Movement
 
@@ -74,6 +80,7 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
 | Player radius | 0.4 m |
 | Walk speed | 3.5 m/s (*tune*) |
 | Sprint speed | 6.0 m/s (*tune*) |
+| Holstered, standing | +15 % (*tune*) |
 
 Crouching lowers the eye to 1.15 m and lying prone to 0.45 m; crouching, prone, aiming and healing slow the
 walk, and crouching and prone steady the aim and make the player harder to hit. A jump rises about 0.6 m;
@@ -119,8 +126,9 @@ then the shot stops on that wall, and the crosshair turns into a red ×.
 - **Combat HUD** (Wave Survival). Minimap top left, wave and score top middle, two Weapon Slots with
   side views and ammunition bottom middle, armour and health under them, buttons on the right. The slots are
   see-through, so the figure behind them stays visible. Tapping the
-  slot not in use switches to it; tapping the one in use, or the backpack, opens the picker with every
-  Weapon, and the pick fills the slot in use. The round Scope button opens the Scopes. Hit marks, a red arc toward
+  slot not in use switches to it; tapping the one in use holsters the Weapon or draws it, both slots dim
+  while holstered and the stowed one says Draw. The backpack opens the picker with every Weapon, and the
+  pick fills the slot in use. The round Scope button opens the Scopes. Hit marks, a red arc toward
   whoever hit, and an Enemy Airstrike warning with red rings on the ground.
 
 ## Visual style
