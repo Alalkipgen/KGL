@@ -37,3 +37,9 @@ export async function boot(page: Page, url: string) {
   await page.goto(url);
   await page.waitForFunction(() => window.__kgl?.ready);
 }
+
+/** Chooses a mode on the Home Lobby and starts it with Play. */
+export async function startMode(page: Page, mode: 'Easy' | 'Normal' | 'Hard' | 'Free Walk') {
+  await page.getByRole('button', { name: mode, exact: true }).tap();
+  await page.getByRole('button', { name: 'Play', exact: true }).tap();
+}

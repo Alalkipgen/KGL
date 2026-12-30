@@ -34,6 +34,11 @@ export const ICON = {
     `<circle cx="10" cy="11" r="2.5" ${solid} stroke="none"/><path d="M11.5 14.5 16 16.5" stroke-width="3.6"/><path d="M16 16.5l6.5 1.5M16 16.5l5 3" stroke-width="2.6"/><path d="M12 15.5l-3.5 3.5H6" stroke-width="2.2"/><path d="M1 16h9l2-2" stroke-width="1.8"/>`,
   ),
   peekLeft: line(peek),
+  settings: line(
+    `<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>`,
+  ),
+  info: line(`<circle cx="12" cy="12" r="9.5"/><path d="M12 16v-4.5"/><circle cx="12" cy="8" r="0.8" ${solid}/>`),
+  chevron: line(`<path d="m9 6 6 6-6 6"/>`),
   peekRight: line(`<g transform="matrix(-1 0 0 1 24 0)">${peek}</g>`),
   jump: line(
     `<circle cx="14.5" cy="3.8" r="2.5" ${solid} stroke="none"/><path d="M13.2 8 11 13" stroke-width="3.6"/><path d="M11 13l5 2-1.5 5.5M11 13l-4 3.5-5 .5" stroke-width="2.8"/><path d="M13 9l4 2 3.5-2M13 9 8.5 8" stroke-width="2"/>`,

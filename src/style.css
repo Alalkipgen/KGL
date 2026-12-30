@@ -200,35 +200,390 @@ pre {
   min-width: 96px;
 }
 
+button.chosen {
+  border-color: #fff;
+  background: #a1503a;
+}
+
+.notice {
+  position: fixed;
+  z-index: 4;
+  top: max(68px, calc(env(safe-area-inset-top) + 60px));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90vw;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgb(24 18 13 / 90%);
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Home Lobby: a clear view of the live street, shaded only at the edges, with a choice in each corner. */
+.screen.lobby {
+  --x: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --y: max(16px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  --glass: rgb(22 18 14 / 72%);
+  --edge: rgb(255 235 205 / 16%);
+  --amber: #f09c3c;
+  display: block;
+  padding: 0;
+  color: #f6efe4;
+  background:
+    linear-gradient(180deg, rgb(18 14 10 / 48%) 0%, transparent 24%, transparent 68%, rgb(15 11 8 / 68%) 100%),
+    radial-gradient(ellipse at 42% 45%, transparent 45%, rgb(14 10 7 / 42%) 100%);
+  text-align: left;
+}
+
+.lobby button {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* The title, held by two corner brackets and underlined in amber. */
+.lobby-brand {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  padding: 8px 14px 10px;
+}
+
+.lobby-brand::before,
+.lobby-brand::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 0 solid rgb(246 239 228 / 55%);
+}
+
+.lobby-brand::before {
+  top: 0;
+  left: 0;
+  border-width: 2px 0 0 2px;
+}
+
+.lobby-brand::after {
+  right: 0;
+  bottom: 0;
+  border-width: 0 2px 2px 0;
+}
+
+.lobby-brand h1 {
+  font-size: clamp(18px, 2.2vw, 30px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 65%);
+}
+
+.lobby-brand h1::after {
+  content: '';
+  display: block;
+  height: 2.5px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #e59036 0%, #f3b55c 45%, transparent 100%);
+}
+
+.lobby-corner {
+  position: absolute;
+  top: var(--y);
+  right: var(--x);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lobby-status,
+.lobby button.lobby-icon,
+.lobby .characters button,
+.lobby-modes {
+  border: 1px solid var(--edge);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.lobby-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 9px;
+  font-size: clamp(11px, 1.05vw, 12.5px);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.lobby-status i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 8px var(--amber);
+}
+
+.lobby-status.classic i {
+  background: #6cc2ff;
+  box-shadow: 0 0 8px #6cc2ff;
+}
+
+.lobby button.lobby-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+}
+
+/* A wider touch area than the drawn button. */
+.lobby-icon::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+.lobby-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.lobby-operators {
+  position: absolute;
+  bottom: var(--y);
+  left: var(--x);
+}
+
+.lobby-label {
+  margin-bottom: 7px;
+  font-size: clamp(10px, 0.95vw, 11.5px);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 75%);
+}
+
 .characters {
   display: flex;
   gap: 8px;
 }
 
-.characters button {
+.lobby .characters button {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 112px;
-  padding: 0 14px 0 4px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  width: clamp(64px, 7.6vw, 86px);
+  padding: 4px 4px 6px;
+  border-width: 1.5px;
+  border-radius: 10px;
+  font-size: clamp(11px, 1.05vw, 13px);
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.lobby .characters button.chosen {
+  border-color: var(--amber);
+  background: rgb(34 24 15 / 86%);
+  box-shadow:
+    0 0 0 1px rgb(240 156 60 / 45%),
+    0 0 14px rgb(240 156 60 / 40%);
+}
+
+.characters .thumb {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #2c353d;
 }
 
 .characters img {
-  width: 40px;
-  height: 40px;
-  border-radius: 6px;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-/* A phone held sideways: the start screen closes up to fit Character Select. */
-@media (max-height: 460px) {
-  .screen {
-    gap: 8px;
+.characters .dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 7px var(--amber);
+  opacity: 0;
+}
+
+.characters .chosen .dot {
+  opacity: 1;
+}
+
+.lobby-play {
+  position: absolute;
+  right: var(--x);
+  bottom: var(--y);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: clamp(236px, 28vw, 326px);
+}
+
+.lobby-modes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+}
+
+.lobby .lobby-modes button {
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: rgb(244 235 224 / 74%);
+  font-size: clamp(11px, 1.02vw, 12.5px);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lobby .lobby-modes button[aria-pressed='true'] {
+  border-color: rgb(240 156 60 / 75%);
+  background: rgb(240 156 60 / 18%);
+  color: #fff;
+}
+
+.lobby button.lobby-go {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(44px, 5.2vw, 54px);
+  border: 1px solid rgb(255 222 175 / 36%);
+  border-radius: 11px;
+  background: linear-gradient(180deg, #de8b3c 0%, #b85d22 100%);
+  box-shadow:
+    0 8px 22px rgb(0 0 0 / 42%),
+    inset 0 1px 0 rgb(255 238 210 / 35%);
+  color: #fffaf2;
+  font-size: clamp(16px, 1.75vw, 21px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.lobby-go .chevron {
+  position: absolute;
+  right: 16px;
+  width: 18px;
+  height: 18px;
+}
+
+.lobby-go svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lobby .update {
+  position: absolute;
+  top: var(--y);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 6px 6px 14px;
+  border-radius: 10px;
+  background: var(--glass);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.lobby .update button {
+  height: 36px;
+  padding: 0 14px;
+}
+
+/* A phone held sideways. */
+@media (max-height: 430px) {
+  .screen.lobby {
+    --x: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
+    --y: max(12px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  }
+
+  .lobby-brand {
+    padding: 6px 11px 7px;
+  }
+
+  .lobby-brand h1::after {
+    margin-top: 4px;
+  }
+
+  .lobby-status {
+    height: 32px;
+    padding: 0 10px;
+  }
+
+  .lobby button.lobby-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .lobby-label {
+    margin-bottom: 5px;
+  }
+
+  .lobby .characters button {
+    width: 62px;
+  }
+
+  .lobby-play {
+    gap: 6px;
+    width: clamp(218px, 28vw, 270px);
+  }
+
+  .lobby .lobby-modes button {
+    height: 30px;
+    font-size: 11px;
+  }
+
+  .lobby button.lobby-go {
+    height: 40px;
   }
 }
 
-button.chosen {
-  border-color: #fff;
-  background: #a1503a;
+/* A narrow upright window: the two bottom corners stack. */
+@media (max-width: 560px) and (orientation: portrait) {
+  .lobby-corner {
+    top: calc(var(--y) + 52px);
+    left: var(--x);
+    right: auto;
+  }
+
+  .lobby-operators {
+    bottom: calc(var(--y) + 108px);
+    left: 50%;
+    text-align: center;
+    transform: translateX(-50%);
+  }
+
+  .lobby-play {
+    left: var(--x);
+    width: auto;
+  }
 }
 
 .result {

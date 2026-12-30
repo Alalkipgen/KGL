@@ -119,6 +119,8 @@ export function createView(canvas: HTMLCanvasElement) {
   // The Weapon in hand is a second pass over the city, so it never sinks into a wall.
   let combat: CombatView | undefined;
   let zoom = 1;
+  /** A vertical FOV in place of play's, as on the Home Lobby; 0 for play's. */
+  let lens = 0;
   renderer.info.autoReset = false;
   let detail: Detail | undefined;
   const paint = () => {
@@ -140,7 +142,7 @@ export function createView(canvas: HTMLCanvasElement) {
   /** The vertical FOV for the screen's aspect, narrowed by a scope. */
   const fov = () => {
     const half = Math.tan((HORIZONTAL_FOV * Math.PI) / 360) / zoom;
-    camera.fov = verticalFov(camera.aspect, (Math.atan(half) * 360) / Math.PI);
+    camera.fov = lens || verticalFov(camera.aspect, (Math.atan(half) * 360) / Math.PI);
     camera.updateProjectionMatrix();
   };
 
@@ -175,6 +177,12 @@ export function createView(canvas: HTMLCanvasElement) {
     setZoom(to: number) {
       if (to === zoom) return;
       zoom = to;
+      fov();
+    },
+    /** Fixes the vertical FOV in degrees, or with 0 goes back to play's. */
+    setLens(degrees: number) {
+      if (degrees === lens) return;
+      lens = degrees;
       fov();
     },
     /** Adds objects to the city, as the player's own figure. */

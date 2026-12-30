@@ -1,7 +1,6 @@
 /** Every UI string, so another language needs no screen changes. */
 export const strings = {
   title: 'Kuki Galhang',
-  tagline: 'Tamu, Myanmar',
   start: 'Tap to Start',
   paused: 'Paused',
   resume: 'Resume',
@@ -55,7 +54,9 @@ export const strings = {
   show: 'Show',
   done: 'Done',
   sound: 'Sound',
-  battle: 'Battle',
+  mode: 'Mode',
+  play: 'Play',
+  selectOperator: 'Select operator',
   easy: 'Easy',
   normal: 'Normal',
   hard: 'Hard',

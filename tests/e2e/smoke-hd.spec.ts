@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { boot, collectErrors, startPreview } from './helpers';
+import { boot, collectErrors, startMode, startPreview } from './helpers';
 
 let server: Awaited<ReturnType<typeof startPreview>>;
 test.beforeAll(async () => {
@@ -31,7 +31,7 @@ test('HD 3D boots by default and stays within budget', async ({ page }) => {
   expect(sky).not.toEqual(ground);
 
   // Context Resume re-uploads the textures and redraws the shadows.
-  await page.getByRole('button', { name: 'Free Walk' }).tap();
+  await startMode(page, 'Free Walk');
   await page.evaluate(() => window.__kgl!.loseContext());
   const resume = page.getByRole('button', { name: 'Resume' });
   await expect(resume).toBeDisabled();
@@ -92,7 +92,7 @@ test('every Weapon and throwable is drawn from the HD Pack with no warnings', as
   await page.evaluate(() => {
     window.requestAnimationFrame = () => 0;
   });
-  await page.getByRole('button', { name: 'Easy' }).tap();
+  await startMode(page, 'Easy');
   const draw = async (steps: number) => {
     await page.evaluate((n) => window.__kgl!.step(n), steps);
     // A model is read when first drawn, and shows from a later frame.
@@ -193,7 +193,7 @@ async function toBattle(page: Page) {
   await page.evaluate(() => {
     window.requestAnimationFrame = () => 0;
   });
-  await page.getByRole('button', { name: 'Easy' }).tap();
+  await startMode(page, 'Easy');
   for (let k = 0; k < 40; k++) {
     await page.evaluate(() => window.__kgl!.step(120));
     const battle = await page.evaluate(() => window.__kgl!.battle());
