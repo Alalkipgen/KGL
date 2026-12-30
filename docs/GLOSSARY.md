@@ -100,7 +100,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Graphics Mode | HD 3D (the default) or Classic, picked on the Settings Screen or with `?hd=1` / `?hd=0`; changing it restarts | `src/render/graphics-mode.ts` |
 | Classic | The precached city for low-spec phones: unlit with Baked Lighting and Character Figures | `src/render/` |
 | HD 3D | The default mode: PBR surfaces, golden-hour sun and shadows, reflections, Bloom, HD Models and HD Grass, the Playable Characters and HD Bots | `src/render/hd/` |
-| HD Pack | The models and textures of HD 3D, downloaded on the first open into the Cache API | `public/hd-pack/v1/` |
+| HD Pack | The models and textures of HD 3D, downloaded on the first open into the Cache API | `public/hd-pack/v2/` |
 | HD Pack Builder | Builds the HD Pack from its pinned sources; run by the `HD Pack` workflow | `tools/hd-pack/` |
 | Playable Character | John (the default), Peter or Samuel: the player's figure in HD 3D, holding the model of the Weapon in hand | `src/render/hd/character.ts` |
 | Character Select | The row on the start screen that picks the Playable Character, kept on the phone | `src/ui/screens.ts` |
@@ -108,7 +108,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Mixamo Rig | Poses the character models, which have no clips: stride, breathing, aim, recoil, crouch, prone and the fall | `src/render/hd/mixamo.ts` |
 | HD Soldier | The CC0 rigged soldier that stands in for a character model that is missing | `src/render/hd/soldier.ts` |
 | HD Bots | The Bots of HD 3D, drawn with one instanced call per Bot Variant and one per Weapon carried | `src/render/hd/crowd.ts` |
-| Weapon Models | The owner's models of Weapons and throwables, fitted by name; one without a file shows the pack's simple model | `src/render/hd/arsenal.ts`, `public/hd-pack/v1/models/weapons/` |
+| Weapon Models | The owner's models of Weapons and throwables, fitted by name; one without a file shows the pack's simple model | `src/render/hd/arsenal.ts`, `public/hd-pack/v2/models/weapons/` |
 | HD Ground | HD 3D's PBR ground plane with a road, earth and water mask drawn from the World Pack; its stream ripples | `src/render/hd/ground.ts` |
 | HD Grass | Swaying grass tufts on grass and earth within 45 m of the camera | `src/render/hd/grass.ts` |
 | HD Models | Instanced 3D models that stand in for Street Things, trees and Shield Walls near the camera | `src/render/hd/things.ts` |
@@ -117,7 +117,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Bloom | The soft glow of light brighter than white, such as the sun, muzzle flashes and blasts | `src/render/hd/post.ts` |
 | Flash Light | The warm point light of a shot or blast in HD 3D | `src/render/hd/flash.ts` |
 | Shadow Casters | The chunk triangles near the player, drawn only into the sun's shadow map | `src/render/hd/casters.ts` |
-| Scene Models | The owner's models of loot, the shield wall, fighter jet, UAV, Town Cover and trees; one without a file shows its stand-in | `src/render/hd/models.ts`, `public/hd-pack/v1/models/` |
+| Scene Models | The owner's models of loot, the shield wall, fighter jet, UAV, Town Cover and trees; one without a file shows its stand-in | `src/render/hd/models.ts`, `public/hd-pack/v2/models/` |
 
 ### Sim and input — `src/sim/`, `src/input/`
 

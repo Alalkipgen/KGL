@@ -384,6 +384,9 @@ export function createCrowd(
     }),
   );
 
+  /** The meshes shown only while they have instances, besides the looks. */
+  const counted = [...held, blob];
+
   const pose: PlayerPose = { x: 0, z: 0, yaw: 0, eye: EYE_HEIGHT, lean: 0, weapon: -1, down: false, aim: false };
   const world = new Matrix4();
   const back = new Matrix4();
@@ -502,7 +505,7 @@ export function createCrowd(
       tinted.mesh.instanceColor!.needsUpdate = true;
       rifleCasters.count = armedCasters;
       blob.count = blobs;
-      for (const mesh of [...held, blob]) {
+      for (const mesh of counted) {
         mesh.visible = mesh.count > 0;
         mesh.instanceMatrix.needsUpdate = true;
       }

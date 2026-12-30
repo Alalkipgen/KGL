@@ -13,7 +13,7 @@ import { model, OUT, type ModelName } from './sources.ts';
 export const MODEL_CREDITS: [string, ModelName[]][] = [
   ['models/weapons.glb, models/bot-rifle.glb', ['knife', 'pistol', 'magnum', 'smg', 'shotgun', 'm4', 'ak', 'type81', 'lmg', 'sniper', 'rpg']],
   ['models/street.glb', ['pickup', 'car', 'motorcycle', 'stand', 'drum', 'sandbags', 'crate']],
-  ['models/trees.glb, textures/foliage.png', ['tree', 'shade', 'palm', 'banana', 'bamboo']],
+  ['models/trees.glb, textures/foliage.webp', ['tree', 'shade', 'palm', 'banana', 'bamboo']],
 ];
 
 /** Same numbers every build, so the pack is reproducible. */
@@ -435,9 +435,10 @@ async function foliage() {
       atlas.set([dull(bark[i]), dull(bark[i + 1]), dull(bark[i + 2]), 255], (y * 1024 + x + 512) * 4);
     }
   }
+  // Lossless, so the leaves' cut-out edges stay exact.
   await sharp(atlas, { raw: { width: 1024, height: 512, channels: 4 } })
-    .png({ compressionLevel: 9 })
-    .toFile(join(OUT, 'textures', 'foliage.png'));
+    .webp({ lossless: true, effort: 6, exact: true })
+    .toFile(join(OUT, 'textures', 'foliage.webp'));
 }
 
 export async function composedModels() {

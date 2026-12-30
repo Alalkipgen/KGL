@@ -1,14 +1,22 @@
-/** The character models for Node tests, their images left out: Node cannot decode them. */
+/** The pack's models for Node tests, read as the game reads them but for their images, which Node cannot decode. */
 import { readFileSync } from 'node:fs';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { parseModel, type Loaders } from '../../src/render/hd/loader.ts';
 
-export function characterModel(name: string) {
-  const data = readFileSync(`public/hd-pack/v1/models/characters/${name}.glb`);
+const loaders = { models: new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), anisotropy: 1 } as Loaders;
+
+/** `path` is under the pack's models folder. */
+export function packModel(path: string) {
+  const data = readFileSync(`public/hd-pack/v2/models/${path}`);
   const length = data.readUInt32LE(12);
   const json = JSON.parse(data.toString('utf8', 20, 20 + length));
   delete json.images;
   delete json.textures;
   delete json.samplers;
+  for (const key of ['extensionsUsed', 'extensionsRequired']) {
+    json[key] = json[key]?.filter((name: string) => name !== 'KHR_texture_basisu');
+  }
   for (const material of json.materials ?? []) {
     delete material.normalTexture;
     delete material.pbrMetallicRoughness?.baseColorTexture;
@@ -22,5 +30,7 @@ export function characterModel(name: string) {
   head.writeUInt32LE(20 + chunk.length + binary.length, 8);
   head.writeUInt32LE(chunk.length, 12);
   const file = Buffer.concat([head, chunk, binary]);
-  return new GLTFLoader().parseAsync(new Uint8Array(file).buffer, '');
+  return parseModel(loaders, new Uint8Array(file).buffer);
 }
+
+export const characterModel = (name: string) => packModel(`characters/${name}.glb`);

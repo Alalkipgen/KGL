@@ -4,8 +4,8 @@
  * missing or broken is simply left out, and its stand-in is drawn instead.
  */
 import { Mesh, type BufferGeometry, type Material } from 'three';
-import { OWNER_MODEL } from '../graphics-mode';
-import { loadCharacter as loadModel } from './assets';
+import { OWNER_MODEL, type HdFiles } from '../graphics-mode';
+import { loadModel, type Loaders } from './loader';
 
 export interface OwnerModel {
   geometry: BufferGeometry;
@@ -13,21 +13,17 @@ export interface OwnerModel {
   material: Material;
 }
 
-
-export async function loadOwnerModels(files: Map<string, ArrayBuffer>, anisotropy: number) {
+export async function loadOwnerModels(files: HdFiles, loaders: Loaders) {
   const models = new Map<string, OwnerModel>();
   await Promise.all(
-    [...files.keys()].map(async (path) => {
+    files.paths().map(async (path) => {
       const name = OWNER_MODEL.exec(path)?.[1];
       if (!name) return;
-      const gltf = await loadModel(files, path, anisotropy);
+      const gltf = await loadModel(files, path, loaders);
       if (!gltf) return;
-      gltf.scene.updateMatrixWorld(true);
       const meshes = new Map<string, Mesh>();
       gltf.scene.traverse((object) => {
-        if (!(object instanceof Mesh)) return;
-        object.geometry.applyMatrix4(object.matrixWorld);
-        meshes.set(object.name, object);
+        if (object instanceof Mesh) meshes.set(object.name, object);
       });
       const near = meshes.get(name);
       if (!near) return;

@@ -14,9 +14,10 @@ import {
   type BufferGeometry,
   type Material,
 } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { BotVariant } from '../../sim/combat';
 import { BOT_KINDS, THROWS } from '../../sim/weapons';
+import { WEAPON_ROOT, type HdFiles } from '../graphics-mode';
+import { parseModel, type Loaders } from './loader';
 
 /** A Weapon ready to hold, in metres with the grip at the origin and the muzzle towards −z. */
 export interface Gun {
@@ -95,10 +96,10 @@ export const ARSENAL: Readonly<Record<string, Fit>> = {
 const HAND_OUT = -0.035;
 /** Texture pixels of what is only ever seen from a way off: the Bots' Weapons and the throwables. */
 export const SMALL_TEXTURE = 256;
-/** Models kept read, so switching back and forth does not read them again. */
+/** Models kept read, textures and all, so switching back and forth uploads nothing again. */
 const KEPT = 3;
 
-export const weaponPath = (name: string) => `models/weapons/${name.replace(' ', '')}.glb`;
+export const weaponPath = (name: string) => `${WEAPON_ROOT}${name.replace(' ', '')}.glb`;
 
 /** The long Weapon each Bot Variant's riflemen carry. */
 const RIFLES: Record<BotVariant, string> = { sac: 'MA1', pla: 'Type 81', nscn: 'AK' };
@@ -157,23 +158,31 @@ function shrink(material: MeshStandardMaterial, size: number) {
   }
 }
 
-export function createArsenal(files: ReadonlyMap<string, ArrayBuffer>, anisotropy: number) {
+/** Frees a Gun's buffers and textures, and the decoded images behind them. */
+function free({ geometry, material }: Gun) {
+  geometry.dispose();
+  for (const texture of texturesOf(material)) {
+    (texture.image as ImageBitmap | undefined)?.close?.();
+    texture.dispose();
+  }
+  material.dispose();
+}
+
+export function createArsenal(files: HdFiles, loaders: Loaders) {
   const failed = new Set<string>();
   const has = (name: string) => name in ARSENAL && files.has(weaponPath(name)) && !failed.has(name);
 
   async function read(name: string): Promise<Gun | undefined> {
     if (!has(name)) return undefined;
     try {
-      const gltf = await new GLTFLoader().parseAsync(files.get(weaponPath(name))!, '');
-      gltf.scene.updateMatrixWorld(true);
+      const gltf = await parseModel(loaders, await files.read(weaponPath(name)));
       let mesh: Mesh | undefined;
       gltf.scene.traverse((object) => {
         if (!mesh && object instanceof Mesh) mesh = object;
       });
       if (!mesh) throw new Error('it has no mesh');
-      const geometry = mesh.geometry.applyMatrix4(mesh.matrixWorld);
+      const { geometry } = mesh;
       const material = mesh.material as MeshStandardMaterial;
-      for (const texture of texturesOf(material)) texture.anisotropy = anisotropy;
       return { geometry, material, view: ARSENAL[name].view, ...fit(geometry, ARSENAL[name]) };
     } catch (error) {
       failed.add(name);
@@ -189,8 +198,8 @@ export function createArsenal(files: ReadonlyMap<string, ArrayBuffer>, anisotrop
 
   return {
     /**
-     * The model for the player's hands, once read; asking starts reading it. Only the one held keeps its
-     * textures on the GPU.
+     * The model for the player's hands, once read; asking starts reading it. The last `KEPT` held stay on the
+     * GPU, and the longest unheld is freed.
      */
     hold(name: string): Gun | undefined {
       const gun = kept.get(name);
@@ -205,17 +214,13 @@ export function createArsenal(files: ReadonlyMap<string, ArrayBuffer>, anisotrop
         return undefined;
       }
       if (name === held) return gun;
-      const last = kept.get(held);
-      if (last) for (const texture of texturesOf(last.material)) texture.dispose();
       held = name;
       kept.delete(name);
       kept.set(name, gun);
-      for (const [old, { geometry, material }] of kept) {
+      for (const [old, stale] of kept) {
         if (kept.size <= KEPT) break;
         kept.delete(old);
-        geometry.dispose();
-        for (const texture of texturesOf(material)) texture.dispose();
-        material.dispose();
+        free(stale);
       }
       return gun;
     },

@@ -1,15 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { Matrix4, Vector3, type InstancedMesh, type MeshStandardMaterial } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createCrowd } from '../../src/render/hd/crowd.ts';
 import { BOT_VARIANTS, MAX_BOTS, type Bot, type BotVariant } from '../../src/sim/combat.ts';
-import { characterModel } from './models.ts';
-
-const model = (path: string) => {
-  const data = new Uint8Array(readFileSync(`public/hd-pack/v1/models/${path}`));
-  return new GLTFLoader().parseAsync(data.buffer, '');
-};
+import { characterModel, packModel } from './models.ts';
 
 const bot = (over: Partial<Bot> = {}) =>
   ({ x: 0, z: -10, yaw: 0, kind: 0, variant: 'sac', alive: true, dying: -1, visible: false, flash: 0, ...over }) as Bot;
@@ -22,7 +15,7 @@ describe('HD Bots', () => {
   let triangles: number[];
 
   beforeAll(async () => {
-    const [soldier, lighter, rifle] = await Promise.all(['soldier.glb', 'bot.glb', 'bot-rifle.glb'].map(model));
+    const [soldier, lighter, rifle] = await Promise.all(['soldier.glb', 'bot.glb', 'bot-rifle.glb'].map(packModel));
     figures = createCrowd(soldier, { soldier: lighter, rifle });
     mesh = figures.meshes[0] as InstancedMesh;
     triangles = [lighter, rifle].map((gltf) => {
@@ -127,7 +120,7 @@ describe('HD Bot Variants', () => {
 
   beforeAll(async () => {
     const [soldier, lighter, rifle, ...characters] = await Promise.all([
-      ...['soldier.glb', 'bot.glb', 'bot-rifle.glb'].map(model),
+      ...['soldier.glb', 'bot.glb', 'bot-rifle.glb'].map(packModel),
       ...['BotA', 'BotB', 'BotC'].map(characterModel),
     ]);
     const variants = Object.fromEntries(BOT_VARIANTS.map((v, i) => [v, characters[i]]));
@@ -178,7 +171,7 @@ describe('HD Bot Variants', () => {
   });
 
   it('fall back to the tinted soldier for a variant without a model', async () => {
-    const [soldier, lighter, rifle] = await Promise.all(['soldier.glb', 'bot.glb', 'bot-rifle.glb'].map(model));
+    const [soldier, lighter, rifle] = await Promise.all(['soldier.glb', 'bot.glb', 'bot-rifle.glb'].map(packModel));
     const fallback = createCrowd(soldier, { soldier: lighter, rifle }, { sac: await characterModel('BotA') });
     fallback.update(wave(['sac', 'pla', 'nscn']), 1 / 60, CAMERA);
     expect((fallback.meshes[0] as InstancedMesh).count).toBe(2);

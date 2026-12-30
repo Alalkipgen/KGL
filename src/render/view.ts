@@ -146,6 +146,8 @@ export function createView(canvas: HTMLCanvasElement) {
 
   return {
     gpu,
+    /** For HD 3D's loaders, which ask which compressed textures the GPU takes. */
+    renderer,
     render,
     anisotropy: Math.min(MAX_ANISOTROPY, renderer.capabilities.getMaxAnisotropy()),
     /** Adds the chunks and the ground. The geometry and the image stay in memory for Context Resume. */

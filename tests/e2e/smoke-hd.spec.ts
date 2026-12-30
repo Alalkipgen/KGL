@@ -82,7 +82,7 @@ test('every Weapon and throwable is drawn from the HD Pack with no warnings', as
   // The first-person view draws the Weapon in hand.
   await page.addInitScript(() => localStorage.setItem('kgl.settings', JSON.stringify({ firstPerson: true })));
   await boot(page, `${server.url}/?e2e=1`);
-  const { files } = JSON.parse(readFileSync('dist/hd-pack/v1/manifest.json', 'utf8')) as {
+  const { files } = JSON.parse(readFileSync('dist/hd-pack/v2/manifest.json', 'utf8')) as {
     files: { path: string }[];
   };
   const listed = files.flatMap(({ path }) => path.match(/^models\/weapons\/(\w+)\.glb$/)?.[1] ?? []);
@@ -181,7 +181,7 @@ function sizes() {
   const worker = readFileSync('dist/sw.js', 'utf8');
   const precached = new Set([...worker.matchAll(/url:"([^"]+)"/g)].map((match) => match[1]));
   const precache = [...precached].reduce((sum, file) => sum + statSync(join('dist', file)).size, 0);
-  const pack = JSON.parse(readFileSync('dist/hd-pack/v1/manifest.json', 'utf8')) as { bytes: number };
+  const pack = JSON.parse(readFileSync('dist/hd-pack/v2/manifest.json', 'utf8')) as { bytes: number };
   return { precache, pack: pack.bytes };
 }
 

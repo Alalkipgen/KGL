@@ -21,7 +21,7 @@ import sys
 # The glossary lists the old labels on purpose; this file holds the patterns.
 EXEMPT_FILES = {"tools/check-labels.py", "docs/GLOSSARY.md", "package-lock.json"}
 # Third-party data kept as fetched (map data and base64 models), generated packs and screenshot baselines.
-EXEMPT_DIRS = ("data/raw/", "public/packs/", "tests/e2e/baselines/", "tools/hd-pack/models/")
+EXEMPT_DIRS = ("data/raw/", "public/basis/", "public/packs/", "tests/e2e/baselines/", "tools/hd-pack/models/")
 BINARY_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".svg", ".glb", ".bin", ".gz",
               ".zip", ".woff", ".woff2", ".ttf", ".otf", ".mp3", ".ogg", ".wav", ".pdf")
 
@@ -56,7 +56,7 @@ PATH_LABEL = re.compile(
     r"|(?:^|[-_.])(?:t|d|g|m|s|f|p)\d{1,3}[a-z]?(?=$|[-_.])", re.I)
 PATH_OK = re.compile(r"[-_.]?p(?:50|90|95|99)", re.I)
 # The Weapon models are named after their Weapon, and two of those names look like labels.
-WEAPON_FILE = re.compile(r"^(?:public/hd-pack/v1/models|tools/hd-pack)/weapons/(?:M4|G3)\.glb$")
+WEAPON_FILE = re.compile(r"^(?:public/hd-pack/v2/models|tools/hd-pack)/weapons/(?:M4|G3)\.glb$")
 BRANCH_OK = re.compile(r"^(?:main|work/[a-z0-9]+(?:-[a-z0-9]+)*)$")
 
 # GitHub writes these lines itself: merge subjects, the squash suffix "(#12)" and trailers.
@@ -180,7 +180,7 @@ def self_test():
     path_hit = ["docs/phase-1.md", "src/pr2/world.ts", "tools/t3-fix.py", "notes/gate_2.md", "a/step3.ts"]
     path_pass = ["src/world/WorldQuery.ts", "public/icons/pwa-512.png", "docs/GLOSSARY.md", "tests/p95.json",
                  "src/render/e2e-hooks.ts", "tools/check-labels.py", "data/raw/osm-tamu.json",
-                 "tools/hd-pack/weapons/G3.glb", "public/hd-pack/v1/models/weapons/M4.glb"]
+                 "tools/hd-pack/weapons/G3.glb", "public/hd-pack/v2/models/weapons/M4.glb"]
     branch_hit = ["work/pr2-world-pack", "work/phase-1", "feature/world-pack", "work/World_Pack",
                   "work/gate-1-walk", "work/t3"]
     branch_pass = ["main", "work/foundation-docs", "work/tamu-world-pack", "work/player-controls-collision",

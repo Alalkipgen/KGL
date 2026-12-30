@@ -72,6 +72,8 @@ export interface Aircraft {
 
 /** The scouting UAV circles the player this far out and high, metres, and this fast, radians a second. */
 const UAV_ORBIT = { radius: 22, height: 11, speed: 0.55 };
+/** The rotors of the boxes that stand in for the UAV, one at each corner. */
+const ROTORS = [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const;
 
 const GOLDEN = (1 + Math.sqrt(5)) / 2;
 // prettier-ignore
@@ -121,6 +123,15 @@ export function createFx() {
   const tip = new Vector3();
   const boost = (colour: Color) => (hd ? (HD_GAIN.get(colour) ?? 1) : 1);
   const jet = { time: -1, x: 0, z: 0, hx: 1, hz: 0 };
+  /** Where the jet or the UAV is drawn, filled for each in turn. */
+  const craft = { x: 0, y: 0, z: 0, turn: 0 };
+  const placeAt = (x: number, y: number, z: number, turn: number) => {
+    craft.x = x;
+    craft.y = y;
+    craft.z = z;
+    craft.turn = turn;
+    return craft;
+  };
   let nextTracer = 0;
   let nextBlast = 0;
   let nextSpark = 0;
@@ -480,7 +491,7 @@ export function createFx() {
     if (done) jet.time = -1;
     if (aircraft.jet) {
       // The model's nose is towards +x.
-      aircraft.jet(done ? undefined : { x: px, y: 55, z: pz, turn: Math.atan2(-jet.hz, jet.hx) });
+      aircraft.jet(done ? undefined : placeAt(px, 55, pz, Math.atan2(-jet.hz, jet.hx)));
     } else {
       const turn = Math.atan2(-jet.hx, -jet.hz);
       solid.box(px, 55, pz, 0.8, 0.7, 7, turn, GREY);
@@ -545,10 +556,10 @@ export function createFx() {
         const uz = eye.z + Math.sin(a) * UAV_ORBIT.radius;
         // Nose along the circle.
         const turn = -a - Math.PI / 2;
-        if (aircraft.uav) aircraft.uav({ x: ux, y: UAV_ORBIT.height, z: uz, turn });
+        if (aircraft.uav) aircraft.uav(placeAt(ux, UAV_ORBIT.height, uz, turn));
         else {
           solid.box(ux, UAV_ORBIT.height, uz, 0.45, 0.12, 0.18, turn, DARK);
-          for (const [i, j] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+          for (const [i, j] of ROTORS) {
             solid.box(ux + i * 0.45, UAV_ORBIT.height + 0.14, uz + j * 0.45, 0.25, 0.015, 0.05, clock * 30, GREY);
           }
         }

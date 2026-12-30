@@ -166,7 +166,14 @@ async function optimise(path: string, data: Uint8Array): Promise<Uint8Array> {
     weld(part);
     await simplify(part, parts.length > 1 ? Math.floor(triangles(part) * share) : target);
   }
-  if (parts.length > 1) await joinParts(doc, size);
+  if (parts.length > 1) {
+    await joinParts(doc, size);
+    // Joined into one mesh with one atlas, it comes down as far as its texture seams allow. Collapsing across
+    // them would reach a long Weapon's budget, but smears the texture.
+    const [joined] = root.listMeshes().flatMap((mesh) => mesh.listPrimitives());
+    weld(joined);
+    await simplify(joined, TRIANGLES.long);
+  }
   const colour = new Set(root.listMaterials().map((material) => material.getBaseColorTexture()));
   for (const texture of root.listTextures()) {
     // Full chroma keeps the two slopes of a normal map, and roughness from metalness, apart.

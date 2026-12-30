@@ -55,7 +55,8 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
   without the World Pack fails.
 - Budgets from AGENTS.md: precache total ≤ 7 MB, each pack within its limit (from World Pack on), JavaScript ≤ 300 KB gzip,
   `dist/404.html` present.
-- HD Pack: not precached, ≤ 60 MB in all, each file under 25 MiB, textures ≤ 200 MB decoded, every file listed
+- HD Pack: not precached, ≤ 60 MB in all, each file under 25 MiB, textures ≤ 215 MB on the GPU (KTX2 at
+  its compressed size), every file listed
   in its manifest with its exact size.
 - The job summary prints every size.
 

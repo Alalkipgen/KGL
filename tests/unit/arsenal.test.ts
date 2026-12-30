@@ -1,29 +1,14 @@
-import { readFileSync } from 'node:fs';
 import { Mesh, type BufferGeometry } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { describe, expect, it } from 'vitest';
 import { ARSENAL, botWeapon, fit, THROWN, weaponPath } from '../../src/render/hd/arsenal.ts';
 import { BOT_VARIANTS } from '../../src/sim/combat.ts';
 import { BOT_KINDS, WEAPONS } from '../../src/sim/weapons.ts';
 import { sources } from '../../tools/hd-pack/sources.ts';
+import { packModel } from './models.ts';
 
-/** A model of the pack as the game reads it, without its textures, which Node cannot decode. */
+/** The mesh of a Weapon's file, as the game reads it. */
 async function geometry(name: string): Promise<BufferGeometry> {
-  const data = readFileSync(`public/hd-pack/v1/${weaponPath(name)}`);
-  const length = data.readUInt32LE(12);
-  const json = JSON.parse(data.toString('utf8', 20, 20 + length));
-  delete json.images;
-  delete json.textures;
-  for (const material of json.materials) {
-    delete material.normalTexture;
-    delete material.pbrMetallicRoughness.baseColorTexture;
-    delete material.pbrMetallicRoughness.metallicRoughnessTexture;
-  }
-  const text = Buffer.from(JSON.stringify(json).padEnd(length));
-  if (text.length !== length) throw new Error('the header grew');
-  const bytes = new Uint8Array(data);
-  bytes.set(text, 20);
-  const gltf = await new GLTFLoader().parseAsync(bytes.buffer, '');
+  const gltf = await packModel(weaponPath(name).slice('models/'.length));
   let found: BufferGeometry | undefined;
   gltf.scene.traverse((object) => {
     if (object instanceof Mesh) found ??= object.geometry;
@@ -55,8 +40,8 @@ describe('Weapon models', () => {
       expect(max.y + min.y).toBeCloseTo(0, 2);
       return;
     }
-    // The RPG's file is in parts, which tear if cut as far; only the player ever holds it.
-    const long = name === 'RPG' ? 13_000 : 5_500;
+    // The RPG's file is in parts, whose seams keep it above 5,500; only the player ever holds it.
+    const long = name === 'RPG' ? 9_500 : 5_500;
     expect(triangles).toBeLessThanOrEqual(['Knife', 'Pistol', 'Magnum'].includes(name) ? 3_000 : long);
     if (spec.stands) {
       expect(max.y - min.y).toBeCloseTo(spec.size, 3);

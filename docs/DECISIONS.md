@@ -154,9 +154,9 @@ line here in the same pull request as the code; replaced lines stay in git histo
   Classic and says so. For HD 3D only, this supersedes "Unlit, baked", the code-built player figure and
   street boxes, the code-only surfaces without textures and the "shadows, PBR or real-time lights" line under
   Not being built. Why: the owner wants the cinematic look for everyone with a modern phone. (2026-12-29)
-- **HD Pack.** Models and textures live in `public/hd-pack/v1/`, left out of the precache and fetched into the
+- **HD Pack.** Models and textures live in `public/hd-pack/v2/`, left out of the precache and fetched into the
   Cache API, each file checked against the manifest's SHA-256. At most 60 MB in all, each file under 25 MiB
-  (Cloudflare Pages Free) and its textures at most 215 MB once decoded, checked by `check-build`; the 7 MB
+  (Cloudflare Pages Free) and its textures at most 215 MB on the GPU, checked by `check-build`; the 7 MB
   precache limit is unchanged. Textures, shadow map and HDR targets together stay under 250 MB, so iPhone
   Safari does not close the tab. Why: room for real assets without a slow start or a crash. (2026-12-29)
 - **Texture budget raised for the characters.** From 150 to 175 MB decoded: the chosen Playable Character
@@ -183,6 +183,13 @@ line here in the same pull request as the code; replaced lines stay in git histo
   (2026-12-30)
 - **Texture budget raised for the Scene Models.** From 200 to 215 MB decoded, their colour maps taking about
   17 MB. Why: at 256 px they would look smeared up close. (2026-12-30)
+- **KTX2 textures and meshopt models in the HD Pack.** Textures are UASTC KTX2 with mipmaps, which the GPU
+  keeps at a byte a texel instead of four, and every model is meshopt-compressed and quantized. Textures on
+  the GPU fall from about 210 MB to about 100 MB with no visible change, while the download grows from about
+  41 to 53 MB, as UASTC is larger than JPEG. The Weapons keep JPEG, or it would pass 60 MB, and the foliage
+  atlas is lossless WebP. UASTC without rate-distortion loss, and no ETC1S, so normals show no blocks. The
+  KTX2 loader's own Zstandard decoder is left out of the build, as every texture is Basis Universal. Why:
+  phones run short of memory long before storage, and a smaller upload stutters less. (2026-12-30)
 - **Real assets, not code-built shapes, in HD 3D.** A rigged soldier, a model for every Weapon, vehicles,
   market stalls, barrels, crates, sandbags and trees, by Quaternius and AliceCassie, and PBR texture sets
   (colour, normal, roughness at 1024 px) from ambientCG, all CC0, and the six character models the owner
@@ -279,6 +286,8 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Map Builder:** `earcut`, `polygon-clipping`, `sharp`, `@gltf-transform/core`.
 - **HD Pack Builder:** `@gltf-transform/core` and `sharp`, both already in use, `meshoptimizer` to lighten
   models and their far copies, and the system `unzip` of the CI runner. (2026-12-29)
+  `@gltf-transform/extensions` and `functions` to compress the models, and `ktx2-encoder` (the Basis
+  Universal encoder) with `ktx-parse` for KTX2 textures. (2026-12-30)
 - **Tests and delivery:** `vitest`, `@playwright/test`, `wrangler`.
 - **Tooling.** `@types/three` and `@types/node` for type-checking; `eslint` with `typescript-eslint` for
   the module import rules; `workbox-build` as `vite-plugin-pwa`'s required peer. TypeScript stays on 6.0
@@ -288,7 +297,7 @@ line here in the same pull request as the code; replaced lines stay in git histo
 ## Not being built
 
 Terrain and elevation; enterable buildings or roofs; chunk streaming;
-quantised or Draco geometry; logarithmic depth; shadows, PBR or real-time lights outside HD 3D;
+Draco geometry, or quantised geometry outside the HD Pack; logarithmic depth; shadows, PBR or real-time lights outside HD 3D;
 `three-mesh-bvh`;
 navmesh; an ECS framework; dynamic resolution; a CDN console such as eruda; an IndexedDB logger;
 telemetry, analytics or accounts; Ally AI; 3D cutscenes; WebRTC peer-to-peer; Lighthouse PWA audits

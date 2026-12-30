@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
-export const OUT = 'public/hd-pack/v1';
+export const OUT = 'public/hd-pack/v2';
 const CACHE = join(tmpdir(), 'kgl-hd-sources');
 const AGENT = 'KGL-HD-Pack-Builder (+https://github.com/Alalkipgen/KGL)';
 

@@ -16,17 +16,19 @@ const PACKS = [...PACK_LIMITS.map(([file]) => file), 'packs/packs.json'];
 // Served from the network only: the service worker itself, the 404 page, CI screenshots and the HD Pack,
 // which has its own budget and is downloaded into the Cache API when HD 3D first starts.
 const NOT_PRECACHED = [/^sw\.js$/, /^workbox-[\w-]+\.js$/, /^404\.html$/, /^ci\//, /^hd-pack\//];
-const HD_DIR = 'hd-pack/v1/';
+const HD_DIR = 'hd-pack/v2/';
 const HD_LIMIT = 60_000_000;
 // Cloudflare Pages Free refuses files of 25 MiB or more.
 const HD_FILE_LIMIT = 25 * 1024 * 1024;
-// Textures decoded on the GPU, four bytes a texel with mipmaps; shadow maps and HDR targets take the rest
-// of the 250 MB that iPhone Safari can be trusted with.
+// Textures as the GPU holds them, with mipmaps: KTX2 stays compressed at a byte a texel, as ASTC, ETC2 or
+// BC7, and the rest are decoded to four. Shadow maps and HDR targets take the rest of the 250 MB that iPhone
+// Safari can be trusted with.
 const HD_TEXTURE_LIMIT = 215_000_000;
 // Of the character models' textures, only the one Playable Character chosen is on the GPU.
 const PLAYABLE = /\/(John|Peter|Samuel)\.glb$/;
-// Of the Weapon models, only the one in the player's hands keeps its full textures on the GPU. The Bots'
-// Weapons and the throwables are copies of SMALL_TEXTURE pixels (src/render/hd/arsenal.ts).
+// Of the Weapon models, only the last KEPT held keep their full textures on the GPU. The Bots' Weapons and
+// the throwables are copies of SMALL_TEXTURE pixels (src/render/hd/arsenal.ts).
+const KEPT = 3;
 const WEAPON = /\/models\/weapons\//;
 const THROWN = /\/(Frag|Molotov|Smoke)\.glb$/;
 const COPIED = /\/(MA1|Type81|AK|LMG|Sniper|SMG|Frag|Molotov|Smoke)\.glb$/;
@@ -39,8 +41,11 @@ const worker = readFileSync(join(DIST, 'sw.js'), 'utf8');
 const precached = new Set([...worker.matchAll(/url:"([^"]+)"/g)].map((match) => match[1]));
 const size = (file) => statSync(join(DIST, file)).size;
 
-/** Width and height of a PNG, JPEG or WebP image. */
+const isKtx2 = (data) => data.toString('latin1', 1, 7) === 'KTX 20';
+
+/** Width and height of a KTX2, PNG, JPEG or WebP image. */
 function dimensions(data) {
+  if (isKtx2(data)) return [data.readUInt32LE(20), data.readUInt32LE(24)];
   if (data.toString('latin1', 1, 4) === 'PNG') return [data.readUInt32BE(16), data.readUInt32BE(20)];
   if (data.readUInt16BE(0) === 0xffd8) {
     // The size is in the frame header, after the other segments.
@@ -68,8 +73,9 @@ function embedded(data) {
   });
 }
 
-/** Bytes an image takes on the GPU with its mipmaps. */
-const texels = ([width, height]) => Math.round((width * height * 4 * 4) / 3);
+/** Bytes a texture of `width` by `height` takes on the GPU with its mipmaps, at `texel` bytes a texel. */
+const texels = ([width, height], texel = 4) => Math.round((width * height * texel * 4) / 3);
+const stored = (data) => texels(dimensions(data), isKtx2(data) ? 1 : 4);
 
 const problems = [];
 // Workbox only warns when it skips a large file, so check every one.
@@ -123,21 +129,33 @@ const models = hdFiles
   .filter((file) => file.endsWith('.glb'))
   .map((file) => {
     const images = embedded(read(file));
-    return { file, images: images.length, bytes: sum(images.map((image) => texels(dimensions(image)))) };
+    return { file, images: images.length, bytes: sum(images.map(stored)) };
   });
-/** The most of `those` there can be at once, when only one is ever on the GPU. */
-const largest = (those) => Math.max(0, ...those.map(({ bytes }) => bytes));
+/** The most of `those` there can be at once, when only `count` are ever on the GPU. */
+const largest = (those, count = 1) =>
+  sum(
+    those
+      .map(({ bytes }) => bytes)
+      .sort((a, b) => b - a)
+      .slice(0, count),
+  );
 const decoded =
-  sum(hdFiles.filter((file) => /\.(png|webp)$/.test(file)).map((file) => texels(dimensions(read(file))))) +
+  sum(hdFiles.filter((file) => /\.(ktx2|png|webp)$/.test(file)).map((file) => stored(read(file)))) +
   sum(models.filter(({ file }) => !PLAYABLE.test(file) && !WEAPON.test(file)).map(({ bytes }) => bytes)) +
   largest(models.filter(({ file }) => PLAYABLE.test(file))) +
-  largest(models.filter(({ file }) => WEAPON.test(file) && !THROWN.test(file))) +
+  largest(
+    models.filter(({ file }) => WEAPON.test(file) && !THROWN.test(file)),
+    KEPT,
+  ) +
   sum(
     models
       .filter(({ file }) => WEAPON.test(file) && COPIED.test(file))
       .map(({ images }) => images * texels([SMALL_TEXTURE, SMALL_TEXTURE])),
   );
-if (decoded > HD_TEXTURE_LIMIT) problems.push('HD Pack textures are over budget once decoded');
+if (decoded > HD_TEXTURE_LIMIT) problems.push('HD Pack textures are over budget on the GPU');
+if (files.some((file) => file.startsWith('assets/basis_transcoder'))) {
+  problems.push('a second copy of the Basis transcoder is in the bundle');
+}
 
 const kb = (bytes) => `${(bytes / 1000).toFixed(1)} KB`;
 const report = [
@@ -147,7 +165,7 @@ const report = [
   `| JavaScript, gzip | ${kb(script)} | ${kb(JS_GZIP_LIMIT)} |`,
   ...packs.map(({ name, bytes, limit }) => `| ${name} | ${kb(bytes)} | ${kb(limit)} |`),
   `| HD Pack, not precached (${hdFiles.length} files) | ${kb(hdTotal)} | ${kb(HD_LIMIT)} |`,
-  `| HD textures decoded on the GPU | ${kb(decoded)} | ${kb(HD_TEXTURE_LIMIT)} |`,
+  `| HD textures on the GPU | ${kb(decoded)} | ${kb(HD_TEXTURE_LIMIT)} |`,
   ...problems.map((problem) => `\n- **Fail:** ${problem}`),
 ].join('\n');
 console.log(report);

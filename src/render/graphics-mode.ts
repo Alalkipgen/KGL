@@ -6,14 +6,24 @@ import { CHARACTER_ROOT } from './characters';
 
 export type GraphicsMode = 'classic' | 'hd';
 
-export const HD_ROOT = 'hd-pack/v1/';
-export const HD_CACHE = 'kgl-hd-v1';
+export const HD_ROOT = 'hd-pack/v2/';
+export const HD_CACHE = 'kgl-hd-v2';
+/** Caches of earlier HD Packs, dropped once this one is whole. */
+const OLD_CACHES = ['kgl-hd-v1'];
+/** The Weapon and throwable models. */
+export const WEAPON_ROOT = 'models/weapons/';
+/** Files fetched and checked at once. */
+const CONCURRENT = 4;
 
 /** The HD Pack's folders of the owner's prop and vehicle models; each file is named after its model. */
 export const OWNER_MODEL = /^models\/(?:gear|air|props|vehicles|world)\/(\w+)\.glb$/;
 
-/** A character or prop model that fails to download leaves HD 3D with its stand-in, rather than without it. */
-const optional = (path: string) => path.startsWith(CHARACTER_ROOT) || OWNER_MODEL.test(path);
+/**
+ * A character, Weapon or prop model that fails to download leaves HD 3D with its stand-in, rather than
+ * without it.
+ */
+const optional = (path: string) =>
+  path.startsWith(CHARACTER_ROOT) || path.startsWith(WEAPON_ROOT) || OWNER_MODEL.test(path);
 
 export interface HdFile {
   path: string;
@@ -26,6 +36,20 @@ export interface HdManifest {
   bytes: number;
   files: HdFile[];
 }
+
+/** The files of a loaded HD Pack. */
+export interface HdFiles {
+  has(path: string): boolean;
+  /** Every file that loaded, in the manifest's order. */
+  paths(): string[];
+  /** One file's bytes, from memory until `release`, then from the cache kept on the phone. */
+  read(path: string): Promise<ArrayBuffer>;
+  /** Lets go of the downloaded bytes. Without the Cache API, those read later are kept. */
+  release(): void;
+}
+
+/** Read after startup: another character, or a Weapon first held. */
+const onDemand = (path: string) => path.startsWith(CHARACTER_ROOT) || path.startsWith(WEAPON_ROOT);
 
 /** `?hd=1` or `?hd=0` wins over the setting, so a test or a phone link can name the mode. */
 export function graphicsMode(params: URLSearchParams, kept: GraphicsMode): GraphicsMode {
@@ -86,23 +110,48 @@ export function createHdPack(
      * Every file of the pack, downloading what is missing; the manifest is kept last, so a half download is
      * never taken for a whole one. `progress` runs from 0 to 1.
      */
-    async load(progress?: (share: number) => void): Promise<Map<string, ArrayBuffer>> {
+    async load(progress?: (share: number) => void): Promise<HdFiles> {
       const listed = await manifest();
-      const files = new Map<string, ArrayBuffer>();
+      const held = new Map<string, ArrayBuffer>();
+      let next = 0;
       let done = 0;
+      let failed = false;
       progress?.(0);
-      for (const entry of listed.files) {
-        try {
-          files.set(entry.path, await file(entry));
-        } catch (error) {
-          if (!optional(entry.path)) throw error;
-          console.warn(error);
+      const download = async () => {
+        while (!failed && next < listed.files.length) {
+          const entry = listed.files[next++];
+          try {
+            held.set(entry.path, await file(entry));
+          } catch (error) {
+            if (!optional(entry.path)) {
+              failed = true;
+              throw error;
+            }
+            console.warn(error);
+          }
+          done += entry.bytes;
+          if (!failed) progress?.(done / listed.bytes);
         }
-        done += entry.bytes;
-        progress?.(done / listed.bytes);
-      }
+      };
+      // Waits for every download to stop before giving up, so none reports progress after that.
+      const ended = await Promise.allSettled(Array.from({ length: CONCURRENT }, download));
+      const broken = ended.find((result) => result.status === 'rejected');
+      if (broken) throw broken.reason;
       await (await open())?.put(url('manifest.json'), new Response(JSON.stringify(listed)));
-      return files;
+      for (const name of OLD_CACHES) await storage?.delete(name);
+      const loaded = new Map(listed.files.filter(({ path }) => held.has(path)).map((entry) => [entry.path, entry]));
+      return {
+        has: (path) => loaded.has(path),
+        paths: () => [...loaded.keys()],
+        async read(path) {
+          const entry = loaded.get(path);
+          if (!entry) throw new Error(`The HD Pack has no ${path}`);
+          return held.get(path) ?? file(entry);
+        },
+        release() {
+          for (const path of held.keys()) if (storage || !onDemand(path)) held.delete(path);
+        },
+      };
     },
     /** Bytes of a whole download kept on the phone, or 0 without one. */
     async downloaded(): Promise<number> {

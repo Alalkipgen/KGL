@@ -42,7 +42,7 @@ names in [GLOSSARY.md](GLOSSARY.md).
 - The owner's Weapon Models are in HD 3D. The M4, AK and the SAC riflemen's MA1 show simple
   stand-ins until their files arrive.
 - Town Cover stands all over Tamu in both Graphics Modes, and HD 3D shows the owner's Scene Models for it,
-  the loot, shield, jet, UAV and banana and tropical trees. The HD Pack is about 40 MB.
+  the loot, shield, jet, UAV and banana and tropical trees. The HD Pack is about 53 MB.
 - Next: the phone checks below, then tune Difficulty and controls from what they show.
 
 ## Phone checks waiting
@@ -79,7 +79,7 @@ Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro u
 - [ ] HD 3D runs on an iPhone 12 or newer: first-open download, no tab reload, smooth in a full wave
 - [ ] HD Bots in a full wave: do the three looks stand out from walls and ground, and stay smooth?
 - [ ] Character Select: each character looks right walking, aiming, crouched, prone and falling
-- [ ] iPhone 12: a full wave with the characters does not close the tab (textures about 195 MB decoded)
+- [ ] iPhone 12: a full wave with the characters does not close the tab (textures about 100 MB on the GPU)
 - [ ] Weapon Models in the hands: each sits right, aims down its sights, flashes at the barrel; switching is quick
 - [ ] HD 3D Bench Walk (`?bench=1`) beside the Classic one (`?bench=1&hd=0`): frame p95 and heat
 - [ ] First open downloads HD 3D with a progress bar; it starts in airplane mode; Settings switches to
