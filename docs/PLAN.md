@@ -39,7 +39,7 @@ names in [GLOSSARY.md](GLOSSARY.md).
   Settings for low-spec phones.
 - The owner's characters are in HD 3D: Character Select for John, Peter and Samuel, and three Bot Variants,
   posed by the Mixamo Rig.
-- The owner's Weapon Models are in HD 3D. The M4, Type 81, RPG and the SAC riflemen's MA1 show simple
+- The owner's Weapon Models are in HD 3D. The M4, AK, RPG and the SAC riflemen's MA1 show simple
   stand-ins until their files arrive.
 - Next: the phone checks below, then tune Difficulty and controls from what they show.
 
