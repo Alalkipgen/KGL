@@ -108,7 +108,7 @@ export async function enterHd(
   const assets = await loadHdAssets(files, view.anisotropy);
   const arsenal = createArsenal(files, view.anisotropy);
   const [botArms, thrownModels] = await Promise.all([arsenal.small(BOT_WEAPONS), arsenal.small(THROWN)]);
-  // Until an AK is supplied, the Bots who would carry it take the Type 81, its near kin.
+  // Should the AK be missing, the Bots who carry it take the Type 81, its near kin.
   const kin = botArms.get('Type 81');
   if (kin && !botArms.has('AK')) botArms.set('AK', kin);
   // The Bots copy the soldier's skeleton before the player's figure takes it over.
