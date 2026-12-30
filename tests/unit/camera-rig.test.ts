@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ARM,
   createCameraRig,
+  FREE_PITCH,
   LIFT,
   SHOULDER,
   TREE_NEAR,
@@ -108,5 +109,86 @@ describe('the Camera Rig', () => {
     expect(third).toBe(true);
     expect(behind(-0.8, 0.3)[1]).toBeCloseTo(TREE_NEAR, 1);
     expect(behind(-2, 0.15)[1]).toBeCloseTo(ARM.stand);
+  });
+});
+
+describe('Free Look', () => {
+  const look = (turn = 0, tilt = 0, held = true) => ({ held, turn, tilt });
+  const free = () => look(0, 0, false);
+
+  it('orbits right round to face the player, leaving the eye as it was', () => {
+    const rig = rigIn();
+    const head = eye();
+    const pose = rig.frame(head, standing, 0, look(Math.PI));
+    expect(rig.freeLook).toBe(true);
+    expect(rig.third).toBe(true);
+    // In front, East of the player, looking back West.
+    expect(pose.x).toBeCloseTo(ARM.stand);
+    expect(pose.z).toBeCloseTo(SHOULDER);
+    expect(pose.yaw).toBeCloseTo(head.yaw + Math.PI);
+    expect(head).toEqual(eye());
+  });
+
+  it('keeps turning all the way round', () => {
+    const rig = rigIn();
+    rig.frame(eye(), standing, 0, look(Math.PI * 0.9));
+    rig.frame(eye(), standing, 0, look(Math.PI * 0.2));
+    expect(rig.freeYaw).toBeCloseTo(-Math.PI * 0.9);
+  });
+
+  it('tips no further than its limit, or than the player already looks', () => {
+    const rig = rigIn();
+    expect(rig.frame(eye(), standing, 0, look(0, 3)).pitch).toBeCloseTo(FREE_PITCH);
+    expect(rig.frame(eye(), standing, 0, look(0, -9)).pitch).toBeCloseTo(-FREE_PITCH);
+    rig.reset();
+    expect(rig.frame(eye({ pitch: -1.3 }), standing, 0, look()).pitch).toBeCloseTo(-1.3);
+  });
+
+  it('keeps the orbit out of walls, without going through the eyes', () => {
+    // A wall 1.5 m East, in front of the player, and one just behind it.
+    const rig = rigIn([footprint(box(1.5, -5, 3, 5))]);
+    const pose = rig.frame(eye(), standing, 0, look(Math.PI));
+    expect(pose.x).toBeLessThanOrEqual(1.5 - 0.25 + 1e-6);
+    expect(pose.x).toBeGreaterThan(0);
+    const tight = rigIn([footprint(box(0.4, -5, 3, 5))]);
+    const close = tight.frame(eye(), standing, 0, look(Math.PI));
+    expect(tight.third).toBe(true);
+    expect(close.x).toBeLessThan(0.4);
+  });
+
+  it('swings back smoothly once let go, to exactly behind', () => {
+    const rig = rigIn();
+    rig.frame(eye(), standing, 0, look(2, 0.5));
+    rig.frame(eye(), standing, 1 / 60, free());
+    expect(rig.freeLook).toBe(false);
+    expect(rig.freeYaw).toBeCloseTo(2 * Math.exp(-14 / 60));
+    expect(rig.freePitch).toBeCloseTo(0.5 * Math.exp(-14 / 60));
+    for (let k = 0; k < 60; k++) rig.frame(eye(), standing, 1 / 60, free());
+    expect(rig.freeYaw).toBe(0);
+    expect(rig.freePitch).toBe(0);
+    expect(rig.lookingAway).toBe(false);
+    expect(rig.frame(eye(), standing, 0).x).toBeCloseTo(-ARM.stand);
+  });
+
+  it('gives way to the Scope, first person and firing', () => {
+    for (const block of [
+      { stance: { ...standing, scoped: true } },
+      { stance: { ...standing, firing: true } },
+      { stance: standing, firstPerson: true },
+    ]) {
+      const rig = rigIn();
+      rig.frame(eye(), standing, 0, look(1));
+      rig.firstPerson = !!block.firstPerson;
+      rig.frame(eye(), block.stance, 1 / 60, look(1));
+      expect(rig.freeLook).toBe(false);
+      expect(rig.freeYaw).toBeLessThan(1);
+    }
+  });
+
+  it('is forgotten on reset', () => {
+    const rig = rigIn();
+    rig.frame(eye(), standing, 0, look(1, 0.3));
+    rig.reset();
+    expect([rig.freeLook, rig.freeYaw, rig.freePitch]).toEqual([false, 0, 0]);
   });
 });

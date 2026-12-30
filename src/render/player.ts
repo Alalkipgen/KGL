@@ -74,6 +74,8 @@ export interface PlayerPose {
   fore?: readonly [number, number, number];
   /** The Weapon is not in the hands, as a set down Mortar is not. */
   empty?: boolean;
+  /** The Weapon is holstered: the arms hang and swing free. */
+  unarmed?: boolean;
   /** The player is down. */
   down: boolean;
   /** Where the eyes point, radians up, and whether the Weapon is raised to shoot; the HD soldier's. */
@@ -101,6 +103,7 @@ export function createPlayerModel(shadows: BlobShadows): PlayerModel {
   const armed = WEAPONS.map((w) => body('aim', held(w.name)));
   const flat = WEAPONS.map((w) => body('prone', resting(w.name)));
   const bare = body('hang');
+  const bareFlat = body('prone');
   const torso = new Mesh(bare, material);
   const legs = createInstances(legGeometry(OUTFIT), material, 2);
   for (const mesh of [torso, legs.mesh]) {
@@ -153,7 +156,8 @@ export function createPlayerModel(shadows: BlobShadows): PlayerModel {
       part.multiply(step.makeRotationY(Math.sin(phase) * 0.07 * pace * (1 - prone)));
       part.multiply(step.makeRotationX(tip));
       part.multiply(step.makeTranslation(0, -HIP, 0));
-      torso.geometry = p.weapon < 0 ? bare : (prone > 0.5 ? flat : armed)[p.weapon];
+      const lying = prone > 0.5;
+      torso.geometry = p.weapon < 0 ? (lying ? bareFlat : bare) : (lying ? flat : armed)[p.weapon];
       torso.matrix.multiplyMatrices(root, part);
       torso.matrixWorldNeedsUpdate = true;
 

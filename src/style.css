@@ -467,6 +467,19 @@ button.chosen {
   height: 72%;
 }
 
+.hud-freelook {
+  right: calc(var(--r) + 140px);
+  bottom: calc(var(--b) + 204px);
+  width: 46px;
+  height: 46px;
+}
+
+.hud-button.hud-freelook.is-active {
+  border-color: #ffc23a;
+  background: rgb(70 48 0 / 55%);
+  color: #ffc23a;
+}
+
 .hud .hud-fire-left {
   left: calc(var(--l) + 128px);
   top: calc(var(--t) + 16px);
@@ -610,6 +623,30 @@ button.chosen {
 .hud .hud-slot.chosen {
   border: 2px solid #ffc23a;
   background: rgb(40 30 6 / 25%);
+}
+
+/* Holstered, both slots dim; the stowed one asks to be tapped to draw. */
+.hud-slot small {
+  display: none;
+}
+
+.hud-weapon.holstered .hud-slot {
+  opacity: 0.55;
+}
+
+.hud-weapon.holstered .hud-slot.active {
+  border: 1.5px dashed #ffc23a;
+  opacity: 0.85;
+}
+
+.hud-weapon.holstered .hud-slot.active small {
+  display: block;
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  color: #ffc23a;
+  font-size: 10px;
+  font-weight: 700;
 }
 
 .hud-slot em {

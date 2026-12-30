@@ -40,7 +40,9 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Settings Screen | What the player can change, kept on the phone; opens from Tap to Start, Pause and the gear button during play | `src/ui/` |
 | Free Walk | The start screen's mode without a fight: walk the town | `src/ui/` |
 | Combat HUD | Health and armour, ammo, wave and score, crosshair, hit and damage marks, kill feed, Weapon picker and the action buttons | `src/ui/` |
-| Weapon Slots | The two Weapons at the bottom of the Combat HUD: tap to switch; a pick from the picker fills the one in use | `src/ui/` |
+| Weapon Slots | The two Weapons at the bottom of the Combat HUD: tap the other to switch, the one in use to holster or draw it; a pick from the picker fills the one in use | `src/ui/` |
+| Holster | The Weapon stowed: empty hands, a faster walk; drawn again by its slot, another Weapon, Fire, Scope, Reload or Throw | `src/sim/` |
+| Free Look | The eye button, or Alt with a mouse: held, the drag turns the camera round the player, not the player; it swings back on letting go | `src/sim/`, `src/input/` |
 | Button Layout | Editor that moves, resizes, fades or hides Combat HUD buttons, with two, three and four finger grips; kept on the phone | `src/ui/` |
 | Peek | Leaning the head out left or right, from behind cover; shots and Bot sight start at the head | `src/sim/` |
 | Left Fire | Second Fire button for the left forefinger, off until a grip or the editor turns it on | `src/ui/` |
@@ -167,8 +169,8 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | UAV | Shows every Bot on the Minimap for a while |
 | Airstrike | Shells on the spot under the crosshair |
 | Enemy Airstrike | The Bots' shells on where the player stands, after a siren and red rings; never near a Neutral Site |
-| Aim Assist | Shots bend onto a Bot close to the crosshair; less on harder Difficulty |
-| Auto Fire | Fires by itself while a Bot is on the crosshair; can be turned off |
+| Aim Assist | Shots bend onto a Bot close to the crosshair; less on harder Difficulty; can be turned off |
+| Auto Fire | Fires by itself while a Bot is on the crosshair; off until turned on |
 | Combat HUD | See App shell and UI |
 | Minimap | Ground Raster with the player and Bots, placed by the same projection |
 

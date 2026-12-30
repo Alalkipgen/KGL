@@ -96,6 +96,8 @@ const BREAK_SECONDS = 6;
 const FIRST_BREAK = 3;
 const SPAWN_EVERY = 0.7;
 const SWITCH_SECONDS = 0.3;
+/** Running with the Weapon holstered, the hands are free. */
+export const HOLSTER_PACE = 1.15;
 const BODY_SECONDS = 2;
 const PICKUP_REACH = 1.3;
 const PICKUP_SECONDS = 30;
@@ -280,6 +282,8 @@ export function createCombat(
     reloading: 0,
     healing: 0,
     scoped: false,
+    /** The Weapon is stowed and the hands are empty. */
+    holstered: false,
     /** The Scope on each Weapon, kept from fight to fight. */
     sight: WEAPONS.map((w) => w.sight),
     crouched: false,
@@ -305,7 +309,9 @@ export function createCombat(
     blocked: false,
     /** The camera is behind the player, as the Camera Rig decided last frame. */
     third: false,
-    autoFire: true,
+    autoFire: false,
+    /** Shots bend onto a Bot near the crosshair. */
+    aimAssist: true,
   };
   let level: Level = LEVELS.normal;
   let cooldown = 0;
@@ -690,6 +696,16 @@ export function createCombat(
     events.add(EVENT.reload, i);
   }
 
+  /** Stows or draws the Weapon, which takes as long as a switch; a stowed one stops aiming and reloading. */
+  function holster(stow: boolean) {
+    if (state.holstered === stow) return;
+    state.holstered = stow;
+    cooldown = Math.max(cooldown, SWITCH_SECONDS);
+    if (!stow) return;
+    state.scoped = false;
+    state.reloading = 0;
+  }
+
   function select(i: number) {
     if (i === state.weapon || i < 0 || i >= WEAPONS.length) return;
     state.previous = state.weapon;
@@ -881,8 +897,12 @@ export function createCombat(
     }
   }
 
-  function gear(player: Actor, dt: number) {
+  function gear(player: Actor, fire: boolean, dt: number) {
     const actions = queued.actions;
+    if (actions & ACTION.holster) holster(!state.holstered);
+    // Choosing a Weapon, or using the one stowed, draws it first.
+    const used = fire || actions & (ACTION.swap | ACTION.scope | ACTION.reload | ACTION.throw);
+    if (used || queued.weapon >= 0) holster(false);
     if (actions & ACTION.swap) select(state.previous);
     if (queued.weapon >= 0) select(queued.weapon);
     if (actions & ACTION.reload) reload();
@@ -909,6 +929,7 @@ export function createCombat(
       if (!state.healing) state.health = Math.min(PLAYER_HEALTH, state.health + MEDKIT.heal);
     }
     player.pace = state.prone ? 0.25 : state.crouched || state.healing ? 0.55 : state.scoped ? 0.65 : 1;
+    if (state.holstered && !state.crouched && !state.prone) player.pace *= HOLSTER_PACE;
     const eye = state.prone ? PRONE_EYE : state.crouched ? CROUCH_EYE : EYE_HEIGHT;
     // The hop rides on top of the smoothed eye height.
     const ground = player.eye - rise;
@@ -956,7 +977,7 @@ export function createCombat(
   function weapons(player: Actor, intent: Intent, dt: number) {
     cooldown = Math.max(0, cooldown - dt);
     throwing = Math.max(0, throwing - dt);
-    gear(player, dt);
+    gear(player, intent.fire || queued.fire, dt);
     if (state.reloading) {
       state.reloading = Math.max(0, state.reloading - dt);
       if (!state.reloading) {
@@ -970,6 +991,7 @@ export function createCombat(
     let target = -1;
     state.onTarget = state.blocked = false;
     const third = behind();
+    if (state.holstered) return consume();
     if (third && (weapon.kind === 'bullet' || weapon.kind === 'rocket')) {
       const seen = crosshair(player, weapon.range);
       muzzleOf(player);
@@ -978,7 +1000,7 @@ export function createCombat(
       state.onTarget = weapon.kind === 'bullet' && seen >= 0 && !state.blocked;
     }
     if (weapon.kind === 'bullet') {
-      target = assisted(player, weapon.range, level.assist, third);
+      if (state.aimAssist) target = assisted(player, weapon.range, level.assist, third);
       if (target >= 0) {
         state.onTarget = true;
         state.blocked = false;
@@ -993,9 +1015,16 @@ export function createCombat(
     } else if (weapon.kind === 'mortar') {
       sight(player);
     }
+    // Without Aim Assist the crosshair reports a Bot only for Auto Fire, which shoots exactly along it.
+    if (!state.aimAssist && !state.autoFire) state.onTarget = false;
     const auto = state.autoFire && state.onTarget && (!weapon.bolt || state.scoped);
     if ((intent.fire || queued.fire || auto) && !cooldown && !state.reloading && !state.healing)
       fire(player, target);
+    consume();
+  }
+
+  /** The one-off commands of this step are done. */
+  function consume() {
     queued.fire = false;
     queued.actions = 0;
     queued.weapon = queued.sight = -1;
@@ -1448,7 +1477,7 @@ export function createCombat(
     cooldown = throwing = calm = retarget = burn = state.raid.warning = 0;
     closing = false;
     raidIn = level.raid * 0.5;
-    state.onTarget = state.blocked = state.scoped = state.crouched = state.prone = false;
+    state.onTarget = state.blocked = state.scoped = state.holstered = state.crouched = state.prone = false;
     rise = climb = state.lean = 0;
     state.healing = state.reloading = state.streak = state.uav = state.strikes = state.armor = 0;
   }

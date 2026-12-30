@@ -303,7 +303,7 @@ export function createFigure(figure: Object3D, clips: AnimationClip[], rack: Rac
       root.updateMatrixWorld(true);
       heading.setFromAxisAngle(UP, facing);
       held = modelName(p.weapon);
-      inHand = p.empty ? undefined : rack?.(WEAPONS[p.weapon]?.name ?? 'M4');
+      inHand = p.empty || p.unarmed ? undefined : rack?.(WEAPONS[p.weapon]?.name ?? 'M4');
       carried.visible = !!inHand;
       if (inHand) {
         carried.geometry = inHand.geometry;
@@ -319,7 +319,8 @@ export function createFigure(figure: Object3D, clips: AnimationClip[], rack: Rac
       }
       pitch('Torso', (p.pitch ?? 0) * 0.45 * aiming);
       pitch('Neck', 1.2 * prone);
-      if (p.weapon !== KNIFE && !p.empty) arms(p, prone);
+      // Holstered, the walking and running clips swing the arms.
+      if (p.weapon !== KNIFE && !p.empty && !p.unarmed) arms(p, prone);
     },
   };
 }

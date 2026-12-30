@@ -324,6 +324,29 @@ test('a battle sends Bots in, and the player fires, changes Scope and goes back 
   await step(page, 30);
   await expect(peekLeft).not.toHaveClass(/chosen/);
 
+  // Tapping the slot in use holsters its Weapon, and tapping it again draws it.
+  const inUse = page.locator('.hud-slot').nth(0);
+  await inUse.tap();
+  await step(page, 30);
+  await expect(page.locator('.hud-weapon')).toHaveClass(/holstered/);
+  await inUse.tap();
+  await step(page, 30);
+  await expect(page.locator('.hud-weapon')).not.toHaveClass(/holstered/);
+
+  // Free Look turns the camera round but not the player, and lets the crosshair back on letting go.
+  const facing = (await page.evaluate(() => window.__kgl!.player())).yaw;
+  const freeLook = (await page.getByRole('button', { name: 'Free look' }).boundingBox())!;
+  await page.mouse.move(freeLook.x + freeLook.width / 2, freeLook.y + freeLook.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(freeLook.x - 300, freeLook.y + freeLook.height / 2, { steps: 4 });
+  await step(page, 1);
+  // The crosshair is a box of no size, so ask whether it is hidden rather than whether it shows.
+  await expect(page.locator('.hud-aim')).toHaveJSProperty('hidden', true);
+  expect((await page.evaluate(() => window.__kgl!.player())).yaw).toBe(facing);
+  await page.mouse.up();
+  await step(page, 60);
+  await expect(page.locator('.hud-aim')).toHaveJSProperty('hidden', false);
+
   await page.getByRole('button', { name: 'Scope', exact: true }).tap();
   await step(page, 30);
   await expect(page.locator('[data-sight]')).toBeVisible();

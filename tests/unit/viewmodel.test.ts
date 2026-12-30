@@ -40,4 +40,13 @@ describe('first-person Weapon', () => {
     loaded.delete('RPG');
     expect(show(WEAPON.rpg)).toEqual(rpg);
   });
+
+  it('hides the Weapon while it is holstered', () => {
+    const view = createViewModel();
+    const state = { weapon: WEAPON.m4, status: 'fighting', third: false, scoped: false, reloading: 0, healing: 0 };
+    view.update({ ...state, holstered: false } as unknown as Combat['state'], 1 / 60, 0, 0);
+    expect(view.visible).toBe(true);
+    view.update({ ...state, holstered: true } as unknown as Combat['state'], 1 / 60, 0, 0);
+    expect(view.visible).toBe(false);
+  });
 });

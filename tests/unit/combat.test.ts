@@ -14,6 +14,7 @@ import {
   SPAWN_GAP,
   SPAWN_NEAR,
   botKind,
+  HOLSTER_PACE,
 } from '../../src/sim/combat.ts';
 import { ACTION, createIntent, type Intent } from '../../src/sim/intent.ts';
 import { EVENT } from '../../src/sim/events.ts';
@@ -178,17 +179,18 @@ describe('Wave Survival', () => {
     expect(combat.state.ammo[WEAPON.pistol]).toBe(WEAPONS[WEAPON.pistol].magazine);
   });
 
-  it('fires at a Bot under the crosshair on its own, unless auto fire is off', () => {
+  it('leaves firing to the player until Auto Fire is turned on', () => {
     const { combat, run } = fight();
+    expect(combat.state.autoFire).toBe(false);
+    expect(combat.state.aimAssist).toBe(true);
     combat.start('easy');
     stand(combat, 20);
+    run(0.3);
+    expect(combat.state.onTarget).toBe(true);
+    expect(combat.state.ammo[WEAPON.m4]).toBe(WEAPONS[WEAPON.m4].magazine);
+    combat.state.autoFire = true;
     run(0.3);
     expect(combat.state.ammo[WEAPON.m4]).toBeLessThan(WEAPONS[WEAPON.m4].magazine);
-    combat.start('easy');
-    combat.state.autoFire = false;
-    stand(combat, 20);
-    run(0.3);
-    expect(combat.state.ammo[WEAPON.m4]).toBe(WEAPONS[WEAPON.m4].magazine);
   });
 
   it('takes only the Scopes each Weapon has and magnifies by them', () => {
@@ -337,6 +339,7 @@ describe('third person', () => {
     const { combat, run } = fight(corner());
     combat.start('easy');
     combat.state.third = true;
+    combat.state.autoFire = true;
     const bot = stand(combat, 12);
     bot.z = 0.5;
     run(0.5);
@@ -358,6 +361,7 @@ describe('third person', () => {
     const { combat, run } = fight(town([], [footprint(box(20, -3, 21, 0.42))]));
     combat.start('easy');
     combat.state.third = true;
+    combat.state.autoFire = true;
     const bot = stand(combat, 30);
     bot.z = SHOULDER;
     run(1);
@@ -369,6 +373,7 @@ describe('third person', () => {
     const { combat, sim, run } = fight(corner());
     combat.start('easy');
     combat.state.third = true;
+    combat.state.autoFire = true;
     const bot = stand(combat, 12);
     bot.z = 0.9;
     sim.place({ x: 0, z: 0.4, yaw: -Math.PI / 2 });
@@ -602,5 +607,135 @@ describe('patrol turns', () => {
     const straight = createNav(road.roads, road.query);
     const last = straight.nearest(200, 0);
     expect(straight.any(last, 0.5, straight.any(last, 0))).toBe(straight.any(last, 0));
+  });
+});
+
+describe('Aim Assist off', () => {
+  /** A Bot a little left of the crosshair: inside the assisted cone, outside its own body. */
+  function beside() {
+    const { combat, run } = fight();
+    combat.start('easy');
+    const bot = stand(combat, 20);
+    bot.z = -0.9;
+    return { combat, run, bot };
+  }
+
+  it('no longer bends a shot onto a Bot beside the crosshair', () => {
+    const helped = beside();
+    helped.run(1, { fire: true });
+    expect(helped.bot.health).toBeLessThan(60);
+    const unhelped = beside();
+    unhelped.combat.state.aimAssist = false;
+    unhelped.run(1, { fire: true });
+    expect(unhelped.combat.state.ammo[WEAPON.m4]).toBeLessThan(WEAPONS[WEAPON.m4].magazine);
+    expect(unhelped.bot.health).toBe(60);
+  });
+
+  it('reports a Bot on the crosshair only for Auto Fire, which shoots along it', () => {
+    const { combat, run } = fight();
+    combat.start('easy');
+    combat.state.aimAssist = false;
+    stand(combat, 20);
+    run(0.3);
+    expect(combat.state.onTarget).toBe(false);
+    combat.state.autoFire = true;
+    run(STEP);
+    expect(combat.state.onTarget).toBe(true);
+    run(0.3);
+    expect(combat.state.ammo[WEAPON.m4]).toBeLessThan(WEAPONS[WEAPON.m4].magazine);
+  });
+
+  it('still lands the Knife', () => {
+    const { combat, run } = fight();
+    combat.start('easy');
+    combat.state.aimAssist = false;
+    const bot = stand(combat, 1.8);
+    run(0.5, { weapon: WEAPON.knife });
+    run(0.2, { fire: true });
+    expect(bot.health).toBeLessThan(60);
+  });
+});
+
+describe('Holstered Weapon', () => {
+  function holstered() {
+    const game = fight();
+    game.combat.start('easy');
+    game.run(STEP, { actions: ACTION.holster });
+    expect(game.combat.state.holstered).toBe(true);
+    return game;
+  }
+
+  it('is stowed and drawn by the holster command, and by choosing a Weapon', () => {
+    const { combat, run } = holstered();
+    run(STEP, { actions: ACTION.holster });
+    expect(combat.state.holstered).toBe(false);
+    run(STEP, { actions: ACTION.holster });
+    run(STEP, { weapon: WEAPON.pistol });
+    expect(combat.state).toMatchObject({ holstered: false, weapon: WEAPON.pistol });
+    run(STEP, { actions: ACTION.holster });
+    run(STEP, { actions: ACTION.swap });
+    expect(combat.state).toMatchObject({ holstered: false, weapon: WEAPON.m4 });
+  });
+
+  it('lets the player run 15 % faster, standing only', () => {
+    const walk = (actions: number) => {
+      const { sim, run } = holstered();
+      run(STEP, { actions });
+      sim.place({ x: 0, z: 0, yaw: -Math.PI / 2 });
+      run(STEP);
+      const from = sim.player.x;
+      run(1, { forward: 1 });
+      return { metres: sim.player.x - from, pace: sim.player.pace };
+    };
+    const armed = walk(ACTION.holster);
+    const free = walk(0);
+    expect(armed.pace).toBe(1);
+    expect(free.pace).toBe(HOLSTER_PACE);
+    expect(free.metres / armed.metres).toBeCloseTo(1.15);
+    expect(walk(ACTION.crouch).pace).toBe(0.55);
+    expect(walk(ACTION.prone).pace).toBe(0.25);
+  });
+
+  it('never fires by itself', () => {
+    const { combat, run } = holstered();
+    combat.state.autoFire = true;
+    stand(combat, 20);
+    run(1);
+    expect(combat.state.onTarget).toBe(false);
+    expect(combat.state.ammo[WEAPON.m4]).toBe(WEAPONS[WEAPON.m4].magazine);
+  });
+
+  it('is drawn by Fire, which shoots once it is up', () => {
+    const { combat, run } = holstered();
+    run(STEP, { fire: true });
+    expect(combat.state.holstered).toBe(false);
+    expect(combat.state.ammo[WEAPON.m4]).toBe(WEAPONS[WEAPON.m4].magazine);
+    run(0.5, { fire: true });
+    expect(combat.state.ammo[WEAPON.m4]).toBeLessThan(WEAPONS[WEAPON.m4].magazine);
+  });
+
+  it('is drawn by Scope, Reload and Throw, which then act as usual', () => {
+    const { combat, run } = holstered();
+    run(STEP, { actions: ACTION.scope });
+    expect(combat.state).toMatchObject({ holstered: false, scoped: true });
+    // Stowing it again stops aiming.
+    run(STEP, { actions: ACTION.holster });
+    expect(combat.state).toMatchObject({ holstered: true, scoped: false });
+    combat.state.ammo[WEAPON.m4] = 3;
+    run(STEP, { actions: ACTION.reload });
+    expect(combat.state.holstered).toBe(false);
+    expect(combat.state.reloading).toBeGreaterThan(0);
+    run(STEP, { actions: ACTION.holster });
+    expect(combat.state.reloading).toBe(0);
+    const frags = combat.state.throws[0];
+    run(STEP, { actions: ACTION.throw });
+    expect(combat.state.holstered).toBe(false);
+    expect(combat.state.throws[0]).toBe(frags - 1);
+  });
+
+  it('is in hand again in a new fight', () => {
+    const { combat } = holstered();
+    combat.start('easy');
+    expect(combat.state.holstered).toBe(false);
   });
 });

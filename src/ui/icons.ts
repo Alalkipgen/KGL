@@ -48,6 +48,10 @@ export const ICON = {
     `<path d="M8 12h8v10H8zM10 12V9h4v3" ${solid}/><circle cx="8" cy="5.5" r="2.5"/><circle cx="15" cy="4.5" r="3"/>`,
   ),
   next: line(`<path d="M5 9l7 7 7-7"/>`),
+  // An open eye, the usual Free Look button.
+  eye: line(
+    `<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3" ${solid}/>`,
+  ),
   medkit: line(
     `<path d="M5 7h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM9 7V3.5h6V7"/><path d="M12 10.5v7M8.5 14h7" stroke-width="3"/>`,
   ),

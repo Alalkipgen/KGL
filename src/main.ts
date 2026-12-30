@@ -84,7 +84,10 @@ function run(view: View) {
   let graphics: GraphicsMode = 'classic';
   const audio = createAudio();
   let rig: CameraRig | undefined;
-  const body = { x: 0, z: 0, yaw: 0, eye: 0, lean: 0, weapon: 0, down: false, pitch: 0, aim: false, fired: false };
+  // prettier-ignore
+  const body = { x: 0, z: 0, yaw: 0, eye: 0, lean: 0, weapon: 0, unarmed: false, down: false, pitch: 0, aim: false, fired: false };
+  const stance = { scoped: false, prone: false, sprint: false, firing: false };
+  const eyeLook = { held: false, turn: 0, tilt: 0 };
 
   /**
    * Points the camera from behind the player or through the eyes, draws the player when behind, and
@@ -97,8 +100,15 @@ function run(view: View) {
     }
     const { state } = combat;
     const moving = intent.forward !== 0 || intent.right !== 0;
-    const sprint = intent.sprint && moving && !state.crouched && !state.prone;
-    const camera = rig.frame(eye, { scoped: state.scoped, prone: state.prone, sprint }, seconds);
+    stance.scoped = state.scoped;
+    stance.prone = state.prone;
+    stance.sprint = intent.sprint && moving && !state.crouched && !state.prone;
+    // Held Fire, or a shot just gone off.
+    stance.firing = intent.fire || raised > RAISED_SECONDS - 0.15;
+    eyeLook.held = intent.freeLook && state.status !== 'over';
+    eyeLook.turn = intent.freeTurn;
+    eyeLook.tilt = intent.freeTilt;
+    const camera = rig.frame(eye, stance, seconds, eyeLook);
     state.third = rig.third;
     view.setPose(camera);
     if (!rig.third) figure.hide();
@@ -109,11 +119,12 @@ function run(view: View) {
       body.yaw = eye.yaw;
       body.eye = eye.y;
       body.lean = eye.lean;
-      body.weapon = state.status === 'off' ? -1 : state.weapon;
+      body.unarmed = state.holstered;
+      body.weapon = state.status === 'off' || state.holstered ? -1 : state.weapon;
       body.down = state.status === 'over';
       body.pitch = eye.pitch;
       raised = Math.max(0, raised - seconds);
-      body.aim = state.scoped || raised > 0;
+      body.aim = !state.holstered && (state.scoped || raised > 0);
       body.fired = fired;
       fired = false;
       figure.update(body, seconds);
@@ -138,7 +149,7 @@ function run(view: View) {
     const zoom = combatView.update(combat, seconds, eye, camera);
     view.setZoom(zoom);
     controls.setZoom(zoom);
-    hud.update(combat, sim.player, seconds);
+    hud.update(combat, sim.player, seconds, rig);
   };
 
   const loop = createLoop((elapsed) => {
@@ -179,6 +190,8 @@ function run(view: View) {
     playing = false;
     loop.stop();
     controls.enable(false);
+    // Nothing held carries over to the next fight or view.
+    clearIntent(intent);
   };
   const pause = () => {
     if (!playing) return;
@@ -242,6 +255,7 @@ function run(view: View) {
     choose: controls.choose,
     chooseSight: controls.chooseSight,
     addFire: controls.addFire,
+    addFreeLook: controls.addFreeLook,
   });
   const settings = loadSettings();
   const base = import.meta.env.BASE_URL;
@@ -252,7 +266,10 @@ function run(view: View) {
     controls.setGyro(settings.gyro ? settings.gyroSensitivity / 100 : 0);
     audio.setEnabled(settings.sound);
     controls.setScope(settings.scopeSensitivity / 100);
-    if (combat) combat.state.autoFire = settings.autoFire;
+    if (combat) {
+      combat.state.autoFire = settings.autoFire;
+      combat.state.aimAssist = settings.aimAssist;
+    }
     if (rig) rig.firstPerson = settings.firstPerson;
     // Paused or on the start screen, show the view chosen at once.
     if (sim && !playing) {
@@ -396,6 +413,7 @@ function run(view: View) {
       // Tests replay the same fight.
       combat = createCombat(loaded, query, params.has('e2e') ? seeded(1) : undefined);
       combat.state.autoFire = settings.autoFire;
+      combat.state.aimAssist = settings.aimAssist;
       sim = createSim(query, origin, (intent, seconds) => combat!.step(sim!.player, intent, seconds));
       rig = createCameraRig(query);
       rig.firstPerson = settings.firstPerson;
