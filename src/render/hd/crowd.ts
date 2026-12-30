@@ -35,6 +35,8 @@ import { EYE_HEIGHT } from '../../sim/sim-loop';
 import { KIND_SIZES, KIND_TINTS, type BotFigures } from '../bots';
 import type { PlayerPose } from '../player';
 import type { Pose } from '../poses';
+import { WEAPONS } from '../../sim/weapons';
+import { botWeapon, type Gun } from './arsenal';
 import { createMixamoFigure, skinOf } from './mixamo';
 import { createFigure } from './soldier';
 
@@ -52,6 +54,11 @@ const SHADOW_CASTERS = 8;
 const TALL = 1.82;
 /** The height of a Bot's rifle above its feet, for aiming up or down at the player. */
 const RIFLE_HEIGHT = 1.35;
+/** How a Bot holds a Weapon of this name; one the player cannot carry is held as the AK is. */
+const holdAs = (name: string) => {
+  const at = WEAPONS.findIndex((weapon) => weapon.name === name);
+  return at < 0 ? WEAPONS.findIndex((weapon) => weapon.name === 'AK') : at;
+};
 
 function firstMesh(scene: Object3D): Mesh {
   let found: Mesh | undefined;
@@ -235,8 +242,10 @@ function createLook(
       turn: new Quaternion(),
       /** Metres the fallen body is raised off the ground, so it does not sink into it. */
       lift: 0,
-      /** Where the rifle is from the figure's feet, for looks that draw it apart. */
-      rifle: new Matrix4(),
+      /** Where the Weapon is from the figure's feet, for looks that draw it apart. */
+      grip: new Matrix4(),
+      /** The Weapon it was last posed to hold. */
+      holding: undefined as Gun | undefined,
       pending: 0,
       alive: false,
       posed: false,
@@ -276,12 +285,14 @@ function castFirst(mesh: InstancedMesh) {
 
 /**
  * `soldier` is the player's rigged soldier and `bots` the lighter copy and its rifle; `variants` are the
- * character models of the Bot Variants that loaded.
+ * character models of the Bot Variants that loaded, and `arms` the Weapon models they carry, by name. A Bot
+ * whose Weapon has no model carries the rifle.
  */
 export function createCrowd(
   soldier: GLTF,
   bots: { soldier: GLTF; rifle: GLTF },
   variants: Partial<Record<BotVariant, GLTF>> = {},
+  arms: ReadonlyMap<string, Gun> = new Map(),
 ) {
   const body = skinOf(bots.soldier.scene);
   body.updateMatrixWorld(true);
@@ -350,6 +361,14 @@ export function createCrowd(
   );
   rifles.castShadow = rifles.receiveShadow = true;
   const rifleCasters = castFirst(rifles);
+  // One instanced mesh for each Weapon model. They cast no shadow, to keep the draws of a full wave low.
+  const carried = new Map<Gun, InstancedMesh>();
+  for (const gun of arms.values()) {
+    const mesh = instanced(gun.geometry, gun.material);
+    mesh.receiveShadow = true;
+    carried.set(gun, mesh);
+  }
+  const held = [rifles, ...carried.values()];
 
   const blob = instanced(
     new PlaneGeometry(BLOB, BLOB).rotateX(-Math.PI / 2),
@@ -379,7 +398,10 @@ export function createCrowd(
   const distances = new Float32Array(MAX_BOTS);
 
   /** Poses one Bot and keeps its bone matrices relative to its feet. */
-  function poseBot(look: Look, slot: Slot, bot: Bot, camera: Pose | undefined, away: number) {
+  function poseBot(look: Look, slot: Slot, bot: Bot, camera: Pose | undefined, away: number, gun?: Gun, name?: string) {
+    slot.holding = gun;
+    pose.weapon = gun ? holdAs(name!) : -1;
+    pose.fore = gun?.fore;
     pose.x = bot.x;
     pose.z = bot.z;
     pose.yaw = bot.yaw;
@@ -403,12 +425,12 @@ export function createCrowd(
     }
     if (look !== tinted) {
       slot.made.holder.updateWorldMatrix(true, false);
-      slot.rifle.multiplyMatrices(back, slot.made.holder.matrixWorld).multiply(rifle.matrixWorld);
+      slot.grip.multiplyMatrices(back, slot.made.holder.matrixWorld);
     }
   }
 
   const figures: BotFigures = {
-    meshes: [tinted.mesh, blob, ...looks.slice(1).map((look) => look.mesh), ...(textured.size ? [rifles] : [])],
+    meshes: [tinted.mesh, blob, ...looks.slice(1).map((look) => look.mesh), ...(textured.size ? held : [])],
     update(list: readonly Bot[], seconds: number, camera?: Pose) {
       frame++;
       const fx = camera ? -Math.sin(camera.yaw) : 0;
@@ -432,7 +454,7 @@ export function createCrowd(
         distances[i] = away;
       }
       for (const look of looks) look.count = look.casters.count = 0;
-      let armed = 0;
+      for (const mesh of held) mesh.count = 0;
       let armedCasters = 0;
       let blobs = 0;
       for (let k = 0; k < near; k++) {
@@ -443,8 +465,11 @@ export function createCrowd(
         const away = distances[i];
         const casts = k < SHADOW_CASTERS && away <= SHADOWED;
         const every = away > QUARTER_RATE ? 4 : away > HALF_RATE ? 2 : 1;
-        if (!slot.posed || bot.alive !== slot.alive || (frame + i) % every === 0) {
-          poseBot(look, slot, bot, camera, away);
+        const name = look === tinted ? undefined : botWeapon(bot.kind, bot.variant);
+        const arm = name === undefined ? undefined : arms.get(name);
+        // A recycled Bot with another Weapon is posed again at once.
+        if (!slot.posed || bot.alive !== slot.alive || slot.holding !== arm || (frame + i) % every === 0) {
+          poseBot(look, slot, bot, camera, away, arm, name);
         }
         const n = look.count++;
         if (casts) look.casters.count++;
@@ -456,8 +481,11 @@ export function createCrowd(
         look.mesh.setMatrixAt(n, world);
         if (look === tinted) look.mesh.setColorAt(n, KIND_TINTS[bot.kind]);
         else {
-          rifles.setMatrixAt(armed++, gun.multiplyMatrices(world, slot.rifle));
-          if (casts) armedCasters++;
+          const mesh = arm ? carried.get(arm)! : rifles;
+          gun.multiplyMatrices(world, slot.grip);
+          if (!arm) gun.multiply(rifle.matrixWorld);
+          mesh.setMatrixAt(mesh.count++, gun);
+          if (!arm && casts) armedCasters++;
         }
         if (!casts) {
           const shade = scale * Math.max(0, 1 - sink * 2);
@@ -473,9 +501,9 @@ export function createCrowd(
       }
       tinted.mesh.instanceColor!.needsUpdate = true;
       rifleCasters.count = armedCasters;
-      for (const [mesh, count] of [[rifles, armed], [blob, blobs]] as const) {
-        mesh.count = count;
-        mesh.visible = count > 0;
+      blob.count = blobs;
+      for (const mesh of [...held, blob]) {
+        mesh.visible = mesh.count > 0;
         mesh.instanceMatrix.needsUpdate = true;
       }
     },

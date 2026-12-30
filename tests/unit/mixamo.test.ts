@@ -3,6 +3,7 @@ import { BufferGeometry, MeshStandardMaterial, Vector3, type Object3D } from 'th
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createMixamoFigure, skinOf } from '../../src/render/hd/mixamo.ts';
+import { muzzleOf } from '../../src/render/hd/weapons.ts';
 import type { PlayerPose } from '../../src/render/player.ts';
 import { CROUCH_EYE, EYE_HEIGHT, PRONE_EYE } from '../../src/sim/sim-loop.ts';
 import { WEAPON } from '../../src/sim/weapons.ts';
@@ -33,7 +34,12 @@ describe('Mixamo Rig', () => {
     });
   });
 
-  const figure = () => createMixamoFigure(model.scene, 1.8, { weapons, material: new MeshStandardMaterial() });
+  const material = new MeshStandardMaterial();
+  const figure = () =>
+    createMixamoFigure(model.scene, 1.8, (name) => {
+      const geometry = weapons.get(name === 'Mortar' ? 'RPG' : name.replace(' ', '_'));
+      return geometry && { geometry, material, muzzle: muzzleOf(geometry) };
+    });
   /** Frames of a second of play; `at` gives the pose of each. */
   const play = (made: ReturnType<typeof figure>, at: (k: number) => PlayerPose, frames = 60) => {
     for (let k = 0; k < frames; k++) made.update(at(k), 1 / 60);

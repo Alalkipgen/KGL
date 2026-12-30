@@ -24,6 +24,7 @@ export function createLookProbe(world: WorldData, aim: (out: Sight) => Sight, re
     const away = `${hit.distance.toFixed(0)} m away`;
     if (hit.kind === HIT_TRUNK) return `look: tree or pole ${away}`;
     if (hit.kind !== EDGE_BUILDING) return `look: map edge ${away}`;
+    if (!hit.building) return `look: cover ${away}`;
     return `look: building ${hit.building}, ${heights.get(hit.building)?.toFixed(1)} m tall, ${away}`;
   };
 }

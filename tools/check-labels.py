@@ -55,6 +55,8 @@ PATH_LABEL = re.compile(
     r"(?:^|[-_.])(?:" + WORDS + r"|pr)[-_]?\d+[a-z]?(?=$|[-_.])"
     r"|(?:^|[-_.])(?:t|d|g|m|s|f|p)\d{1,3}[a-z]?(?=$|[-_.])", re.I)
 PATH_OK = re.compile(r"[-_.]?p(?:50|90|95|99)", re.I)
+# The Weapon models are named after their Weapon, and two of those names look like labels.
+WEAPON_FILE = re.compile(r"^(?:public/hd-pack/v1/models|tools/hd-pack)/weapons/(?:M4|G3)\.glb$")
 BRANCH_OK = re.compile(r"^(?:main|work/[a-z0-9]+(?:-[a-z0-9]+)*)$")
 
 # GitHub writes these lines itself: merge subjects, the squash suffix "(#12)" and trailers.
@@ -88,6 +90,8 @@ def labels_in(line):
 
 
 def path_labels(path):
+    if WEAPON_FILE.match(path):
+        return []
     hits = []
     for part in path.split("/"):
         for m in PATH_LABEL.finditer(part):
@@ -175,7 +179,8 @@ def self_test():
                  "  G3: { muzzle: [0, 1] },", "rifles M4, MK416 and G3"]
     path_hit = ["docs/phase-1.md", "src/pr2/world.ts", "tools/t3-fix.py", "notes/gate_2.md", "a/step3.ts"]
     path_pass = ["src/world/WorldQuery.ts", "public/icons/pwa-512.png", "docs/GLOSSARY.md", "tests/p95.json",
-                 "src/render/e2e-hooks.ts", "tools/check-labels.py", "data/raw/osm-tamu.json"]
+                 "src/render/e2e-hooks.ts", "tools/check-labels.py", "data/raw/osm-tamu.json",
+                 "tools/hd-pack/weapons/G3.glb", "public/hd-pack/v1/models/weapons/M4.glb"]
     branch_hit = ["work/pr2-world-pack", "work/phase-1", "feature/world-pack", "work/World_Pack",
                   "work/gate-1-walk", "work/t3"]
     branch_pass = ["main", "work/foundation-docs", "work/tamu-world-pack", "work/player-controls-collision",

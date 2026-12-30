@@ -126,6 +126,15 @@ Little-endian; every section starts on a 4-byte boundary.
 Actors stand on flat ground with eyes at ~1.7 m and every building is ≥ 3 m tall, so line of sight
 between actors is decided in 2D. Heights matter only for shots aimed upward.
 
+## Town Cover
+
+`src/sim/cover.ts` sets the Town Cover down after the World Pack loads, from a fixed seed, so every phone gets
+the same town in both Graphics Modes. Each piece stands beside a road, at junctions, on the outskirts or on
+open plots, clear of every carriageway, building, water, trunk, Spawn Point and other piece, and 30 m from
+Neutral Sites. `withCover` adds each as a box-shaped Collision Ring with its own height to the World Data and
+Spatial Grid before anything reads them, so `WorldQuery`, Bot paths, the Camera Rig and HD Ground all see
+it. Classic draws all of it as one mesh of boxes (`render/cover-shapes.ts`); HD 3D draws the Scene Models.
+
 ## Wave Survival
 
 `src/sim/combat.ts` holds the whole fight as plain data in fixed pools (Bots, projectiles, zones, walls,
@@ -254,17 +263,31 @@ reloads the page.
 - **Models.** As the city loads, Street Things and trees that a model replaces are marked with an `anchor`
   attribute (`render/swap.ts`). Within reach of a shared centre the HD material folds them away, and
   `hd/things.ts` draws instanced models on the same spots, lighter `_far` copies past 40 m; Shield Walls are
-  sandbags. `hd/grass.ts` places instanced tufts around the camera from the ground mask.
+  the blast shield, or sandbags without it. `hd/grass.ts` places instanced tufts around the camera from the
+  ground mask.
+- **Scene Models** (`hd/models.ts`) are the owner's models in `models/gear/`, `air/`, `props/`, `vehicles/`
+  and `world/`: one mesh and one base colour map each, front towards +x and standing on y = 0. `hd/gear.ts`
+  draws the loot, fighter jet and UAV; `hd/things.ts` draws the Town Cover, each kind within its own reach
+  with a lighter copy farther off, and puts the trees and motorbike in the place of the pack's. A missing
+  file shows the boxes or the pack's simple model, and those files are optional to the HD Pack download.
 - **Characters and Weapons.** The chosen Playable Character (`hd/character.ts`) replaces the Player Figure
   and hides the Blob Shadows; choosing another loads it and frees the last one's GPU buffers and textures.
   Character models (`models/characters/`) share one Mixamo skeleton of 65 joints and have no clips, so the
   Mixamo Rig (`hd/mixamo.ts`) poses them: two-bone IK for the legs along the way walked and for both hands
-  on the Weapon, which rides the right hand, and turns of the spine and head. The Viewmodel draws the same
-  Weapon models with lit hands. If a model is missing or broken, the CC0 HD Soldier (`hd/soldier.ts`), posed
+  on the Weapon, which rides the right hand, and turns of the spine and head. If a model is missing or broken, the CC0 HD Soldier (`hd/soldier.ts`), posed
   over its own clips, stands in; those files are optional to the HD Pack download.
+- **Weapon Models** (`hd/arsenal.ts`). One table gives each Weapon and throwable its real length, the way
+  its muzzle points in the file, and where its grip, muzzle, other hand and sights are. A model is read and
+  fitted on first use: scaled, turned to −z and moved so the grip is at the origin. The last three held stay
+  read, and only the one in hand keeps its 1024 px textures on the GPU. The Viewmodel puts it where the boxes
+  were, with lit hands refitted to its fore-end, aims down its own sights and starts tracers and flashes at
+  its muzzle; the player's figure holds the same one, and sets the Mortar down on the ground ahead. Bots'
+  Weapons (by kind, riflemen by Bot Variant) and the throwables in flight (`hd/thrown.ts`) are copies with
+  256 px textures, one instanced draw each. A Weapon without a file, or with a broken one, shows the pack's
+  simple model, and a throwable its Classic one.
 - **HD Bots** (`hd/crowd.ts`) replace the Classic Bots with one `InstancedMesh` per Bot Variant: each Bot has
   its own `SkeletonUtils` copy of the skeleton, sharing geometry and textures, its bone matrices one row of a
-  float `DataTexture` that the patched model material skins from, and the variants' rifles are one more
+  float `DataTexture` that the patched model material skins from, and each Weapon carried is one more
   instanced mesh placed from each right hand. The 8 nearest Bots in view within 40 m cast sun shadows; the
   others get a round shadow from another instanced mesh. The sim gives each new Bot the variant fewest Bots in play wear,
   without touching its random numbers.

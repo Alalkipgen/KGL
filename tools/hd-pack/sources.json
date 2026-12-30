@@ -182,5 +182,43 @@
     "BotA": "5939ae261f59ca2d9148695f21dc9da4f0845013587913ec11c826ce60765aed",
     "BotB": "6d6a7032c14a6404526b01083a25da0d58ac275276dac0b69aee71df75db5188",
     "BotC": "c3cbfc69faede166a2fa55d6d73adf554c80e4a34b168a4bcce9052d6c0d792a"
+  },
+  "weapons": {
+    "weapons/Knife.glb": "eb52c75e7b9be3cbfe8da74367afa59f5d0ffb19d40ac25a389636ff478437f0",
+    "weapons/Pistol.glb": "b09610d98b00f409c53a174b38608a9edb823bb23499e83cd149a8825119301d",
+    "weapons/Magnum.glb": "922b4dd3019601c845159af145b170b15f256c63111f07cfbd80478212605568",
+    "weapons/SMG.glb": "63af9ff9ae4d6840e61565714b7483935f6bb7e77f1c3e468c57aa82445409fb",
+    "weapons/Shotgun.glb": "804723a9d422c94909f85a25d710a121a639a524a609e748be4de60e6a6c00f4",
+    "weapons/M4.glb": "8865885e2f45be34f9038dcbeb585841c2d7bb109a0bda9da6c43340b38da2d3",
+    "weapons/MK416.glb": "9e828b7b5c1ef9256933d7c998d89f532f435e899622623b49c28d73fbb8d754",
+    "weapons/AK.glb": "66d65bc4e35ff89e881f0882c67fac3ed30060db591ae0e2d7bb1e8c7bbd7ab5",
+    "weapons/Type81.glb": "de712b5e0f6902980e8367ff2bccaa627352db45494b5137127b20a95cc966f9",
+    "weapons/G3.glb": "636aba8dd192499db194970272423d6faf34b89e72f77b7d20b6ef7e489bfea7",
+    "weapons/LMG.glb": "db9fded68b0f6c1c9bba694964c75ea95d3b23aa848a8df22dd2fe79ca7a4b1a",
+    "weapons/Sniper.glb": "7ecc3e3d7615cbfb8bcdabe2652de2fdba788a24ce6e2906ea7c2e3897e4f20f",
+    "weapons/RPG.glb": "0c28857ab7b5d0a810f0bdb94839535b29c68ddb13d312bc5afbd7ddc569d42e",
+    "weapons/Mortar.glb": "4ca5fb22275a0caa7c3acbf6f2c9b6e8647b3d2abfdfdca25419bc7d907850b5",
+    "weapons/Frag.glb": "39a6eb9cc7a305f404bf77e8a8172e3a7588909c77fcb14d2981f14ee3cabfaa",
+    "weapons/Molotov.glb": "79e4df80db8d6abf2c6af731d18d7e97c48265e96433a031e9fdb11d194f05c2",
+    "weapons/Smoke.glb": "6f6110cf239f7f1816a2b6a2cf6672b04e694a69988eb9e73e276b1a788fd184"
+  },
+  "props": {
+    "props/Medkit.glb": "852794810c54c09e2c1aa0c8f5c2d5447587ca17338a5e2bc83a5c4ffde854bc",
+    "props/Armor.glb": "887920058067534d96d1de641f96a598aeb3094f44e1a36c1627a97a819a94b0",
+    "props/AmmoCrate.glb": "858b11e071817189520be0f1e86509dda397fa6f1931a9031bea1890dabd1827",
+    "props/CoverWall.glb": "532af6c627ee821c0ce6afed76c42ebb3b4d7b37c9776c7864edc7f82f9c1a4b",
+    "props/FighterJet.glb": "84998916e081d4773aa84684b0d7f46a7dc49f891011210398c012ad6354b37e",
+    "props/UAV.glb": "d759f3772e8630b92edee1d2178ed4510c0dff72f862abf658abc805f7427058",
+    "props/SandbagBunker.glb": "a92b8b91dde9854091985a7e9de721329223b6f3a7b42acd84e3024783e409a8",
+    "props/Checkpoint.glb": "235676b573e6099557ec9d4d853a671cbe628a5b9261d9c01e06dcebe8e20eb9",
+    "props/ConcreteBarrier.glb": "3390890a82eaee53d0dedafa4bf335a1336913293d88642c40be1d43999aa8ca",
+    "props/OilDrum.glb": "c7da77e32f68f67a2588cdfd6acab50a4c6a2634e08c01924f353a1fc9af29fc",
+    "props/Pickup.glb": "d521cb1e4c3d6e4f66d7b187273365cd1a211cc6f22f959aa477cbac97e1aff9",
+    "props/Kenbo125.glb": "11b8d9e4cf6ef8022b59d67e307f7cd15b9dba5ce893ee0c4ecb212a308573db",
+    "props/HtawLarGyi.glb": "32c8c96507b7d71c7fe9b73d5583008d81400ff7c0c86564569e2050199b4f70",
+    "props/TamuStiltHouse.glb": "859962a2af80254e2ecf8b97d8442be4dff204ff42f07cc71fd120afdafc1786",
+    "props/TamuShophouse.glb": "2d9e94b444c8477f94ddb8534cabc04af9a94da6bab2e477af1e39816ef182b3",
+    "props/BananaTree.glb": "a685844c05e6b7f55063604bd633cc5bd06bfd5aa369a87f78a7fe1d4cdccc99",
+    "props/TropicalTree.glb": "686eb780f9beae73f51e7d5205cfd88657db99424bc52e2c5185d6172ac9877a"
   }
 }

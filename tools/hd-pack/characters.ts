@@ -28,7 +28,11 @@ function source(name: string): Uint8Array {
 }
 
 /** Simplifies `primitive` in place to about `triangles` and drops the vertices left unused. */
-async function simplify(primitive: Primitive, triangles: number) {
+export async function simplify(
+  primitive: Primitive,
+  triangles: number,
+  flags?: Parameters<typeof MeshoptSimplifier.simplifyWithAttributes>[9],
+) {
   await MeshoptSimplifier.ready;
   const array = (name: string) => primitive.getAttribute(name)!.getArray()!;
   const position = array('POSITION') as Float32Array;
@@ -41,16 +45,18 @@ async function simplify(primitive: Primitive, triangles: number) {
     attributes.set(uv.subarray(i * 2, i * 2 + 2), i * 5 + 3);
   }
   const weights = [NORMAL_WEIGHT, NORMAL_WEIGHT, NORMAL_WEIGHT, UV_WEIGHT, UV_WEIGHT];
+  const indices = Uint32Array.from(primitive.getIndices()!.getArray()!);
   const [simple] = MeshoptSimplifier.simplifyWithAttributes(
-    Uint32Array.from(primitive.getIndices()!.getArray()!),
+    indices,
     position,
     3,
     attributes,
     5,
     weights,
     null,
-    triangles * 3,
+    Math.min(triangles * 3, indices.length),
     1,
+    flags,
   );
   const used = new Map<number, number>();
   const index = Uint16Array.from(simple, (v) => {

@@ -12,8 +12,6 @@ import {
   Quaternion,
   SkinnedMesh,
   Vector3,
-  type BufferGeometry,
-  type Material,
   type Object3D,
 } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -21,7 +19,8 @@ import { CROUCH_EYE, EYE_HEIGHT, LEAN, PRONE_EYE } from '../../sim/sim-loop';
 import { WEAPONS } from '../../sim/weapons';
 import type { PlayerPose } from '../player';
 import { moveWorld, orientWorld, reach, rotateWorld } from './ik';
-import { FORE, modelName, muzzleOf } from './weapons';
+import type { Gun, Rack } from './arsenal';
+import { FORE, modelName } from './weapons';
 
 /**
  * Where the Weapon's grip sits from the upper chest (to the right, up and ahead, metres), how far it turns
@@ -114,7 +113,7 @@ function basis(fingers: Vector3, knuckles: Vector3, out = new Quaternion()) {
 export function createMixamoFigure(
   model: Object3D,
   height: number,
-  arsenal: { weapons: ReadonlyMap<string, BufferGeometry>; material: Material } | null,
+  rack: Rack | null,
 ) {
   const figure = clone(model);
   const skin = skinOf(figure);
@@ -224,15 +223,12 @@ export function createMixamoFigure(
   holder.position.copy(rightGrip.wrist).negate().applyQuaternion(holder.quaternion).divideScalar(scale);
   holder.scale.setScalar(1 / scale);
   bone('RightHand').add(holder);
-  const guns = new Map<string, { mesh: Mesh; muzzle: Vector3 }>();
-  for (const [name, geometry] of arsenal?.weapons ?? []) {
-    const mesh = new Mesh(geometry, arsenal!.material);
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.visible = false;
-    holder.add(mesh);
-    guns.set(name, { mesh, muzzle: muzzleOf(geometry) });
-  }
-  let drawn = '';
+  /** One mesh for whichever Weapon is held. */
+  const carried = new Mesh();
+  carried.castShadow = carried.receiveShadow = true;
+  carried.visible = false;
+  holder.add(carried);
+  let inHand: Gun | undefined;
   root.visible = false;
 
   const heading = new Quaternion();
@@ -295,6 +291,13 @@ export function createMixamoFigure(
   function arms(p: PlayerPose, prone: number) {
     const name = modelName(p.weapon);
     const knife = p.weapon === KNIFE;
+    if (p.empty) {
+      for (const arm of ['LeftArm', 'RightArm']) {
+        bone(arm).quaternion.copy(hang.get(arm)!);
+        bone(arm).updateMatrixWorld(true);
+      }
+      return;
+    }
     const holds = name === 'Pistol' || name === 'Magnum' ? SHORT : LONG;
     const of = (key: keyof Hold) =>
       knife
@@ -325,7 +328,7 @@ export function createMixamoFigure(
       bone('LeftArm').updateMatrixWorld(true);
       return;
     }
-    target.fromArray(FORE[name] ?? FORE.M4).add(leftGrip.wrist).applyQuaternion(gun).add(grip);
+    target.fromArray(p.fore ?? inHand?.fore ?? FORE[name] ?? FORE.M4).add(leftGrip.wrist).applyQuaternion(gun).add(grip);
     // A foregrip past the arm's reach is taken a little further back.
     bone('LeftArm').getWorldPosition(shoulder);
     for (let i = 0; i < 6 && target.distanceTo(shoulder) > armLength * 0.98; i++) {
@@ -342,10 +345,9 @@ export function createMixamoFigure(
     holder,
     /** Where the shown Weapon's muzzle is in the world, or false while none shows. */
     muzzle(out: Vector3): boolean {
-      const shown = guns.get(drawn);
-      if (!shown || !root.visible) return false;
+      if (!inHand || !carried.visible || !root.visible) return false;
       holder.updateWorldMatrix(true, false);
-      out.copy(shown.muzzle).applyMatrix4(holder.matrixWorld);
+      out.copy(inHand.muzzle).applyMatrix4(holder.matrixWorld);
       return true;
     },
     hide() {
@@ -397,13 +399,11 @@ export function createMixamoFigure(
       root.updateMatrixWorld(true);
       heading.setFromAxisAngle(UP, facing);
 
-      const held = modelName(p.weapon);
-      if (held !== drawn) {
-        const next = guns.get(held);
-        const last = guns.get(drawn);
-        if (last) last.mesh.visible = false;
-        if (next) next.mesh.visible = true;
-        drawn = held;
+      inHand = p.empty ? undefined : rack?.(WEAPONS[p.weapon]?.name ?? 'M4');
+      carried.visible = !!inHand;
+      if (inHand) {
+        carried.geometry = inHand.geometry;
+        carried.material = inHand.material;
       }
 
       const breath = Math.sin(time * 1.7);

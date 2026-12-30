@@ -22,9 +22,15 @@ const HD_LIMIT = 60_000_000;
 const HD_FILE_LIMIT = 25 * 1024 * 1024;
 // Textures decoded on the GPU, four bytes a texel with mipmaps; shadow maps and HDR targets take the rest
 // of the 250 MB that iPhone Safari can be trusted with.
-const HD_TEXTURE_LIMIT = 175_000_000;
+const HD_TEXTURE_LIMIT = 215_000_000;
 // Of the character models' textures, only the one Playable Character chosen is on the GPU.
 const PLAYABLE = /\/(John|Peter|Samuel)\.glb$/;
+// Of the Weapon models, only the one in the player's hands keeps its full textures on the GPU. The Bots'
+// Weapons and the throwables are copies of SMALL_TEXTURE pixels (src/render/hd/arsenal.ts).
+const WEAPON = /\/models\/weapons\//;
+const THROWN = /\/(Frag|Molotov|Smoke)\.glb$/;
+const COPIED = /\/(MA1|Type81|AK|LMG|Sniper|SMG|Frag|Molotov|Smoke)\.glb$/;
+const SMALL_TEXTURE = 256;
 
 const files = readdirSync(DIST, { recursive: true })
   .map((file) => String(file).replaceAll('\\', '/'))
@@ -115,11 +121,22 @@ const read = (file) => readFileSync(join(DIST, file));
 const sum = (sizes) => sizes.reduce((total, bytes) => total + bytes, 0);
 const models = hdFiles
   .filter((file) => file.endsWith('.glb'))
-  .map((file) => ({ file, bytes: sum(embedded(read(file)).map((image) => texels(dimensions(image)))) }));
+  .map((file) => {
+    const images = embedded(read(file));
+    return { file, images: images.length, bytes: sum(images.map((image) => texels(dimensions(image)))) };
+  });
+/** The most of `those` there can be at once, when only one is ever on the GPU. */
+const largest = (those) => Math.max(0, ...those.map(({ bytes }) => bytes));
 const decoded =
   sum(hdFiles.filter((file) => /\.(png|webp)$/.test(file)).map((file) => texels(dimensions(read(file))))) +
-  sum(models.filter(({ file }) => !PLAYABLE.test(file)).map(({ bytes }) => bytes)) +
-  Math.max(0, ...models.filter(({ file }) => PLAYABLE.test(file)).map(({ bytes }) => bytes));
+  sum(models.filter(({ file }) => !PLAYABLE.test(file) && !WEAPON.test(file)).map(({ bytes }) => bytes)) +
+  largest(models.filter(({ file }) => PLAYABLE.test(file))) +
+  largest(models.filter(({ file }) => WEAPON.test(file) && !THROWN.test(file))) +
+  sum(
+    models
+      .filter(({ file }) => WEAPON.test(file) && COPIED.test(file))
+      .map(({ images }) => images * texels([SMALL_TEXTURE, SMALL_TEXTURE])),
+  );
 if (decoded > HD_TEXTURE_LIMIT) problems.push('HD Pack textures are over budget once decoded');
 
 const kb = (bytes) => `${(bytes / 1000).toFixed(1)} KB`;

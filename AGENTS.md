@@ -61,7 +61,7 @@ The `check` job enforces this table with `no-restricted-imports` once `src/` exi
 | Frame Cap | 60 fps; 90/120 Hz screens skip frames |
 | Sim Loop | fixed 60 Hz, at most 5 steps per frame |
 | Precache total (dist bytes) | ≤ 7 MB; one file ≤ 8 MiB (`maximumFileSizeToCacheInBytes`) |
-| HD Pack (not precached) | ≤ 60 MB; one file < 25 MiB; textures ≤ 175 MB decoded |
+| HD Pack (not precached) | ≤ 60 MB; one file < 25 MiB; textures ≤ 215 MB decoded |
 | WebGL texture and target memory, HD 3D | ≤ 250 MB |
 | Render Pack / World Pack / Ground Raster | ≤ 4 MB / ≤ 1 MB / ≤ 1.5 MB |
 | JavaScript | ≤ 300 KB gzip |

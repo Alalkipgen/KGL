@@ -35,10 +35,14 @@ names in [GLOSSARY.md](GLOSSARY.md).
   The three Landmark Features stand at guessed places until the owner pins them.
 - HD 3D is the default Graphics Mode, for modern mid-to-high phones and desktop browsers: golden-hour light
   and sun shadows, sky reflections, Bloom, 1024 px PBR surfaces, HD Grass, 3D vehicles, stalls, cover and
-  trees, a model for every Weapon and gunfire that lights the scene, about 24 MB of HD Pack. Classic stays in
+  trees, a model for every Weapon and gunfire that lights the scene, about 33 MB of HD Pack. Classic stays in
   Settings for low-spec phones.
 - The owner's characters are in HD 3D: Character Select for John, Peter and Samuel, and three Bot Variants,
   posed by the Mixamo Rig.
+- The owner's Weapon Models are in HD 3D. The M4, AK and the SAC riflemen's MA1 show simple
+  stand-ins until their files arrive.
+- Town Cover stands all over Tamu in both Graphics Modes, and HD 3D shows the owner's Scene Models for it,
+  the loot, shield, jet, UAV and banana and tropical trees. The HD Pack is about 40 MB.
 - Next: the phone checks below, then tune Difficulty and controls from what they show.
 
 ## Phone checks waiting
@@ -75,7 +79,8 @@ Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro u
 - [ ] HD 3D runs on an iPhone 12 or newer: first-open download, no tab reload, smooth in a full wave
 - [ ] HD Bots in a full wave: do the three looks stand out from walls and ground, and stay smooth?
 - [ ] Character Select: each character looks right walking, aiming, crouched, prone and falling
-- [ ] iPhone 12: a full wave with the characters does not close the tab (textures about 171 MB decoded)
+- [ ] iPhone 12: a full wave with the characters does not close the tab (textures about 195 MB decoded)
+- [ ] Weapon Models in the hands: each sits right, aims down its sights, flashes at the barrel; switching is quick
 - [ ] HD 3D Bench Walk (`?bench=1`) beside the Classic one (`?bench=1&hd=0`): frame p95 and heat
 - [ ] First open downloads HD 3D with a progress bar; it starts in airplane mode; Settings switches to
   Classic and back

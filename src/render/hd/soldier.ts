@@ -14,8 +14,6 @@ import {
   Vector3,
   type AnimationAction,
   type AnimationClip,
-  type BufferGeometry,
-  type Material,
   type Object3D,
 } from 'three';
 import { CROUCH_EYE, EYE_HEIGHT, LEAN, PRONE_EYE } from '../../sim/sim-loop';
@@ -23,7 +21,8 @@ import { WEAPONS } from '../../sim/weapons';
 import type { PlayerModel, PlayerPose } from '../player';
 import type { HdAssets } from './assets';
 import { moveWorld, orientWorld, reach, rotateWorld } from './ik';
-import { FORE, modelName, muzzleOf } from './weapons';
+import type { Gun, Rack } from './arsenal';
+import { FORE, modelName } from './weapons';
 
 /** Bones the code moves after the mixer, so each frame first puts back what the clips wrote. */
 const POSED = [
@@ -62,19 +61,15 @@ const ease = (from: number, to: number, seconds: number, rate: number) =>
   from + (to - from) * Math.min(1, seconds * rate);
 const KNIFE = WEAPONS.findIndex((weapon) => weapon.name === 'Knife');
 
-export function createSoldier({ soldier, weapons }: HdAssets, material: Material) {
-  return createFigure(soldier.scene, soldier.animations, { weapons, material }) satisfies PlayerModel;
+export function createSoldier({ soldier }: HdAssets, rack: Rack) {
+  return createFigure(soldier.scene, soldier.animations, rack) satisfies PlayerModel;
 }
 
 /**
- * Takes over the skeleton in `figure`. The Weapons in `arsenal` ride in its right hand, one shown at a
- * time; without them, `holder` still marks where one would sit, as the Bots' merged rifle needs.
+ * Takes over the skeleton in `figure`. The Weapon held, from `rack`, rides in its right hand; without a
+ * rack, `holder` still marks where one would sit, as the Bots' merged rifle needs.
  */
-export function createFigure(
-  figure: Object3D,
-  clips: AnimationClip[],
-  arsenal: { weapons: ReadonlyMap<string, BufferGeometry>; material: Material } | null,
-) {
+export function createFigure(figure: Object3D, clips: AnimationClip[], rack: Rack | null) {
   const root = new Group();
   root.rotation.order = 'YXZ';
   root.add(figure);
@@ -102,15 +97,12 @@ export function createFigure(
 
   // The Weapon rides the right hand, its place in the hand measured from the pose that points a gun ahead.
   const holder = new Group();
-  const guns = new Map<string, { mesh: Mesh; muzzle: Vector3 }>();
-  for (const [name, geometry] of arsenal?.weapons ?? []) {
-    const mesh = new Mesh(geometry, arsenal!.material);
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.visible = false;
-    holder.add(mesh);
-    guns.set(name, { mesh, muzzle: muzzleOf(geometry) });
-  }
-  let drawn = '';
+  /** One mesh for whichever Weapon is held. */
+  const carried = new Mesh();
+  carried.castShadow = carried.receiveShadow = true;
+  carried.visible = false;
+  holder.add(carried);
+  let inHand: Gun | undefined;
   let held = 'M4';
   const fore = new Vector3();
   const wrist = bone('WristR');
@@ -223,7 +215,7 @@ export function createFigure(
     pole.set(-1, -0.7, -0.25).applyQuaternion(heading);
     reach(bone('UpperArmR'), bone('LowerArmR'), wrist, handAt, pole);
     orientWorld(wrist, handTurn);
-    target.copy(fore.fromArray(FORE[held] ?? FORE.M4)).applyQuaternion(gun).add(grip);
+    target.copy(fore.fromArray(p.fore ?? inHand?.fore ?? FORE[held] ?? FORE.M4)).applyQuaternion(gun).add(grip);
     pole.set(0.9, -1, -0.1).applyQuaternion(heading);
     reach(bone('UpperArmL'), bone('LowerArmL'), bone('WristL'), target, pole);
   }
@@ -234,10 +226,9 @@ export function createFigure(
     holder,
     /** Where the shown Weapon's muzzle is in the world, or false while none shows. */
     muzzle(out: Vector3): boolean {
-      const shown = guns.get(drawn);
-      if (!shown || !root.visible) return false;
+      if (!inHand || !carried.visible || !root.visible) return false;
       holder.updateWorldMatrix(true, false);
-      out.copy(shown.muzzle).applyMatrix4(holder.matrixWorld);
+      out.copy(inHand.muzzle).applyMatrix4(holder.matrixWorld);
       return true;
     },
     hide() {
@@ -312,12 +303,11 @@ export function createFigure(
       root.updateMatrixWorld(true);
       heading.setFromAxisAngle(UP, facing);
       held = modelName(p.weapon);
-      if (held !== drawn) {
-        const next = guns.get(held);
-        const last = guns.get(drawn);
-        if (last) last.mesh.visible = false;
-        if (next) next.mesh.visible = true;
-        drawn = held;
+      inHand = p.empty ? undefined : rack?.(WEAPONS[p.weapon]?.name ?? 'M4');
+      carried.visible = !!inHand;
+      if (inHand) {
+        carried.geometry = inHand.geometry;
+        carried.material = inHand.material;
       }
       if (fallen) return;
 
@@ -329,7 +319,7 @@ export function createFigure(
       }
       pitch('Torso', (p.pitch ?? 0) * 0.45 * aiming);
       pitch('Neck', 1.2 * prone);
-      if (p.weapon !== KNIFE) arms(p, prone);
+      if (p.weapon !== KNIFE && !p.empty) arms(p, prone);
     },
   };
 }
