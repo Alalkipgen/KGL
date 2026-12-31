@@ -95,3 +95,55 @@ describe('the touch look controls', () => {
     expect(Math.abs(turned(341) - 360)).toBeLessThan(1);
   });
 });
+
+describe('the REVIVE controls', () => {
+  beforeEach(() => {
+    vi.stubGlobal('window', new EventTarget());
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { createElement: element }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  function play() {
+    const button = element();
+    const controls = createControls(
+      element() as unknown as HTMLCanvasElement,
+      element() as unknown as HTMLElement,
+      () => {},
+    );
+    controls.addRevive(button as unknown as HTMLElement);
+    controls.enable(true);
+    const key = (type: string, code: string) =>
+      document.dispatchEvent(Object.assign(new Event(type), { code, repeat: false, altKey: false }));
+    const read = () => {
+      const intent = createIntent();
+      controls.read(intent);
+      return intent;
+    };
+    return { button, controls, key, read };
+  }
+
+  it.each(['KeyE', 'KeyF'])('holds REVIVE on %s, which does nothing else in reach of a squadmate', (code) => {
+    const { controls, key, read } = play();
+    key('keydown', code);
+    expect(read().actions).not.toBe(0);
+    key('keyup', code);
+    controls.setRevive(true);
+    key('keydown', code);
+    expect(read()).toMatchObject({ revive: true, actions: 0 });
+    expect(read().revive).toBe(true);
+    key('keyup', code);
+    expect(read().revive).toBe(false);
+  });
+
+  it('holds REVIVE while its button is touched, and lets go out of reach', () => {
+    const { button, controls, read } = play();
+    controls.setRevive(true);
+    pointer(button, 'pointerdown', 450, 300, 7);
+    expect(read().revive).toBe(true);
+    pointer(button, 'pointerup', 450, 300, 7);
+    expect(read().revive).toBe(false);
+    pointer(button, 'pointerdown', 450, 300, 8);
+    controls.setRevive(false);
+    expect(read().revive).toBe(false);
+  });
+});

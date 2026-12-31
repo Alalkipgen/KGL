@@ -25,8 +25,6 @@ const HD_FILE_LIMIT = 25 * 1024 * 1024;
 // BC7, and the rest are decoded to four. Shadow maps and HDR targets take the rest of the 250 MB that iPhone
 // Safari can be trusted with.
 const HD_TEXTURE_LIMIT = 215_000_000;
-// Of the character models' textures, only the one Playable Character chosen is on the GPU.
-const PLAYABLE = /\/(John|Peter|Samuel|DeDee)\.glb$/;
 // Of the Weapon models, only the last KEPT held keep their full textures on the GPU. The Bots' Weapons and
 // the throwables are copies of SMALL_TEXTURE pixels (src/render/hd/arsenal.ts).
 const KEPT = 3;
@@ -145,8 +143,8 @@ const largest = (those, count = 1) =>
   );
 const decoded =
   sum(hdFiles.filter((file) => /\.(ktx2|png|webp)$/.test(file)).map((file) => stored(read(file)))) +
-  sum(models.filter(({ file }) => !PLAYABLE.test(file) && !WEAPON.test(file)).map(({ bytes }) => bytes)) +
-  largest(models.filter(({ file }) => PLAYABLE.test(file))) +
+  // All four Playable Characters can be on the GPU at once: the player's and the Squad's.
+  sum(models.filter(({ file }) => !WEAPON.test(file)).map(({ bytes }) => bytes)) +
   largest(
     models.filter(({ file }) => WEAPON.test(file) && !THROWN.test(file)),
     KEPT,

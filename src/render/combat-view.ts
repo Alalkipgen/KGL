@@ -1,25 +1,35 @@
-/** Everything Wave Survival adds to the picture: Bots, effects and the Weapon in hand. */
+/** Everything Wave Survival adds to the picture: Bots, the Squad, effects and the Weapon in hand. */
 import { magnification, type Combat } from '../sim/combat';
 import type { CombatEvent } from '../sim/events';
 import type { Pose } from './poses';
 import { createBots, type BotFigures } from './bots';
 import type { BlobShadows } from './figure';
 import { createFx } from './fx';
+import { createSquadFigures, type SquadFigures } from './squad';
 import { createViewModel } from './viewmodel';
 
 export function createCombatView(shadows: BlobShadows) {
   let bots = createBots(shadows);
+  let squad = createSquadFigures(shadows);
   const fx = createFx();
   const viewModel = createViewModel();
   let zoom = 1;
   let listener: ((event: CombatEvent) => void) | undefined;
   return {
     get meshes() {
-      return [...bots.meshes, ...fx.meshes];
+      return [...bots.meshes, ...squad.meshes, ...fx.meshes];
     },
     /** Draws the Bots as HD 3D figures instead. Call before the view adds the meshes. */
     useBots(figures: BotFigures) {
       bots = figures;
+    },
+    /** The Classic Squad figures, which HD 3D draws with until its models are read. */
+    get squadFigures() {
+      return squad;
+    },
+    /** Draws the Squad as HD 3D figures instead. Call before the view adds the meshes. */
+    useSquad(figures: SquadFigures) {
+      squad = figures;
     },
     viewModel,
     fx,
@@ -43,6 +53,7 @@ export function createCombatView(shadows: BlobShadows) {
     /** Moves everything on by `seconds` and returns the magnification the camera should have now. */
     update(combat: Combat, seconds: number, eye: Pose, camera: Pose): number {
       bots.update(combat.bots, seconds, camera);
+      squad.update(combat.squad, seconds, camera);
       fx.update(combat, seconds, camera.x, camera.y, camera.z, camera.yaw);
       viewModel.update(combat.state, seconds, eye.x, eye.z);
       const aimed = magnification(combat.state);
@@ -55,6 +66,7 @@ export function createCombatView(shadows: BlobShadows) {
       zoom = 1;
       fx.reset();
       bots.update(combat.bots, 0);
+      squad.update(combat.squad, 0);
       fx.update(combat, 0, 0, 0, 0, 0);
       viewModel.hide();
     },

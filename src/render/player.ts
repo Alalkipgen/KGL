@@ -19,7 +19,7 @@ import {
 import { HAND_SKIN, HAND_SLEEVE, MODELS } from './viewmodel';
 
 /** Colours unlike any Bot's, so the player's own back is never taken for one. */
-const OUTFIT: Outfit = {
+export const OUTFIT: Outfit = {
   jacket: 0x2f7276,
   pants: 0x4e566a,
   boot: 0x4a3a2c,
@@ -43,7 +43,7 @@ const PACE = 3.6;
 const gun = (name: string): Part[] =>
   MODELS[name].parts.filter(([, , , , , , colour]) => colour !== HAND_SKIN && colour !== HAND_SLEEVE);
 
-const held = (name: string): Part[] =>
+export const held = (name: string): Part[] =>
   gun(name).map(([w, h, d, x, y, z, colour]) => [w, h, d, x + GRIP.x, y + GRIP.y, z + GRIP.z, colour]);
 
 /** The Weapon turned so that, with the body tipped flat, it points level along the ground. */

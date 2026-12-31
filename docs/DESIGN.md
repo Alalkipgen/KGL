@@ -53,6 +53,8 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
   beside the Minimap on short screens. A finger on Fire gives the look to a new drag, so claw grips
   can hold Fire and aim. Left Fire sits under the left forefinger when on. All pictures are our own
   drawings.
+- **REVIVE.** Beside a DOWN Squadmate, a Hold REVIVE button with its name appears low in the middle and fills
+  while held; E or F does the same with a keyboard, and does nothing else meanwhile.
 - **Free Look.** Hold the eye button and drag: the camera circles the player all the way round while the
   player keeps facing, walking and aiming the same way, so the Floating Joystick still works. It tips ±60°
   (*tune*), walls and the ground pull it in as ever, and the crosshair hides meanwhile. Letting go, firing,
@@ -144,6 +146,9 @@ or Credits is open, the page is hidden or the graphics context is lost. The Load
   while holstered and the stowed one says Draw. The backpack opens the picker with every Weapon, and the
   pick fills the slot in use. The round Scope button opens the Scopes. Hit marks, a red arc toward
   whoever hit, and an Enemy Airstrike warning with red rings on the ground.
+- **Squad.** A chip per Squadmate under the wave and score: name, health bar and, while DOWN, the seconds
+  left, or OUT once it bled out. A pulsing REVIVE marker with the countdown floats over each DOWN one, kept at
+  the screen's edge when it is out of view. Squadmates show on the Minimap.
 
 ## Visual style
 

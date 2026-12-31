@@ -1,0 +1,464 @@
+/**
+ * The Squad: the Playable Characters the player did not pick, fighting beside them in Wave Survival.
+ * Squadmates hold a loose formation off the player's flanks, out of the camera's way and the line of fire,
+ * take low cover, fire on Bots they see and never on the player. At no health one is DOWN until the player
+ * holds REVIVE beside it, or it bleeds out.
+ */
+import { distanceToSegment } from '../geo/segments';
+import type { WorldQuery } from '../world/world-query';
+import type { Bot, Wall } from './combat';
+import { EVENT, type CombatEvents } from './events';
+import type { createNav } from './nav';
+import { CROUCH_EYE, EYE_HEIGHT, type Actor } from './sim-loop';
+import { WEAPON, type Difficulty } from './weapons';
+
+export const OPERATORS = ['john', 'peter', 'samuel', 'dedee'] as const;
+export type OperatorId = (typeof OPERATORS)[number];
+/** The Playable Characters the player did not pick. */
+export const squadFor = (player: OperatorId): OperatorId[] => OPERATORS.filter((id) => id !== player);
+export const MAX_SQUAD = 3;
+export const MATE_HEALTH = 100;
+export const REVIVE_REACH = 2.8;
+export const REVIVE_SECONDS = 3;
+export const REVIVE_HEALTH = 60;
+/** Seconds a DOWN squadmate has before it bleeds out. */
+export const BLEED_SECONDS: Record<Difficulty, number> = { easy: 20, normal: 20, hard: 15 };
+
+const RADIUS = 0.4;
+/** Formation places, metres to the right of the player and ahead of them. */
+const SLOTS = [
+  [-2.8, -0.5],
+  [3.2, 0.6],
+  [-4.4, 2.2],
+] as const;
+/** A place behind a wall is pulled in towards the player by these shares. */
+const PULLS = [1, 0.65, 0.35] as const;
+/** Half the width, and the reach behind and ahead, of the strip kept clear for the camera and the aim. */
+const CLEAR = { side: 1.4, behind: 6, ahead: 5 };
+const ENGAGE = 32;
+const SHOT = { damage: 11, accuracy: 0.38, head: 0.08, burst: 3, gap: 0.12, rest: 1.5, react: 0.6 };
+/** Seconds unhurt before health comes back, and how much a second. */
+const REGEN = { after: 5, rate: 6 };
+/** Further than this from the player, a squadmate is brought back beside them. */
+const LEASH = 45;
+
+export interface Mate {
+  id: OperatorId;
+  /** Part of the fight: false in an unfilled place. */
+  active: boolean;
+  x: number;
+  z: number;
+  yaw: number;
+  health: number;
+  down: boolean;
+  /** Seconds of bleed-out left while DOWN. */
+  bleed: number;
+  /** Bled out: lies where it fell until the next wave. */
+  lost: boolean;
+  /** Seconds REVIVE has been held on it. */
+  revive: number;
+  crouched: boolean;
+  /** The Bot it fights, or −1. */
+  target: number;
+  /** Seconds it has had that Bot, to its next shot, and since it was last hit. */
+  seen: number;
+  cooldown: number;
+  calm: number;
+  burst: number;
+  /** Seconds left of its muzzle flash. */
+  flash: number;
+  look: number;
+  moving: boolean;
+  /** The road node it walks round a wall by, or −1. */
+  node: number;
+  /** A low-cover spot it holds, when `covered`, and seconds until it looks for one again. */
+  covered: boolean;
+  coverX: number;
+  coverZ: number;
+  covering: number;
+  since: number;
+  lastX: number;
+  lastZ: number;
+  /** Metres walked, for the leg swing. */
+  stride: number;
+}
+
+// prettier-ignore
+const blank = (id: OperatorId): Mate => ({
+  id, active: false, x: 0, z: 0, yaw: 0, health: MATE_HEALTH, down: false, bleed: 0, lost: false, revive: 0,
+  crouched: false, target: -1, seen: 0, cooldown: 0, calm: 0, burst: 0, flash: 0, look: 0, moving: false,
+  node: -1, covered: false, coverX: 0, coverZ: 0, covering: 0, since: 0, lastX: 0, lastZ: 0, stride: 0,
+});
+
+/** On its feet and in the fight. */
+export const standing = (mate: Mate) => mate.active && !mate.down && !mate.lost;
+export const eyeOf = (mate: Mate) => (mate.crouched ? CROUCH_EYE : EYE_HEIGHT);
+
+interface SquadDeps {
+  query: Pick<WorldQuery, 'moveCircle' | 'raycast' | 'isBlocked'>;
+  nav: ReturnType<typeof createNav>;
+  roads: { x: ArrayLike<number>; z: ArrayLike<number> };
+  random: () => number;
+  events: CombatEvents;
+  bots: readonly Bot[];
+  walls: readonly Wall[];
+  /** Where REVIVE count goes. */
+  tally: { revives: number };
+  screened: (ax: number, az: number, bx: number, bz: number) => boolean;
+  /** Whether a Bot sees (x, y, z), past walls, smoke and Shield Walls. */
+  inSight: (bot: Bot, x: number, y: number, z: number) => boolean;
+  /** A squadmate's bullet hits a Bot. */
+  hit: (bot: Bot, damage: number, head: boolean) => void;
+  /** A squadmate's shot is heard at (x, z). */
+  heard: (x: number, z: number) => void;
+}
+
+export function createSquad(deps: SquadDeps) {
+  const { query, nav, roads, random, events, bots, walls, tally, screened, inSight, hit, heard } = deps;
+  const mates: Mate[] = Array.from({ length: MAX_SQUAD }, () => blank('john'));
+  /** The way the formation faces. */
+  let formation = 0;
+  let bleedFor = BLEED_SECONDS.normal;
+  let bledOut: ((id: OperatorId) => void) | undefined;
+  const spot = { x: 0, z: 0 };
+
+  /** The formation place `i` in `spot`, pulled in where a wall is in the way. */
+  function slot(i: number, player: Actor) {
+    const [right, ahead] = SLOTS[i];
+    const fx = -Math.sin(formation);
+    const fz = -Math.cos(formation);
+    for (const pull of PULLS) {
+      const dx = (-fz * right + fx * ahead) * pull;
+      const dz = (fx * right + fz * ahead) * pull;
+      spot.x = player.x + dx;
+      spot.z = player.z + dz;
+      const reach = Math.hypot(dx, dz);
+      if (!query.isBlocked(spot.x, spot.z, RADIUS) && !query.raycast(player.x, 0.6, player.z, dx, 0, dz, reach))
+        return spot;
+    }
+    spot.x = player.x;
+    spot.z = player.z;
+    return spot;
+  }
+
+  function place(i: number, player: Actor) {
+    const mate = mates[i];
+    const at = slot(i, player);
+    mate.x = mate.lastX = at.x;
+    mate.z = mate.lastZ = at.z;
+    mate.yaw = player.yaw;
+    mate.node = -1;
+    mate.covered = mate.moving = false;
+    mate.covering = mate.since = 0;
+  }
+
+  /** Fills place `i` with `id`, fresh, beside the player. */
+  function join(i: number, id: OperatorId, player: Actor) {
+    Object.assign(mates[i], blank(id));
+    mates[i].active = true;
+    place(i, player);
+  }
+
+  /** Whether nothing solid lies between (x, y, z) and the Bot's chest. */
+  function sees(x: number, y: number, z: number, bot: Bot) {
+    const dx = bot.x - x;
+    const dz = bot.z - z;
+    return !query.raycast(x, y, z, dx, 1.2 - y, dz, Math.hypot(dx, 1.2 - y, dz)) && !screened(x, z, bot.x, bot.z);
+  }
+
+  /** The nearest Bot in sight, those shooting and the one already fought first. */
+  function pick(mate: Mate) {
+    let best = -1;
+    let score = Infinity;
+    for (let k = 0; k < bots.length; k++) {
+      const bot = bots[k];
+      if (!bot.alive) continue;
+      const away = Math.hypot(bot.x - mate.x, bot.z - mate.z);
+      const rank = away - (bot.visible ? 10 : 0) - (k === mate.target ? 4 : 0);
+      if (away > ENGAGE || rank >= score || !sees(mate.x, 1.55, mate.z, bot)) continue;
+      best = k;
+      score = rank;
+    }
+    return best;
+  }
+
+  /** Low cover at (x, z): a crouched body is hidden from the Bot, a standing one can still shoot it. */
+  function low(x: number, z: number, bot: Bot) {
+    const dx = bot.x - x;
+    const dz = bot.z - z;
+    return !!query.raycast(x, 0.8, z, dx, 0, dz, Math.min(2.5, Math.hypot(dx, dz))) && sees(x, 1.55, z, bot);
+  }
+
+  function takeCover(mate: Mate, i: number, player: Actor, bot: Bot) {
+    mate.covering = 1.5;
+    mate.covered = low(mate.x, mate.z, bot);
+    mate.coverX = mate.x;
+    mate.coverZ = mate.z;
+    if (mate.covered) return;
+    const at = slot(i, player);
+    for (let k = 0; k < 8; k++) {
+      const x = mate.x + Math.cos((k / 4) * Math.PI) * 2;
+      const z = mate.z + Math.sin((k / 4) * Math.PI) * 2;
+      if (Math.hypot(x - at.x, z - at.z) > 4 || query.isBlocked(x, z, RADIUS) || !low(x, z, bot)) continue;
+      mate.coverX = x;
+      mate.coverZ = z;
+      mate.covered = true;
+      mate.covering = 4;
+      return;
+    }
+  }
+
+  function walk(mate: Mate, i: number, player: Actor, dt: number) {
+    const fromPlayer = Math.hypot(mate.x - player.x, mate.z - player.z);
+    if (fromPlayer > LEASH) return place(i, player);
+    const at = slot(i, player);
+    let gx = at.x;
+    let gz = at.z;
+    mate.covering = Math.max(0, mate.covering - dt);
+    if (mate.covering && mate.covered && Math.hypot(mate.coverX - gx, mate.coverZ - gz) < 5) {
+      gx = mate.coverX;
+      gz = mate.coverZ;
+    } else mate.covered = false;
+    const away = Math.hypot(gx - mate.x, gz - mate.z);
+    mate.moving = away > (mate.moving ? 0.4 : mate.covered ? 0.3 : 1.6);
+    let mx = 0;
+    let mz = 0;
+    let speed = 0;
+    if (mate.moving) {
+      if (query.raycast(mate.x, 0.6, mate.z, gx - mate.x, 0, gz - mate.z, away)) {
+        // Round a wall by road, towards the player.
+        if (mate.node < 0) mate.node = nav.nearest(mate.x, mate.z);
+        else if (Math.hypot(roads.x[mate.node] - mate.x, roads.z[mate.node] - mate.z) < 0.9)
+          mate.node = nav.closer(mate.node);
+        gx = roads.x[mate.node];
+        gz = roads.z[mate.node];
+      } else mate.node = -1;
+      const length = Math.hypot(gx - mate.x, gz - mate.z) || 1;
+      mx = (gx - mate.x) / length;
+      mz = (gz - mate.z) / length;
+      speed = away > 8 ? 5.8 : away > 3.5 ? 4.2 : 2.6;
+    }
+    // Out of the strip behind and ahead of the player, so no one stands between the camera and the aim.
+    const fx = -Math.sin(player.yaw);
+    const fz = -Math.cos(player.yaw);
+    const ahead = (mate.x - player.x) * fx + (mate.z - player.z) * fz;
+    const side = (mate.z - player.z) * fx - (mate.x - player.x) * fz;
+    if (Math.abs(side) < CLEAR.side && ahead > -CLEAR.behind && ahead < CLEAR.ahead) {
+      const way = side < 0 || (!side && SLOTS[i][0] < 0) ? -1 : 1;
+      mx -= fz * way;
+      mz += fx * way;
+      speed = Math.max(speed, 3.5);
+    }
+    mate.since += dt;
+    const length = Math.hypot(mx, mz);
+    if (length < 1e-3) {
+      mate.since = 0;
+      mate.lastX = mate.x;
+      mate.lastZ = mate.z;
+      return;
+    }
+    const fromX = mate.x;
+    const fromZ = mate.z;
+    const step = (speed * dt) / length;
+    query.moveCircle(mate, mx * step, mz * step, RADIUS, mate);
+    for (let k = 0; k < walls.length; k++) {
+      const w = walls[k];
+      if (w.active && distanceToSegment(mate.x, mate.z, w.ax, w.az, w.bx, w.bz) < RADIUS + 0.1) {
+        mate.x = fromX;
+        mate.z = fromZ;
+      }
+    }
+    mate.stride += Math.hypot(mate.x - fromX, mate.z - fromZ);
+    if (mate.target < 0) mate.yaw = Math.atan2(-mx, -mz);
+    if (mate.since < 1.5) return;
+    // Held up: give up the cover or road it was after, and a long way off, come back to the player.
+    if (Math.hypot(mate.x - mate.lastX, mate.z - mate.lastZ) < 0.6) {
+      mate.node = -1;
+      mate.covered = false;
+      if (fromPlayer > 14) place(i, player);
+    }
+    mate.since = 0;
+    mate.lastX = mate.x;
+    mate.lastZ = mate.z;
+  }
+
+  function fire(mate: Mate, bot: Bot, dx: number, dz: number, away: number) {
+    const struck = random() < SHOT.accuracy * Math.min(1, 0.5 + 5 / away);
+    const gx = mate.x + (dx / away) * 0.6;
+    const gz = mate.z + (dz / away) * 0.6;
+    const wide = struck ? 0 : (random() - 0.5) * 2.4;
+    const tx = bot.x - (dz / away) * wide;
+    const tz = bot.z + (dx / away) * wide;
+    events.add(EVENT.allyShot, WEAPON.m4, gx, 1.35, gz, tx, struck ? 1.2 : 1.7, tz);
+    mate.flash = 0.06;
+    heard(mate.x, mate.z);
+    if (!struck) return;
+    const head = random() < SHOT.head;
+    hit(bot, SHOT.damage * (head ? 2 : 1), head);
+  }
+
+  function engage(mate: Mate, i: number, player: Actor, dt: number) {
+    const ducking = player.eye < EYE_HEIGHT - 0.3;
+    const bot = mate.target >= 0 ? bots[mate.target] : undefined;
+    mate.cooldown = Math.max(0, mate.cooldown - dt);
+    if (!bot?.alive) {
+      mate.target = -1;
+      mate.seen = mate.burst = 0;
+      mate.crouched = !mate.moving && ducking;
+      if (!mate.moving) mate.yaw = player.yaw;
+      return;
+    }
+    const dx = bot.x - mate.x;
+    const dz = bot.z - mate.z;
+    const away = Math.hypot(dx, dz) || 1e-6;
+    mate.yaw = Math.atan2(-dx, -dz);
+    mate.seen += dt;
+    if (!mate.burst && !mate.covering && !mate.moving) takeCover(mate, i, player, bot);
+    mate.crouched = !mate.moving && !mate.burst && (mate.covered || ducking);
+    if (mate.seen < SHOT.react || mate.cooldown) return;
+    if (!sees(mate.x, EYE_HEIGHT - 0.1, mate.z, bot)) {
+      mate.target = -1;
+      return;
+    }
+    mate.crouched = false;
+    if (!mate.burst) mate.burst = SHOT.burst;
+    mate.burst--;
+    mate.cooldown = mate.burst ? SHOT.gap : SHOT.rest + random();
+    fire(mate, bot, dx, dz, away);
+  }
+
+  function bleed(mate: Mate, i: number, held: boolean, dt: number) {
+    if (held) {
+      // The bleed-out waits while hands are on the wound.
+      mate.revive += dt;
+      if (mate.revive < REVIVE_SECONDS) return;
+      mate.down = false;
+      mate.health = REVIVE_HEALTH;
+      mate.revive = mate.bleed = mate.calm = 0;
+      tally.revives++;
+      events.add(EVENT.revived, i, mate.x, 1, mate.z);
+      return;
+    }
+    mate.revive = 0;
+    mate.bleed = Math.max(0, mate.bleed - dt);
+    if (mate.bleed) return;
+    mate.lost = true;
+    events.add(EVENT.bledOut, i, mate.x, 1, mate.z);
+    bledOut?.(mate.id);
+  }
+
+  return {
+    mates,
+    /** A new fight: `ids` join beside the player; `onBledOut` hears of each one that bleeds out. */
+    start(
+      difficulty: Difficulty,
+      ids: readonly OperatorId[],
+      player: Actor,
+      onBledOut?: (id: OperatorId) => void,
+    ) {
+      bleedFor = BLEED_SECONDS[difficulty];
+      bledOut = onBledOut;
+      formation = player.yaw;
+      for (let i = 0; i < MAX_SQUAD; i++) {
+        if (i < ids.length) join(i, ids[i], player);
+        else mates[i].active = false;
+      }
+    },
+    clear() {
+      bledOut = undefined;
+      for (const mate of mates) mate.active = false;
+    },
+    /** Adds `id` to the fight in progress; false when it is in already or there is no place. */
+    add(id: OperatorId, player: Actor): boolean {
+      if (mates.some((m) => m.active && m.id === id)) return false;
+      const i = mates.findIndex((m) => !m.active);
+      if (i < 0) return false;
+      join(i, id, player);
+      events.add(EVENT.joined, i, mates[i].x, 1, mates[i].z);
+      return true;
+    },
+    damage(i: number, amount: number) {
+      const mate = mates[i];
+      if (!standing(mate)) return;
+      mate.health = Math.max(0, mate.health - amount);
+      mate.calm = 0;
+      if (mate.health > 0) return;
+      mate.down = true;
+      mate.bleed = bleedFor;
+      mate.revive = 0;
+      mate.target = -1;
+      mate.crouched = mate.moving = false;
+      events.add(EVENT.down, i, mate.x, 1, mate.z);
+    },
+    /** Those standing get `amount` back, as the player does when a wave is cleared. */
+    heal(amount: number) {
+      for (const mate of mates) if (standing(mate)) mate.health = Math.min(MATE_HEALTH, mate.health + amount);
+    },
+    /** Those who bled out come back beside the player, as a new wave starts. */
+    rejoin(player: Actor) {
+      for (let i = 0; i < MAX_SQUAD; i++) {
+        const mate = mates[i];
+        if (!mate.active || !mate.lost) continue;
+        join(i, mate.id, player);
+        events.add(EVENT.joined, i, mate.x, 1, mate.z);
+      }
+    },
+    /**
+     * The squadmate a Bot fights instead of the player, or −1: one in its `sight`, clearly nearer than the
+     * player it sees at `away` metres. Every third Bot goes for the Squad even when it is a little further, so
+     * squadmates draw fire too.
+     */
+    prey(bot: Bot, away: number, sight: number) {
+      const weight = bots.indexOf(bot) % 3 === 1 ? 0.7 : 1.25;
+      let best = -1;
+      let near = away;
+      for (let i = 0; i < MAX_SQUAD; i++) {
+        const mate = mates[i];
+        if (!standing(mate)) continue;
+        const d = Math.hypot(mate.x - bot.x, mate.z - bot.z);
+        if (d > sight || d * weight >= near || !inSight(bot, mate.x, eyeOf(mate), mate.z)) continue;
+        best = i;
+        near = d * weight;
+      }
+      return best;
+    },
+    /**
+     * One Sim Loop step, `held` while REVIVE is held. Returns the DOWN squadmate within reach to revive, or
+     * −1.
+     */
+    step(player: Actor, held: boolean, dt: number): number {
+      // The formation turns after the player only past a little slack, so a glance moves no one.
+      const turn = Math.atan2(Math.sin(player.yaw - formation), Math.cos(player.yaw - formation));
+      if (Math.abs(turn) > 0.7) formation += Math.sign(turn) * Math.min(Math.abs(turn) - 0.7, 2 * dt);
+      let revivable = -1;
+      let near = REVIVE_REACH;
+      for (let i = 0; i < MAX_SQUAD; i++) {
+        const mate = mates[i];
+        if (!mate.active || !mate.down || mate.lost) continue;
+        const away = Math.hypot(mate.x - player.x, mate.z - player.z);
+        if (away > near) continue;
+        revivable = i;
+        near = away;
+      }
+      for (let i = 0; i < MAX_SQUAD; i++) {
+        const mate = mates[i];
+        if (!mate.active || mate.lost) continue;
+        if (mate.down) {
+          bleed(mate, i, held && i === revivable, dt);
+          continue;
+        }
+        mate.calm += dt;
+        mate.flash = Math.max(0, mate.flash - dt);
+        if (mate.calm > REGEN.after) mate.health = Math.min(MATE_HEALTH, mate.health + REGEN.rate * dt);
+        mate.look -= dt;
+        if (mate.look <= 0) {
+          mate.look = 0.25;
+          mate.target = pick(mate);
+        }
+        walk(mate, i, player, dt);
+        engage(mate, i, player, dt);
+      }
+      return revivable >= 0 && mates[revivable].down ? revivable : -1;
+    },
+  };
+}

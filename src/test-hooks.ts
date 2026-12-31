@@ -40,7 +40,12 @@ export interface TestHooks {
     nearest: { turn: number; away: number } | null;
     /** The camera is behind the player. */
     third: boolean;
+    /** The Squad, and how far each is from the player. */
+    squad: { id: string; health: number; down: boolean; lost: boolean; away: number }[];
+    revives: number;
   };
+  /** Puts the squadmate in place `i` DOWN and stands the player beside it, or leaves the player be. */
+  downMate: (i: number, beside: boolean) => void;
 }
 
 declare global {
@@ -125,7 +130,24 @@ export function installTestHooks(
         botsLeft: combat.botsLeft(),
         nearest,
         third: state.third,
+        squad: combat.squad
+          .filter((mate) => mate.active)
+          .map(({ id, health, down, lost, x: mx, z: mz }) => ({ id, health, down, lost, away: Math.hypot(mx - x, mz - z) })),
+        revives: state.revives,
       };
+    },
+    downMate: (i, beside) => {
+      const combat = walk.combat();
+      combat.damageSquadmate(i, 1000);
+      if (!beside) return;
+      const mate = combat.squad[i];
+      for (let k = 0; k < 8; k++) {
+        const x = mate.x + Math.cos((k / 4) * Math.PI) * 1.5;
+        const z = mate.z + Math.sin((k / 4) * Math.PI) * 1.5;
+        if (query.isBlocked(x, z, 0.5)) continue;
+        walk.stand({ x, y: 0, z, yaw: Math.atan2(x - mate.x, z - mate.z), pitch: 0 });
+        return;
+      }
     },
   };
 }

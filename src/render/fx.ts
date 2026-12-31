@@ -178,10 +178,11 @@ export function createFx() {
   }
 
   function event(e: CombatEvent) {
-    if (e.type === EVENT.shot || e.type === EVENT.enemyShot) {
+    if (e.type === EVENT.shot || e.type === EVENT.enemyShot || e.type === EVENT.allyShot) {
       const enemy = e.type === EVENT.enemyShot;
+      const mine = e.type === EVENT.shot;
       // Mortar and rocket shots have no tracer.
-      if (!enemy && WEAPONS[e.value].kind !== 'bullet') return;
+      if (mine && WEAPONS[e.value].kind !== 'bullet') return;
       const t = tracers[nextTracer++ % tracers.length];
       let dx = e.tx - e.x;
       let dy = e.ty - e.y;
@@ -191,10 +192,10 @@ export function createFx() {
       dy /= length;
       dz /= length;
       // In first person the player's bullets leave the gun, a little right of and below the eye.
-      const offset = !enemy && !third;
+      const offset = mine && !third;
       const right = offset ? 0.16 : 0;
       const ahead = offset ? Math.min(0.9, length) : 0;
-      const barrel = !enemy && muzzleAt?.(third, tip);
+      const barrel = mine && muzzleAt?.(third, tip);
       t.x = barrel ? tip.x : e.x - dz * right + dx * ahead;
       t.y = barrel ? tip.y : e.y + dy * ahead;
       t.z = barrel ? tip.z : e.z + dx * right + dz * ahead;
@@ -203,12 +204,12 @@ export function createFx() {
       t.tz = e.tz;
       t.enemy = enemy;
       t.life = 0.07;
-      if (!enemy && length < WEAPONS[e.value].range - 0.5) {
+      if (mine && length < WEAPONS[e.value].range - 0.5) {
         spark(e.tx, e.ty, e.tz, 0.07, IMPACT);
         puff(e.tx, e.ty, e.tz, 0.22);
       }
-      // Muzzle flashes of Bots, and of the player's own gun when it is in view.
-      if (enemy) muzzle(e.x, e.y, e.z, dx, dy, dz, 0.2);
+      // Muzzle flashes of Bots and the Squad, and of the player's own gun when it is in view.
+      if (!mine) muzzle(e.x, e.y, e.z, dx, dy, dz, 0.2);
       else if (third) muzzle(barrel ? tip.x : e.x, barrel ? tip.y : e.y, barrel ? tip.z : e.z, dx, dy, dz, 0.15);
     } else if (e.type === EVENT.hit) spark(e.x, e.y, e.z, 0.16, BLOOD);
     else if (e.type === EVENT.headshot) spark(e.x, e.y, e.z, 0.28, BLOOD);

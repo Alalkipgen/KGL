@@ -38,6 +38,7 @@ import { loadHdAssets, type HdAssets } from './assets';
 import { createCasters } from './casters';
 import { createCharacterModel, type CharacterModel } from './character';
 import { createCrowd } from './crowd';
+import { createHdSquad, type HdSquad } from './squad';
 import { lightFromSky } from './env';
 import { createFlash } from './flash';
 import { createGear } from './gear';
@@ -141,7 +142,7 @@ export async function enterHd(
   combat: CombatView,
   character: CharacterId,
   cover: readonly Cover[],
-): Promise<{ figure: CharacterModel; bots: BotFigures }> {
+): Promise<{ figure: CharacterModel; bots: BotFigures; squad: HdSquad }> {
   const loaders = createLoaders(view.renderer, view.anisotropy);
   const assets = await loadHdAssets(files, loaders);
   const arsenal = createArsenal(files, loaders);
@@ -161,12 +162,9 @@ export async function enterHd(
   const painted = new Map<string, Gun>([...standIns].map(([name, gun]) => [name, { ...gun, material: weaponMaterial }]));
   // The figure shoulders the Mortar's stand-in as it does the RPG.
   const rack: Rack = (name) => arsenal.hold(name) ?? painted.get(name === 'Mortar' ? 'RPG' : name);
-  const figure = createCharacterModel(
-    createSoldier(assets, rack),
-    (id) => loadModel(files, CHARACTERS.find((c) => c.id === id)!.file, loaders),
-    rack,
-    () => arsenal.hold('Mortar'),
-  );
+  const loadCharacter = (id: CharacterId) => loadModel(files, CHARACTERS.find((c) => c.id === id)!.file, loaders);
+  const figure = createCharacterModel(createSoldier(assets, rack), loadCharacter, rack, () => arsenal.hold('Mortar'));
+  const squad = createHdSquad(loadCharacter, painted.get('M4'), combat.squadFigures);
   await figure.choose(character);
   // Everything HD 3D draws at once is read; a Weapon or character asked for later comes from the cache.
   files.release();
@@ -276,5 +274,5 @@ export async function enterHd(
       },
     };
   });
-  return { figure, bots };
+  return { figure, bots, squad };
 }

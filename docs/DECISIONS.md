@@ -19,6 +19,15 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Battle modes.** Wave Survival on Easy, Normal or Hard, beside Free Walk. It ships while Walk-Test
   checks are still open, by the owner's call; the Exit Criteria still apply, during a full wave too.
   (2026-12-28)
+- **Squad.** The three Playable Characters the player did not pick fight beside them in Wave Survival, with no
+  friendly fire; Free Walk has none. A DOWN Squadmate bleeds out in 20 s (15 s on Hard) unless the player
+  holds REVIVE beside it for 3 s, which puts it back at 60 health; one that bled out rejoins at the next wave.
+  Their fire is light, so the player still has to fight. Why: the owner's call, a team to
+  fight with. (2026-12-31)
+- **Light Squadmates in HD 3D.** Each Squadmate is its Playable Character, but casts a round shadow instead of
+  a sun shadow, and the three rifles are the pack's simple one in one instanced call. Why: with sun shadows
+  and three owner rifles a fight passed 500k triangles and 60 draw calls; the maps, shadow map and render
+  size stay as they were. (2026-12-31)
 - **Fuller streets.** Up to 24 Bots at once, spaced 20 m apart where the roads allow, with up to 10, 14 or
   20 alive on Easy, Normal or Hard; only the 6 nearest cast a real shadow in HD 3D, and Bots farther than 20 m
   carry the pack's simple rifle there. Why: the owner wants the streets to feel fuller, and 20 alive with every
@@ -169,7 +178,8 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Texture budget raised for the characters.** From 150 to 175 MB decoded: the chosen Playable Character
   and the three Bot Variants each keep 1024 px colour, normal and roughness maps, about 17 MB apiece; only
   one Playable Character is on the GPU at a time. Why: the owner wants their full detail; halving the maps
-  would save about 50 MB if an iPhone runs short. (2026-12-30)
+  would save about 50 MB if an iPhone runs short. (2026-12-30) Since then the Squad keeps all four Playable
+  Characters on the GPU, within the 215 MB limit. (2026-12-31)
 - **The owner's Weapon Models.** HD 3D shows the Weapon and throwable models the owner made with Tripo3D,
   not CC0, cut by the HD Pack Builder to about 2,500 triangles for side arms and the knife, 5,000 for long
   Weapons and 1,400 for throwables, with 1024 px textures on firearms and 512 px on throwables. A model
@@ -288,8 +298,8 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Walk-Test Milestone first,** as four branches: `work/scaffold-pwa` → `work/tamu-world-pack` →
   `work/tamu-render-pack` → `work/player-controls-collision`, then the real-phone Walk-Test Exit Criteria.
   (2026-12-28)
-- **Combat Milestone = Wave Survival:** solo vs Bots spawning on Road Graph nodes 35–120 m from the player;
-  no Ally AI. (2026-12-28)
+- **Combat Milestone = Wave Survival:** the player and their Squad vs Bots spawning on Road Graph nodes
+  35–120 m from the player. The Squad supersedes the earlier "no Ally AI". (2026-12-28, 2026-12-31)
 - **Expansion Milestone later:** Story Missions (3–5 JSON missions with Radio Text, no 3D cutscenes) and
   optional Room Code Multiplayer on Cloudflare Durable Objects over WebSockets. Why not WebRTC
   peer-to-peer: Myanmar 4G is behind carrier-grade NAT, so direct connections fail without a relay
@@ -315,5 +325,5 @@ Terrain and elevation; enterable buildings or roofs; chunk streaming;
 Draco geometry, or quantised geometry outside the HD Pack; logarithmic depth; shadows, PBR or real-time lights outside HD 3D;
 `three-mesh-bvh`;
 navmesh; an ECS framework; dynamic resolution; a CDN console such as eruda; an IndexedDB logger;
-telemetry, analytics or accounts; Ally AI; 3D cutscenes; WebRTC peer-to-peer; Lighthouse PWA audits
+telemetry, analytics or accounts; 3D cutscenes; WebRTC peer-to-peer; Lighthouse PWA audits
 (removed from Lighthouse). (2026-12-28)

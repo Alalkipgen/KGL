@@ -56,6 +56,13 @@ export interface Upgrade {
   };
 }
 
+/** A point on the screen in percent from its top left, or `behind` the camera. */
+export interface ScreenPoint {
+  x: number;
+  y: number;
+  behind: boolean;
+}
+
 export interface RenderStats {
   calls: number;
   triangles: number;
@@ -136,6 +143,7 @@ export function createView(canvas: HTMLCanvasElement, antialias: boolean) {
   const camera = new PerspectiveCamera(60, 1, NEAR, FOG_END);
   camera.rotation.order = 'YXZ';
   const forward = new Vector3();
+  const spot = new Vector3();
   const chunkMeshes: Mesh[] = [];
   const groundMeshes: Mesh[] = [];
   let upgraded: Upgrade | undefined;
@@ -246,6 +254,22 @@ export function createView(canvas: HTMLCanvasElement, antialias: boolean) {
     },
     /** Three.js's own draw call and triangle counters of the last frame, without a new object. */
     drawn: () => renderer.info.render,
+    /** Where (x, y, z) shows on the screen, written into `out`. */
+    project(x: number, y: number, z: number, out: ScreenPoint): ScreenPoint {
+      camera.updateMatrixWorld();
+      spot.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+      out.behind = spot.z > -NEAR;
+      // Behind the camera only the side it is on counts.
+      if (out.behind) {
+        out.x = spot.x < 0 ? 0 : 100;
+        out.y = 100;
+        return out;
+      }
+      spot.applyMatrix4(camera.projectionMatrix);
+      out.x = (spot.x + 1) * 50;
+      out.y = (1 - spot.y) * 50;
+      return out;
+    },
     /** Writes the eye position and the unit view direction, for the Look Probe. */
     aim(out: { x: number; y: number; z: number; dx: number; dy: number; dz: number }) {
       camera.getWorldDirection(forward);

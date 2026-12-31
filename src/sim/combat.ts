@@ -1,7 +1,7 @@
 /**
  * Wave Survival: the player's Weapons, throwables and gear, waves of Bots, loot and streak rewards,
  * stepped by the Sim Loop. Shots and sight go through WorldQuery, Bots patrol and hunt on the Road Graph,
- * and everything lives in fixed pools.
+ * the Squad fights beside the player, and everything lives in fixed pools.
  */
 import { distanceToSegment, segmentsCross } from '../geo/segments';
 import { HIT_TRUNK } from '../world/format';
@@ -12,6 +12,7 @@ import { createEvents, EVENT } from './events';
 import { ACTION, type Intent } from './intent';
 import { createNav } from './nav';
 import { CROUCH_EYE, EYE_HEIGHT, LEAN, MAX_PITCH, PRONE_EYE, type Actor } from './sim-loop';
+import { createSquad, eyeOf, MAX_SQUAD, standing, type OperatorId } from './squad';
 import {
   AIRSTRIKE,
   ARMOR,
@@ -139,6 +140,8 @@ export interface Bot {
   flash: number;
   /** Past the end of its road path, walking the last stretch straight to the player. */
   homing: boolean;
+  /** The squadmate it fights, or −1 for the player. */
+  prey: number;
 }
 
 export type ProjectileKind = 'frag' | 'molotov' | 'smoke' | 'rocket' | 'shell';
@@ -244,7 +247,7 @@ export function createCombat(
   const bots = pool<Bot>(MAX_BOTS, () => ({
     x: 0, z: 0, yaw: 0, kind: 0, variant: 'sac', health: 0, alive: false, dying: -1, node: 0, from: -1, mode: 'patrol',
     alertTimer: 0, pause: 0, lastX: 0, lastZ: 0, since: 0, seen: 0, visible: false, look: 0, cooldown: 0,
-    side: 1, stride: 0, flash: 0, homing: false,
+    side: 1, stride: 0, flash: 0, homing: false, prey: -1,
   }));
   // prettier-ignore
   const projectiles = pool<Projectile>(MAX_PROJECTILES, () => ({
@@ -269,6 +272,11 @@ export function createCombat(
     wave: 0,
     score: 0,
     kills: 0,
+    /** Bots the Squad has killed, and squadmates the player has revived. */
+    squadKills: 0,
+    revives: 0,
+    /** The DOWN squadmate within reach to revive, or −1. */
+    revivable: -1,
     health: PLAYER_HEALTH,
     armor: 0,
     weapon: WEAPON.m4 as number,
@@ -345,6 +353,21 @@ export function createCombat(
 
   /** Scoping looks through the eyes, whatever the camera did last frame. */
   const behind = () => state.third && !state.scoped;
+
+  const squad = createSquad({
+    query,
+    nav,
+    roads,
+    random,
+    events,
+    bots,
+    walls,
+    tally: state,
+    screened,
+    inSight,
+    hit: (bot, damage, head) => hurtBot(bot, damage, head, false, true),
+    heard: (x, z) => noise(x, z, HEARING),
+  });
 
   const botsLeft = () => {
     let left = state.total - state.sent;
@@ -576,19 +599,24 @@ export function createCombat(
     }
   }
 
-  function hurtBot(bot: Bot, damage: number, head: boolean, quiet = false) {
+  /** `ally`: a squadmate's bullet, which earns the player no hit mark, score or streak. */
+  function hurtBot(bot: Bot, damage: number, head: boolean, quiet = false, ally = false) {
     if (!bot.alive) return;
     alert(bot, true);
     bot.health -= damage;
     bot.seen = Math.max(bot.seen, level.reaction * 0.5);
-    if (!quiet) events.add(head ? EVENT.headshot : EVENT.hit, damage, bot.x, head ? 1.7 : CHEST, bot.z);
+    if (!quiet && !ally) events.add(head ? EVENT.headshot : EVENT.hit, damage, bot.x, head ? 1.7 : CHEST, bot.z);
     if (bot.health > 0) return;
     bot.alive = false;
     bot.dying = 0;
-    state.kills++;
-    state.score += (head ? 150 : 100) + bot.kind * 50;
-    events.add(EVENT.kill, head ? 1 : 0, bot.x, CHEST, bot.z);
+    if (ally) state.squadKills++;
+    else {
+      state.kills++;
+      state.score += (head ? 150 : 100) + bot.kind * 50;
+    }
+    events.add(EVENT.kill, ally ? 2 : head ? 1 : 0, bot.x, CHEST, bot.z);
     drop(bot.x, bot.z);
+    if (ally) return;
     state.streak++;
     if (state.streak % STREAK.strike === 0) {
       state.strikes++;
@@ -641,6 +669,13 @@ export function createCombat(
     for (let i = 0; i < MAX_WALLS; i++) {
       const w = walls[i];
       if (w.active && distanceToSegment(x, z, w.ax, w.az, w.bx, w.bz) < blast * 0.6) hurtWall(w, damage * 2);
+    }
+    // Enemy shells hurt the Squad too; the player's own blasts never do.
+    for (let i = 0; enemy && i < MAX_SQUAD; i++) {
+      const mate = squad.mates[i];
+      if (!standing(mate)) continue;
+      const flat = Math.hypot(mate.x - x, mate.z - z);
+      if (flat < blast && reaches(mate.x, mate.z, flat)) squad.damage(i, damage * 0.5 * (1 - (0.6 * flat) / blast));
     }
     const own = Math.hypot(player.x - x, player.z - z);
     // Smoke and shields do not stop shells from above; walls of buildings still do.
@@ -1027,7 +1062,9 @@ export function createCombat(
     // Without Aim Assist the crosshair reports a Bot only for Auto Fire, which shoots exactly along it.
     if (!state.aimAssist && !state.autoFire) state.onTarget = false;
     const auto = state.autoFire && state.onTarget && (!weapon.bolt || state.scoped);
-    if ((intent.fire || queued.fire || auto) && !cooldown && !state.reloading && !state.healing)
+    // Holding REVIVE keeps the hands on the wound.
+    const busy = intent.revive && state.revivable >= 0;
+    if ((intent.fire || queued.fire || auto) && !busy && !cooldown && !state.reloading && !state.healing)
       fire(player, target);
     consume();
   }
@@ -1093,6 +1130,7 @@ export function createCombat(
     bot.mode = 'patrol';
     bot.alertTimer = bot.pause = bot.since = bot.seen = bot.stride = bot.flash = bot.look = 0;
     bot.visible = bot.homing = false;
+    bot.prey = -1;
     bot.cooldown = level.interval;
     bot.yaw = Math.atan2(bot.x - roads.x[bot.node], bot.z - roads.z[bot.node]);
   }
@@ -1157,19 +1195,26 @@ export function createCombat(
       bot.pause = PAUSE.least + random() * (PAUSE.most - PAUSE.least);
   }
 
-  function shoot(bot: Bot, player: Actor, dx: number, dz: number, away: number) {
+  /** Shoots at the player, or at the squadmate in place `mate`. */
+  function shoot(bot: Bot, player: Actor, mate: number, dx: number, dz: number, away: number) {
     const kind = BOT_KINDS[bot.kind];
+    const prey = mate >= 0 ? squad.mates[mate] : null;
     bot.cooldown = level.interval * kind.interval * (0.75 + random() * 0.5);
     bot.flash = 0.06;
     const far = bot.kind === 3 ? Math.min(1, 0.6 + 12 / away) : Math.min(1, 0.45 + 5.5 / away);
     const low = state.prone ? 0.55 : state.crouched ? 0.75 : rise ? 0.8 : 1;
-    // Peeking shows less of the body.
-    const exposed = low * (sprinting ? 0.75 : 1) * (Math.abs(player.lean) > 0.2 ? 0.8 : 1);
+    // Peeking shows less of the body; a squadmate moves about and is harder still to hit.
+    const exposed = prey
+      ? prey.crouched
+        ? 0.55
+        : 0.8
+      : low * (sprinting ? 0.75 : 1) * (Math.abs(player.lean) > 0.2 ? 0.8 : 1);
     const hit = random() < level.accuracy * kind.accuracy * far * exposed;
     const gx = bot.x + (dx / away) * 0.6;
     const gz = bot.z + (dz / away) * 0.6;
-    const at = headOf(player);
-    // Shield walls take the bullets meant for the player.
+    const at = prey ?? headOf(player);
+    const eye = prey ? eyeOf(prey) : player.eye;
+    // Shield walls take the bullets meant for the player or the Squad.
     for (let i = 0; i < MAX_WALLS; i++) {
       const w = walls[i];
       if (w.active && segmentsCross(gx, gz, at.x, at.z, w.ax, w.az, w.bx, w.bz)) {
@@ -1182,31 +1227,49 @@ export function createCombat(
     const wide = hit ? 0 : (random() - 0.5) * 2.4;
     const tx = at.x - (dz / away) * wide;
     const tz = at.z + (dx / away) * wide;
-    events.add(EVENT.enemyShot, bot.kind, gx, 1.35, gz, tx, hit ? player.eye - 0.35 : player.eye + 0.2, tz);
-    if (hit) hurtPlayer(level.damage * kind.damage, bot.x, bot.z);
+    events.add(EVENT.enemyShot, bot.kind, gx, 1.35, gz, tx, hit ? eye - 0.35 : eye + 0.2, tz);
+    if (!hit) return;
+    if (prey) squad.damage(mate, level.damage * kind.damage);
+    else hurtPlayer(level.damage * kind.damage, bot.x, bot.z);
   }
 
-  /** No wall, smoke or Shield Wall between the Bot's eyes and the player's head. */
-  function inSight(bot: Bot, player: Actor): boolean {
+  /** No wall, smoke or Shield Wall between the Bot's eyes and a head at (x, y, z). */
+  function inSight(bot: Bot, x: number, y: number, z: number): boolean {
+    const flat = Math.hypot(x - bot.x, z - bot.z);
+    return !query.raycast(bot.x, 1.5, bot.z, x - bot.x, y - 1.5, z - bot.z, flat) && !screened(bot.x, bot.z, x, z);
+  }
+
+  /** Whether the Bot sees the one it fights: a squadmate, or the player's head. */
+  function seesPrey(bot: Bot, player: Actor): boolean {
+    if (bot.prey >= 0) {
+      const mate = squad.mates[bot.prey];
+      return inSight(bot, mate.x, eyeOf(mate), mate.z);
+    }
     const at = headOf(player);
-    const flat = Math.hypot(at.x - bot.x, at.z - bot.z);
-    return (
-      !query.raycast(bot.x, 1.5, bot.z, at.x - bot.x, player.eye - 1.5, at.z - bot.z, flat) &&
-      !screened(bot.x, bot.z, at.x, at.z)
-    );
+    return inSight(bot, at.x, player.eye, at.z);
   }
 
   function think(bot: Bot, player: Actor, dt: number) {
     const kind = BOT_KINDS[bot.kind];
-    const dx = player.x - bot.x;
-    const dz = player.z - bot.z;
-    const away = Math.hypot(dx, dz) || 1e-6;
+    if (bot.prey >= 0 && !standing(squad.mates[bot.prey])) {
+      bot.prey = -1;
+      bot.visible = false;
+    }
     bot.look -= dt;
     if (bot.look <= 0) {
       bot.look = 0.2 + random() * 0.1;
-      bot.visible = away < kind.sight && inSight(bot, player);
+      const near = Math.hypot(player.x - bot.x, player.z - bot.z);
+      bot.prey = -1;
+      bot.visible = near < kind.sight && seesPrey(bot, player);
+      bot.prey = squad.prey(bot, bot.visible ? near : Infinity, kind.sight);
+      if (bot.prey >= 0) bot.visible = true;
       if (bot.visible) alert(bot, true);
     }
+    // It fights the one it sees, and hunts the player.
+    const at = bot.prey >= 0 ? squad.mates[bot.prey] : player;
+    const dx = at.x - bot.x;
+    const dz = at.z - bot.z;
+    const away = Math.hypot(dx, dz) || 1e-6;
     bot.seen = bot.visible ? bot.seen + dt : Math.max(0, bot.seen - dt);
     if (bot.mode === 'alert') {
       if (bot.visible || away <= LOST_AWAY) bot.alertTimer = LOST_SECONDS;
@@ -1249,8 +1312,8 @@ export function createCombat(
         bot.node = next;
       }
       const straight = bot.visible || bot.homing;
-      const tx = straight ? player.x : roads.x[bot.node];
-      const tz = straight ? player.z : roads.z[bot.node];
+      const tx = straight ? at.x : roads.x[bot.node];
+      const tz = straight ? at.z : roads.z[bot.node];
       const length = Math.hypot(tx - bot.x, tz - bot.z) || 1;
       mx = (tx - bot.x) / length;
       mz = (tz - bot.z) / length;
@@ -1299,7 +1362,7 @@ export function createCombat(
     const reaction = level.reaction * (bot.kind === 3 ? 1.8 : 1);
     if (bot.visible && bot.seen >= reaction && bot.cooldown <= 0) {
       // The last look may be a moment old: cover or smoke since then holds the shot.
-      if (inSight(bot, player)) shoot(bot, player, dx, dz, away);
+      if (seesPrey(bot, player)) shoot(bot, player, bot.prey, dx, dz, away);
       else bot.visible = false;
     }
   }
@@ -1468,7 +1531,8 @@ export function createCombat(
     events.add(EVENT.incoming, RAID.warning, call.x, 0, call.z);
   }
 
-  function startWave() {
+  function startWave(player: Actor) {
+    squad.rejoin(player);
     state.wave++;
     state.total = level.bots + level.more * (state.wave - 1);
     state.sent = 0;
@@ -1494,6 +1558,8 @@ export function createCombat(
       bot.dying = -1;
     }
     for (const list of [projectiles, zones, walls, pickups]) for (const item of list) item.active = false;
+    squad.clear();
+    state.revivable = -1;
     events.clear();
     queued.fire = false;
     queued.actions = 0;
@@ -1515,17 +1581,35 @@ export function createCombat(
     pickups,
     events,
     botsLeft,
-    start(difficulty: Difficulty) {
+    squad: squad.mates,
+    /**
+     * A new battle. `options.squad` joins beside the player at `options.around`; `onBledOut` hears of each
+     * squadmate that bleeds out.
+     */
+    start(
+      difficulty: Difficulty,
+      options?: { squad: readonly OperatorId[]; around: Actor; onBledOut?: (id: OperatorId) => void },
+    ) {
       level = LEVELS[difficulty];
       clear();
       state.difficulty = difficulty;
       state.wave = state.score = state.kills = state.total = state.sent = state.throwKind = 0;
+      state.squadKills = state.revives = 0;
       state.health = PLAYER_HEALTH;
       state.weapon = WEAPON.m4;
       state.previous = WEAPON.pistol;
       restock();
       state.status = 'break';
       state.pause = FIRST_BREAK;
+      if (options) squad.start(difficulty, options.squad, options.around, options.onBledOut);
+    },
+    /** Brings `id` into the battle beside the player; false when it is in already or there is no place. */
+    addSquadmate(id: OperatorId, around: Actor): boolean {
+      return state.status !== 'off' && state.status !== 'over' && squad.add(id, around);
+    },
+    /** Damage to the squadmate in place `i`, as Bot fire and enemy shells do. */
+    damageSquadmate(i: number, amount: number) {
+      squad.damage(i, amount);
     },
     stop() {
       clear();
@@ -1556,6 +1640,7 @@ export function createCombat(
         nav.target(player.x, player.z);
         recycle(player);
       }
+      state.revivable = squad.step(player, intent.revive, dt);
       weapons(player, intent, dt);
       for (let i = 0; i < MAX_PROJECTILES; i++) if (projectiles[i].active) fly(projectiles[i], player, dt);
       areas(player, dt);
@@ -1580,7 +1665,7 @@ export function createCombat(
         state.health = Math.min(PLAYER_HEALTH, state.health + level.regen * dt);
       if (state.status === 'break') {
         state.pause -= dt;
-        if (state.pause <= 0) startWave();
+        if (state.pause <= 0) startWave(player);
         return;
       }
       spawnIn -= dt;
@@ -1593,6 +1678,7 @@ export function createCombat(
         state.pause = BREAK_SECONDS;
         state.score += 500 * state.wave;
         state.health = Math.min(PLAYER_HEALTH, state.health + 40);
+        squad.heal(40);
         restock();
         events.add(EVENT.cleared, state.wave);
       }

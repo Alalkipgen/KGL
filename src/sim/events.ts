@@ -22,6 +22,12 @@ export const EVENT = {
   smoke: 19,
   burn: 20,
   incoming: 21,
+  /** A squadmate's shot, and the Squad's own news: the value is its place in the Squad. */
+  allyShot: 22,
+  down: 23,
+  revived: 24,
+  bledOut: 25,
+  joined: 26,
 } as const;
 
 export type EventType = (typeof EVENT)[keyof typeof EVENT];

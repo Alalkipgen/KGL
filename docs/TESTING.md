@@ -22,6 +22,8 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
 
 ### `check`
 
+Type check, lint and unit tests; locally, `npm run check`.
+
 - Projection: the test vectors in ARCHITECTURE.md › Coordinates and winding, both directions, ±0.01 m.
 - Winding: `signedAreaXZ` sign for known rings; roof normal +Y; wall normal (−dz, dx).
 - **Collision Fuzz** (Node, no GPU): 10k random `moveCircle` calls over the real World Pack with seed 1,
@@ -30,6 +32,9 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
   first.
 - Wave Survival on a made-up road with a seeded random: spawns away from Neutral Sites, ammo, reload and
   kills, Auto Fire, Scopes, Shield Wall, Enemy Airstrikes never near a Neutral Site, Bot paths.
+- Squad: the other three join, follow out of the camera's way and aim, fire on Bots they see and never on the
+  player, draw some Bot fire, go DOWN, are revived by holding REVIVE, bleed out sooner on Hard and rejoin at
+  the next wave.
 - Sim Loop speeds, step limit and wall sliding, the Floating Joystick curve, and the Bench Walk loop: on a
   made-up street grid, then 90 s through the real World Pack without ever entering a wall.
 - Map Builder rules on small hand-made maps: footprint cleaning, alignment, unions and gap bridges, water
@@ -71,6 +76,8 @@ Jobs run on every push and pull request (`.github/workflows/ci.yml`); `deploy` o
   with what is held). `?bench=1&benchSeconds=2` shortens the Bench Walk, only with `?e2e=1`.
 - Wave Survival: a battle starts, Bots arrive within budget, Fire spends ammunition, a Scope is chosen and
   Menu goes back. Button Layout: a button is dragged, a finger grip applied, and both survive a reload.
+- Squad: a battle starts with the other three; holding the Revive button, or E, brings a DOWN Squadmate back,
+  and the next battle after Menu starts with everyone on their feet.
 - Also: Tap to Start, budgets, the Look Probe line, Pixel Cap on a high-density screen, Back Guard, Esc,
   Credits Screen, the World Pack loading with every Spawn Point free, the error screen when a pack is
   missing, and the Bench Walk down to its result card.
