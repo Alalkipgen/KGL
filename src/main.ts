@@ -15,6 +15,7 @@ import {
 import { createCombatView } from './render/combat-view';
 import { coverMesh } from './render/cover-shapes';
 import { createBlobShadows } from './render/figure';
+import type { HdSquad } from './render/hd/squad';
 import { LENS, lobbyAspect, lobbyCamera, lobbyFigure } from './render/lobby';
 import { createLoop } from './render/loop';
 import { createPlayerModel, type PlayerModel } from './render/player';
@@ -28,6 +29,7 @@ import { EVENT, type CombatEvent } from './sim/events';
 import { clearIntent, createIntent } from './sim/intent';
 import { createAutoWalk, planRoute } from './sim/route';
 import { createSim, STEP, type Sim } from './sim/sim-loop';
+import { MAX_SQUAD, squadFor } from './sim/squad';
 import { WEAPONS } from './sim/weapons';
 import { installTestHooks } from './test-hooks';
 import { createAudio } from './ui/audio';
@@ -89,8 +91,9 @@ function run(view: View) {
   let mode: Mode = 'walk';
   let fallen = 0;
   // Soft shadows under the player and the Bots, one instanced mesh for all.
-  const shadows = createBlobShadows(MAX_BOTS + 1);
+  const shadows = createBlobShadows(MAX_BOTS + 1 + MAX_SQUAD);
   const combatView = createCombatView(shadows);
+  let hdSquad: HdSquad | undefined;
   let figure: PlayerModel = createPlayerModel(shadows);
   let raised = 0;
   /** A shot since the last frame, for the figure's recoil. */
@@ -217,6 +220,7 @@ function run(view: View) {
     view.setZoom(zoom);
     controls.setZoom(zoom);
     hud.update(combat, sim.player, seconds, rig);
+    controls.setRevive(combat.state.status !== 'over' && combat.state.revivable >= 0);
   };
 
   const loop = createLoop((elapsed) => {
@@ -276,6 +280,7 @@ function run(view: View) {
     hud.show(false);
     view.setZoom(1);
     controls.setZoom(1);
+    controls.setRevive(false);
   };
   /** A battle or a walk from the Spawn Point, chosen on the start or Game Over Screen. */
   const begin = (chosen: Mode) => {
@@ -287,7 +292,7 @@ function run(view: View) {
     if (!bench) sim.place(origin);
     rig?.reset();
     if (chosen !== 'walk') {
-      combat.start(chosen);
+      combat.start(chosen, { squad: squadFor(settings.character), around: sim.player });
       combatView.reset();
       hud.reset();
     }
@@ -327,6 +332,8 @@ function run(view: View) {
     chooseSight: controls.chooseSight,
     addFire: controls.addFire,
     addFreeLook: controls.addFreeLook,
+    addRevive: controls.addRevive,
+    project: view.project,
   });
   const base = import.meta.env.BASE_URL;
   const hdPack = createHdPack(base);
@@ -443,11 +450,16 @@ function run(view: View) {
       const { enterHd } = await import('./render/hd/hd');
       const hd = await enterHd(view, loaded, files, swaps, combatView, settings.character, cover);
       figure = hd.figure;
+      hdSquad = hd.squad;
+      combatView.useSquad(hdSquad);
+      // Read behind the Home Lobby, so the Squad is ready by the time a battle starts.
+      hdSquad.prepare(squadFor(settings.character));
       // Without the models there is only the soldier, so nothing to choose.
       if (CHARACTERS.some(({ file }) => files.has(file))) {
         screens.showCharacters(settings.character, (id: CharacterId) => {
           settings.character = id;
           save(settings);
+          hdSquad?.prepare(squadFor(id));
           void hd.figure.choose(id).then(() => {
             if (sim && !playing) redraw();
           });

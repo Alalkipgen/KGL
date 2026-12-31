@@ -421,6 +421,59 @@ test('a battle sends Bots in, and the player fires, changes Scope and goes back 
   expect(errors).toEqual([]);
 });
 
+test('the Squad comes along, and holding REVIVE brings a DOWN squadmate back', async ({ page }) => {
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
+  // The frame loop is held, so only these sim steps run.
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+  });
+  await startMode(page, 'Easy');
+  await step(page, 30);
+  const squad = (await battle(page)).squad;
+  expect(squad.map((m) => m.id)).toEqual(['peter', 'samuel', 'dedee']);
+  await expect(page.locator('.hud-mate')).toHaveCount(3);
+  await expect(page.locator('.hud-mate').first()).toContainText('Peter');
+  const stats = await page.evaluate(() => window.__kgl!.stats());
+  expect(stats.calls).toBeLessThanOrEqual(25);
+  expect(stats.triangles).toBeLessThanOrEqual(200_000);
+
+  const revive = page.getByRole('button', { name: /Hold REVIVE/ });
+  await page.evaluate(() => window.__kgl!.downMate(0, true));
+  await step(page, 1);
+  await expect(page.locator('.hud-mate').first()).toContainText('DOWN');
+  await expect(page.locator('.hud-down:visible')).toHaveCount(1);
+  await expect(revive).toContainText('Peter');
+  await page.keyboard.down('KeyE');
+  await step(page, 200);
+  await page.keyboard.up('KeyE');
+  expect((await battle(page)).squad[0]).toMatchObject({ down: false, lost: false });
+  await expect(revive).toBeHidden();
+
+  await page.evaluate(() => window.__kgl!.downMate(1, true));
+  await step(page, 1);
+  const box = (await revive.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await step(page, 200);
+  await page.mouse.up();
+  const after = await battle(page);
+  expect(after.squad[1].down).toBe(false);
+  expect(after.revives).toBe(2);
+
+  // Back through the menu, the next battle starts with everyone on their feet.
+  await page.evaluate(() => window.__kgl!.downMate(2, false));
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await page.getByRole('button', { name: 'Menu' }).tap();
+  await startMode(page, 'Hard');
+  await step(page, 1);
+  const fresh = await battle(page);
+  expect(fresh.squad.every((m) => !m.down && m.health === 100)).toBe(true);
+  expect(fresh.revives).toBe(0);
+  await expect(page.locator('.hud-down:visible')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('buttons move where the player drags them, take finger grips, and stay there', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page, `${server.url}/?e2e=1&hd=0`);

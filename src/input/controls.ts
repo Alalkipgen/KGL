@@ -1,8 +1,9 @@
 /**
  * Touch, mouse, keyboard and gyroscope into one Intent. A pointer's role is fixed where it lands: the
  * Floating Joystick on the left, Look Drag on the right, the Fire button, which also drags the look, and
- * the Free Look button, which looks round without turning. Holding Alt is Free Look with a mouse. Input
- * Reset drops everything when the page loses it.
+ * the Free Look button, which looks round without turning. Holding Alt is Free Look with a mouse. REVIVE is
+ * held on its button or on E or F, which then do nothing else. Input Reset drops everything when the page
+ * loses it.
  */
 import { ACTION, type Intent } from '../sim/intent';
 import { addGyro } from './gyro';
@@ -35,7 +36,8 @@ const KEYS = {
   sprint: ['ShiftLeft', 'ShiftRight'],
 };
 const ALT = ['AltLeft', 'AltRight'];
-const USED = new Set([...Object.values(KEYS).flat(), ...ALT]);
+const REVIVE_KEYS = ['KeyE', 'KeyF'];
+const USED = new Set([...Object.values(KEYS).flat(), ...ALT, ...REVIVE_KEYS]);
 /** One-off Combat keys; the digits pick Weapons and the wheel steps through them. */
 const ACTIONS: Record<string, number> = {
   KeyR: ACTION.reload,
@@ -78,6 +80,9 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
   let freePointer: number | null = null;
   let freeButton: HTMLElement | undefined;
   const freeLast = { x: 0, y: 0 };
+  /** Fingers holding REVIVE, and whether a DOWN squadmate is in reach. */
+  const reviving = new Set<number>();
+  let revivable = false;
   let touch = 1;
   let gyro = 0;
   let lastMotion = 0;
@@ -115,6 +120,7 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
     pending.turn = pending.tilt = free.turn = free.tilt = 0;
     lastMotion = 0;
     firing.clear();
+    reviving.clear();
     mouse = false;
     actions = wheel = 0;
     weapon = sight = -1;
@@ -230,7 +236,8 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
     if (!enabled) return;
     const digit = DIGIT.exec(event.code);
     if (!event.repeat && digit) weapon = (Number(digit[1]) + 9) % 10;
-    if (!event.repeat) actions |= ACTIONS[event.code] ?? 0;
+    // In reach of a DOWN squadmate, E and F revive instead.
+    if (!event.repeat && !(revivable && REVIVE_KEYS.includes(event.code))) actions |= ACTIONS[event.code] ?? 0;
     // Alt with a key is a browser menu shortcut.
     if (event.altKey) event.preventDefault();
     if (!USED.has(event.code)) return;
@@ -281,6 +288,24 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
       target.addEventListener('pointerup', lift);
       target.addEventListener('pointercancel', lift);
       target.addEventListener('lostpointercapture', lift);
+    },
+    /** Makes a button the REVIVE button: held, it revives. */
+    addRevive(target: HTMLElement) {
+      target.addEventListener('pointerdown', (event) => {
+        if (!enabled) return;
+        reviving.add(event.pointerId);
+        target.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      });
+      const lift = (event: PointerEvent) => void reviving.delete(event.pointerId);
+      target.addEventListener('pointerup', lift);
+      target.addEventListener('pointercancel', lift);
+      target.addEventListener('lostpointercapture', lift);
+    },
+    /** Whether a DOWN squadmate is in reach; out of reach, the button held lets go. */
+    setRevive(available: boolean) {
+      revivable = available;
+      if (!available) reviving.clear();
     },
     /** Makes a button the Free Look button: held, its finger's drag looks round, not turning the player. */
     addFreeLook(target: HTMLElement) {
@@ -359,6 +384,7 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
       intent.freeTilt = free.tilt;
       pending.turn = pending.tilt = free.turn = free.tilt = 0;
       intent.fire = firing.size > 0 || mouse;
+      intent.revive = reviving.size > 0 || any(REVIVE_KEYS);
       intent.actions = actions;
       intent.weapon = wheel ? (current + wheel + count) % count : weapon;
       intent.sight = sight;

@@ -163,6 +163,14 @@ muzzle are checked from the muzzle. The Camera Rig checks walls and ground first
 easing the camera in for those instead of jumping. Free Look is an offset the Camera Rig adds to the view
 alone: shots and movement keep the player's facing.
 
+The Squad (`sim/squad.ts`) is three places in the same plain data, stepped by Combat, filled by
+`start(difficulty, { squad, around, onBledOut })` or later `addSquadmate`. Each Squadmate holds a formation
+place off the player's flanks, clear of the strip between the camera and the aim, rounds walls by road, takes
+low cover and fires bursts on Bots it sees, never on the player. Bots fight whichever of the player and the
+Squad is nearer, every third one leaning to the Squad. A Squadmate at no health is DOWN: holding REVIVE within
+2.8 m for 3 s brings it back, and `onBledOut` hears of one that bleeds out. Squad events carry their own
+sounds, feed lines and tracers. Friendly blasts never hurt the Squad; Enemy Airstrikes do.
+
 ## Render Pack (`render-pack.glb`) and Ground Raster
 
 - One GLB with up to 64 chunk nodes `chunk-c-r` (empty squares have none), one primitive each: `POSITION` f32 world metres, `COLOR_0`
@@ -285,7 +293,9 @@ reloads the page.
   A model download that fails is tried once more in the same load, for these and the ones below.
 - **Characters and Weapons.** The chosen Playable Character (`hd/character.ts`) replaces the Player Figure
   and hides the Blob Shadows; choosing another loads it and frees the last one's GPU buffers and textures.
-  Only the chosen one is on the GPU.
+  The other three are read for the Squad (`hd/squad.ts`), posed by the same Mixamo Rig. Their weapons,
+  copies of the pack's simple M4 rifle, are one instanced mesh; their shadows are round ones; and a mate beyond the sides of the
+  screen is not drawn. Until a model is read, or without it, the Classic figure stands in.
   Character models (`models/characters/`) share one Mixamo skeleton of 65 joints (DeDee's file carries one
   more, `neutral_bone`, which no vertex uses) and have no clips, so the
   Mixamo Rig (`hd/mixamo.ts`) poses them: two-bone IK for the legs along the way walked and for both hands

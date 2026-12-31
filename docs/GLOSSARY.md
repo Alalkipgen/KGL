@@ -80,7 +80,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 |---|---|---|
 | Render Pack | GLB of chunk meshes (250 m) with baked vertex colours, and the prop points | `render-pack.glb` |
 | Leaf Atlas | Leaf shapes and painted signs drawn in code at start, cut out by the shader on cards | `src/render/` |
-| Combat View | Bots, tracers, blasts, zones and walls, drawn in a few batched draw calls | `src/render/` |
+| Combat View | Bots, the Squad, tracers, blasts, zones and walls, drawn in a few batched draw calls | `src/render/` |
 | Viewmodel | The Weapon and hands in front of the eye, drawn in a second pass; first person only | `src/render/` |
 | Character Figure | A low-poly person built in code with round limbs, a face, hair, hands and boots, lit in its own shader; knees bend and free arms swing. Classic's Bots and Player Figure are made of it | `src/render/` |
 | Blob Shadow | A soft round shadow on the ground under each Character Figure, all in one draw call | `src/render/` |
@@ -112,6 +112,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Mixamo Rig | Poses the character models, which have no clips: stride, breathing, aim, recoil, crouch, prone and the fall | `src/render/hd/mixamo.ts` |
 | HD Soldier | The CC0 rigged soldier that stands in for a character model that is missing | `src/render/hd/soldier.ts` |
 | HD Bots | The Bots of HD 3D, drawn with one instanced call per Bot Variant and one per Weapon carried | `src/render/hd/crowd.ts` |
+| HD Squad | The Squad as their Playable Characters in HD 3D, with round shadows and their rifles in one call | `src/render/hd/squad.ts` |
 | Weapon Models | The owner's models of Weapons and throwables, fitted by name; one without a file shows the pack's simple model | `src/render/hd/arsenal.ts`, `public/hd-pack/v2/models/weapons/` |
 | HD Ground | HD 3D's PBR ground plane with a road, earth and water mask drawn from the World Pack; its stream ripples | `src/render/hd/ground.ts` |
 | HD Grass | Swaying grass tufts on grass and earth within 45 m of the camera | `src/render/hd/grass.ts` |
@@ -155,7 +156,11 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 
 | Name | What it does |
 |---|---|
-| Wave Survival | Solo match against waves of Bots; no Ally AI |
+| Wave Survival | The player and their Squad against waves of Bots |
+| Squad | The three Playable Characters the player did not pick, fighting beside them; no friendly fire |
+| Squadmate | One member of the Squad: it follows loosely off the player's flanks, takes cover and fights on its own |
+| DOWN | A Squadmate at no health, lying where it fell while its bleed-out timer runs |
+| REVIVE | Holding the Revive button, or E or F, for 3 s beside a DOWN Squadmate to put it back on its feet |
 | Difficulty | Easy, Normal or Hard: Bot count, health, damage, aim, reaction, speed, health regrowth and airstrikes |
 | Bots | A fictional enemy that moves on the Road Graph and uses the player's `moveCircle`: rifle, rusher, heavy and marksman kinds |
 | Patrol | A Bot that has not noticed the player: it roams the streets and sometimes stands at a junction |

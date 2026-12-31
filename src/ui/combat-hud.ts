@@ -1,6 +1,6 @@
 /**
- * Combat HUD: crosshair and hit marker, health and armor, wave and score, the minimap, banners, the
- * round picture buttons, two Weapon slots and the Weapon picker. Text and pictures change only when
+ * Combat HUD: crosshair and hit marker, health and armor, wave and score, the minimap, banners, the Squad,
+ * the round picture buttons, two Weapon slots and the Weapon picker. Text and pictures change only when
  * their values do.
  */
 import { PLAYER_HEALTH, type Combat } from '../sim/combat';
@@ -13,9 +13,10 @@ import { GUN_ICON, ICON, picture } from './icons';
 import { createLayout } from './layout';
 import { createReticle } from './reticle';
 import { createMinimap } from './minimap';
+import { createSquadHud, type SquadHudControls } from './squad-hud';
 import { strings } from './strings';
 
-export interface HudControls {
+export interface HudControls extends SquadHudControls {
   command: (bits: number) => void;
   choose: (weapon: number) => void;
   chooseSight: (sight: number) => void;
@@ -71,6 +72,9 @@ function badge(button: HTMLElement) {
 
 export function createCombatHud(root: HTMLElement, controls: HudControls) {
   const map = createMinimap();
+  const squad = createSquadHud(controls);
+  /** The Squad of the fight drawn last, for the names in the feed. */
+  let mates: Combat['squad'] = [];
   const aim = el('div', { class: 'hud-aim' }, el('i'), el('i'), el('i'), el('i'));
   const marker = el('div', { class: 'hud-hit' });
   const vignette = el('div', { class: 'hud-hurt' });
@@ -190,6 +194,7 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     banner,
     feed,
     warning,
+    ...squad.elements,
     bars,
     weapon,
     fire,
@@ -275,9 +280,9 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     marked = head ? 0.22 : 0.12;
   }
 
-  function line(value: string) {
+  function line(value: string, seconds = 1.2) {
     feed.textContent = value;
-    fed = 1.2;
+    fed = seconds;
   }
 
   return {
@@ -303,6 +308,7 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       count('strike', 1);
       warning.hidden = true;
       banner.style.opacity = feed.style.opacity = vignette.style.opacity = from.style.opacity = '0';
+      squad.hide();
       layout.open(() => {
         hud.hidden = hidden;
         done();
@@ -310,19 +316,23 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     },
     reset() {
       marked = hurt = announced = fed = mapIn = source.life = 0;
+      squad.hide();
       slots.splice(0, 2, WEAPON.m4, WEAPON.pistol);
       active = 0;
       toggle(false);
       sights.hidden = true;
     },
     event(e: CombatEvent) {
+      const news = squad.line(e, mates);
+      if (news) return e.type === EVENT.joined ? announce(news) : line(news, 2.2);
       switch (e.type) {
         case EVENT.hit:
           return mark(false);
         case EVENT.headshot:
           return mark(true);
         case EVENT.kill:
-          return line(e.value ? `${strings.headshot} +150` : `${strings.kill} +100`);
+          // A squadmate's kill scores nothing.
+          return e.value === 2 ? undefined : line(e.value ? `${strings.headshot} +150` : `${strings.kill} +100`);
         case EVENT.hurt:
           hurt = Math.min(1, hurt + 0.3 + e.value / 40);
           source = { x: e.x, z: e.z, life: 1 };
@@ -362,6 +372,8 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       weapon.classList.toggle('holstered', state.holstered);
       aim.classList.toggle('on', state.onTarget);
       aim.classList.toggle('blocked', state.blocked);
+      mates = combat.squad;
+      squad.update(mates, state.status === 'over' ? -1 : state.revivable);
       from.style.opacity = Math.min(1, source.life * 2).toFixed(2);
       if (source.life) {
         // Clockwise from straight ahead.

@@ -155,12 +155,31 @@ export function createAudio() {
             tone(0.16 * near, 0.08, 'triangle', 200, 60, pan);
           }
           return;
+        case EVENT.allyShot:
+          if (near > 0.01) {
+            burst(0.22 * near, 0.12, 'lowpass', 3400, pan);
+            tone(0.12 * near, 0.07, 'triangle', 230, 70, pan);
+          }
+          return;
+        case EVENT.down:
+          tone(0.3, 0.35, 'sine', 330, 140, pan);
+          return tone(0.25, 0.4, 'sine', 300, 110, pan, 0.3);
+        case EVENT.revived:
+          tone(0.2, 0.2, 'sine', 520, 780);
+          return tone(0.18, 0.3, 'sine', 780, 1040, 0, 0.15);
+        case EVENT.bledOut:
+          return tone(0.3, 0.9, 'sawtooth', 180, 60, pan);
+        case EVENT.joined:
+          tone(0.2, 0.15, 'square', 600, 600);
+          return tone(0.2, 0.2, 'square', 900, 900, 0, 0.12);
         case EVENT.hit:
           return tone(0.2, 0.05, 'square', 1700, 1400);
         case EVENT.headshot:
           tone(0.22, 0.05, 'square', 2200, 2000);
           return tone(0.2, 0.08, 'square', 2900, 2600, 0, 0.05);
         case EVENT.kill:
+          // A squadmate's kill is not the player's.
+          if (e.value === 2) return;
           return tone(0.25, 0.22, 'triangle', 880, 440, 0, 0.03);
         case EVENT.hurt:
           return tone(0.5, 0.2, 'sine', 140, 50, pan);

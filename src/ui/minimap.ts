@@ -45,6 +45,10 @@ export function createMinimap() {
       }
       const { state } = combat;
       for (const p of combat.pickups) if (p.active) dot(p.x, p.z, player, 2.5, '#8fe36a');
+      for (const mate of combat.squad) {
+        if (!mate.active || mate.lost) continue;
+        dot(mate.x, mate.z, player, mate.down ? 4 : 3, mate.down ? '#ffb020' : '#58b8ff');
+      }
       // Bots show while they are seen or firing, during a UAV sweep, and when only a few are left.
       const all = state.uav > 0 || combat.botsLeft() <= 3;
       for (const bot of combat.bots) {

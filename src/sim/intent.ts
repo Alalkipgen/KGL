@@ -29,6 +29,8 @@ export interface Intent {
   tilt: number;
   /** Fire is held. */
   fire: boolean;
+  /** REVIVE is held. */
+  revive: boolean;
   /** ACTION bits of one-off commands pressed this frame. */
   actions: number;
   /** Weapon to switch to, or −1. */
@@ -49,6 +51,7 @@ export function createIntent(): Intent {
     turn: 0,
     tilt: 0,
     fire: false,
+    revive: false,
     actions: 0,
     weapon: -1,
     sight: -1,
@@ -61,7 +64,7 @@ export function createIntent(): Intent {
 export function clearIntent(intent: Intent) {
   intent.right = intent.forward = intent.turn = intent.tilt = 0;
   intent.freeTurn = intent.freeTilt = 0;
-  intent.sprint = intent.fire = intent.freeLook = false;
+  intent.sprint = intent.fire = intent.revive = intent.freeLook = false;
   intent.actions = 0;
   intent.weapon = intent.sight = -1;
 }

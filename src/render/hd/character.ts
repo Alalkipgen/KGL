@@ -11,7 +11,7 @@ import type { Gun, Rack } from './arsenal';
 import { createMixamoFigure, type MixamoFigure } from './mixamo';
 
 /** Metres a Playable Character stands. */
-const TALL = 1.8;
+export const TALL = 1.8;
 /** Metres in front of the figure, and to its right, that the Mortar is set down, clear of it from behind. */
 const SET_DOWN = 0.9;
 const ASIDE = 0.45;
@@ -24,7 +24,7 @@ export interface CharacterModel extends PlayerModel {
 }
 
 /** Frees a model's GPU buffers and textures, and the copy's bone texture. */
-function release(model: GLTF | undefined, figure?: MixamoFigure) {
+export function release(model: GLTF | undefined, figure?: MixamoFigure) {
   figure?.root.traverse((object) => {
     if (object instanceof SkinnedMesh) object.skeleton.dispose();
   });

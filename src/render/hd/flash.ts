@@ -40,7 +40,7 @@ export function createFlash(scene: Scene, muzzle: (out: Vector3) => boolean) {
       if (e.type === EVENT.shot) {
         const kind = WEAPONS[e.value].kind;
         if ((kind === 'bullet' || kind === 'rocket') && start(SHOT)) mine = true;
-      } else if (e.type === EVENT.enemyShot) {
+      } else if (e.type === EVENT.enemyShot || e.type === EVENT.allyShot) {
         if (start(SHOT)) {
           mine = false;
           forward.set(e.tx - e.x, e.ty - e.y, e.tz - e.z).normalize();

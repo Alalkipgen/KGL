@@ -50,6 +50,8 @@ names in [GLOSSARY.md](GLOSSARY.md).
   breaks Game Sound, and a dropped HD Pack model download is tried once more.
 - HD 3D no longer smooths the canvas twice and builds its shaders without stalling the loading screen, the
   Wake Lock keeps the screen on in play, and a Free Look swipe of about 340 dp goes all the way round.
+- The Squad fights beside the player in every battle: the three Playable Characters not picked, in loose
+  formation, DOWN and revived by holding REVIVE.
 - Next: the phone checks below, then tune Difficulty and controls from what they show.
 
 ## Phone checks waiting
@@ -58,6 +60,8 @@ Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro u
 
 - [ ] Gyro Look follows the phone the right way in both landscape directions; the sensitivity feels right
 - [ ] Floating Joystick and Look Drag together, no lag felt; Fire and Look Drag together
+- [ ] The Squad stays out of the way and out of the camera; holding REVIVE with a thumb is comfortable, and
+      HD 3D keeps its frame rate with all three beside the player
 - [ ] Each Scope from red dot to 8× looks and aims well; Scope sensitivity feels right
 - [ ] Throws, RPG and Mortar feel right
 - [ ] Every button's picture is clear at a glance, and Fire, Scope and the Weapon Slots are easy to reach
@@ -150,8 +154,8 @@ by a new Bench Walk.
 
 ## Combat Milestone
 
-- **Wave Survival**: solo against waves of Bots. Bots spawn at Road Graph nodes 35–120 m (straight line)
-  from the player, never near a Neutral Site. No Ally AI.
+- **Wave Survival**: the player and their Squad against waves of Bots. Bots spawn at Road Graph nodes
+  35–120 m (straight line) from the player, never near a Neutral Site.
 - Done when Wave Survival is playable offline and the Walk-Test Exit Criteria still pass during a full wave.
 
 ## Expansion Milestone
