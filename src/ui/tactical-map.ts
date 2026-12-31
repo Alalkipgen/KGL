@@ -157,7 +157,8 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
     { passive: false },
   );
   sheet.addEventListener('pointerdown', (event) => {
-    if (event.target !== sheet) return;
+    // Only a finger or the left button on the backdrop closes the map.
+    if (event.target !== sheet || (event.pointerType === 'mouse' && event.button !== 0)) return;
     event.preventDefault();
     outside = event.pointerId;
   });
@@ -165,6 +166,7 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
     if (event.target === sheet && event.pointerId === outside) close();
     outside = null;
   });
+  sheet.addEventListener('pointercancel', () => (outside = null));
   window.addEventListener('resize', () => {
     if (sheet.hidden) return;
     measure();
@@ -190,6 +192,8 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
 
   /** After a drag or the wheel: the zoom is readable at once and the next frame draws. */
   function moved() {
+    // Not laid out, there is no zoom to tell and nothing to draw.
+    if (!size.w || !size.h) return;
     noteZoom();
     dirty = true;
   }
@@ -368,6 +372,7 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
   function close() {
     if (sheet.hidden) return;
     sheet.hidden = true;
+    dirty = false;
     // Frees the drawing's memory until the map is opened again.
     canvas.width = canvas.height = 0;
     fingers.clear();

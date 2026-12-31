@@ -70,6 +70,12 @@ for (const name of Object.keys(POSES) as PoseName[]) {
 const player = (page: Page) => page.evaluate(() => window.__kgl!.player());
 const step = (page: Page, steps: number) => page.evaluate((n) => window.__kgl!.step(n), steps);
 const apart = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+/** Real touches, one id per finger. */
+async function touches(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  return (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+}
 
 test('the Home Lobby starts the chosen mode, and Settings and Credits come back to it', async ({ page }) => {
   const errors = collectErrors(page);
@@ -495,6 +501,9 @@ test('the Tactical Map opens from the corner map, zooms, takes a pin and closes 
   const corner = page.getByRole('button', { name: 'Tactical Map' });
   const resume = page.getByRole('button', { name: 'Resume' });
   const zoom = async () => Number(await map.getAttribute('data-zoom'));
+  // A right click, which aims, does not open it from the corner map.
+  await corner.click({ button: 'right' });
+  await expect(map).toBeHidden();
   await corner.tap();
   await expect(map).toBeVisible();
   await expect(map).toHaveAttribute('data-zoom', '1.00');
@@ -529,9 +538,7 @@ test('the Tactical Map opens from the corner map, zooms, takes a pin and closes 
   await page.mouse.wheel(0, -300);
   await expect.poll(zoom).toBeGreaterThan(2);
   const wheeled = await zoom();
-  const cdp = await page.context().newCDPSession(page);
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) =>
-    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  const touch = await touches(page);
   await touch('touchStart', [x - 40, y], [x + 40, y]);
   await touch('touchMove', [x - 80, y], [x + 80, y]);
   await touch('touchEnd');
@@ -548,6 +555,8 @@ test('the Tactical Map opens from the corner map, zooms, takes a pin and closes 
   await page.getByRole('button', { name: 'Close map' }).tap();
   await expect(map).toBeHidden();
   await corner.tap();
+  await page.mouse.click(8, 200, { button: 'right' });
+  await expect(map).toBeVisible();
   await page.touchscreen.tap(8, 200);
   await expect(map).toBeHidden();
   await page.keyboard.press('KeyM');
@@ -575,7 +584,22 @@ test('the fight goes on live under the Tactical Map', async ({ page }) => {
   await step(page, 240);
   await expect.poll(async () => (await battle(page)).alive, { timeout: 30_000 }).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Tactical Map' }).tap();
-  await expect(page.getByRole('dialog', { name: 'Tactical Map' })).toBeVisible();
+  const map = page.getByRole('dialog', { name: 'Tactical Map' });
+  await expect(map).toBeVisible();
+  // The wheel and a pinch zoom it while the frame loop draws.
+  const zoom = async () => Number(await map.getAttribute('data-zoom'));
+  await expect(map).toHaveAttribute('data-zoom', '1.00');
+  const box = (await page.locator('.map-canvas').boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(0, -300);
+  await expect.poll(zoom).toBeGreaterThan(1.4);
+  const wheeled = await zoom();
+  const touch = await touches(page);
+  await touch('touchStart', [x - 40, y], [x + 40, y]);
+  await touch('touchMove', [x - 80, y], [x + 80, y]);
+  await touch('touchEnd');
+  await expect.poll(zoom).toBeGreaterThan(wheeled * 1.5);
   // With the map open the frame loop keeps running: the nearest Bot walks on.
   const where = async () => JSON.stringify((await battle(page)).nearest);
   const before = await where();

@@ -54,9 +54,9 @@ export interface Mark {
 
 /**
  * Where to draw a waypoint seen at `screen`, `bearing` radians clockwise from straight ahead. A spot above or
- * below the view gets an arrow toward it on screen.
+ * below the view gets an arrow toward it on screen, `aspect` being the view's width over its height.
  */
-export function placeMark(screen: ScreenPoint, bearing: number, out: Mark): Mark {
+export function placeMark(screen: ScreenPoint, bearing: number, out: Mark, aspect = 1): Mark {
   const seen =
     !screen.behind &&
     screen.x >= SEEN.left &&
@@ -66,7 +66,7 @@ export function placeMark(screen: ScreenPoint, bearing: number, out: Mark): Mark
   // Above or below the view, the way to it is up or down the screen, not round the compass.
   const way =
     !screen.behind && (screen.y < SEEN.top || screen.y > SEEN.bottom)
-      ? Math.atan2(screen.x - 50, -(screen.y - 50))
+      ? Math.atan2((screen.x - 50) * aspect, -(screen.y - 50))
       : bearing;
   out.x = clamp(seen ? screen.x : 50 + Math.sin(way) * RING, EDGE.left, EDGE.right);
   out.y = clamp(seen ? screen.y : 50 - Math.cos(way) * RING, EDGE.top, EDGE.bottom);
@@ -112,7 +112,7 @@ export function createWaypoint({ project, aim }: WaypointControls) {
       const tz = objective.z - look.z;
       // Right of straight ahead is positive; a view looking due north has East on its right.
       const bearing = Math.atan2(tz * look.dx - tx * look.dz, tx * look.dx + tz * look.dz);
-      placeMark(point, bearing, mark);
+      placeMark(point, bearing, mark, window.innerWidth / (window.innerHeight || 1));
       // Kept a label's half width off the sides.
       const x = Math.round(clamp((mark.x / 100) * window.innerWidth, 90, window.innerWidth - 90));
       const y = Math.round((mark.y / 100) * window.innerHeight);
