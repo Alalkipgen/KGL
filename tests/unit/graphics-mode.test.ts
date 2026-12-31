@@ -285,6 +285,25 @@ describe('HD Pack', () => {
     expect(disk.manifest().build).toBe('second');
   });
 
+  it('keeps a pending recheck flag across an offline start until back online', async () => {
+    const net = server({ ...files });
+    const disk = storage();
+    await createHdPack(BASE, net.get, disk.caches, 'first').load();
+    net.files['models/a.glb'] = 'soldier two';
+    await createHdPack(BASE, net.get, disk.caches, 'first').load();
+    await vi.waitFor(() => expect(disk.manifest().recheck).toBe(true));
+
+    net.state.online = false;
+    const offline = await createHdPack(BASE, net.get, disk.caches, 'first').load();
+    expect(text(await offline.read('models/a.glb'))).toBe('soldier');
+    expect(disk.manifest().recheck).toBe(true);
+
+    net.state.online = true;
+    const online = await createHdPack(BASE, net.get, disk.caches, 'first').load();
+    expect(text(await online.read('models/a.glb'))).toBe('soldier two');
+    expect(disk.manifest().recheck).toBeUndefined();
+  });
+
   it('starts fast with an optional file missing, and fetches it when first read', async () => {
     const path = 'models/characters/John.glb';
     const net = server({ ...files, [path]: 'john' });

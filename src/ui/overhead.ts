@@ -57,14 +57,15 @@ export function createOverheadBars({ project, aim }: { project: View['project'];
 
   function look(combat: Combat, player: Actor) {
     aim(eye);
-    combat.bots.forEach((bot, i) => {
+    for (let i = 0; i < combat.bots.length; i++) {
+      const bot = combat.bots[i];
       shown[i] =
         bot.alive &&
         (bot.health < combat.fullHealth(bot) || Math.hypot(bot.x - player.x, bot.z - player.z) <= CLOSE) &&
         // Behind the camera no bar shows, so nothing is cast for it.
         (bot.x - eye.x) * eye.dx + (bot.z - eye.z) * eye.dz > 0 &&
         combat.seen(eye.x, eye.y, eye.z, bot);
-    });
+    }
   }
 
   return {
@@ -76,20 +77,25 @@ export function createOverheadBars({ project, aim }: { project: View['project'];
     },
     /** Brings the bars up to date after the camera has moved; `seconds` since the last call. */
     update(combat: Combat, player: Actor, seconds: number) {
-      allies.forEach((bar, i) => {
+      for (let i = 0; i < allies.length; i++) {
+        const bar = allies[i];
         const mate = combat.squad[i];
-        if (!mate?.active || mate.down || mate.lost || mate.captive) return bar.hide();
+        if (!mate?.active || mate.down || mate.lost || mate.captive) {
+          bar.hide();
+          continue;
+        }
         if (bar.name.textContent !== nameOf(mate)) bar.name.textContent = nameOf(mate);
         bar.draw(project(mate.x, mate.crouched ? LOW : HEAD, mate.z, point), mate.health / MATE_HEALTH);
-      });
+      }
       if ((lookIn -= seconds) <= 0) {
         lookIn = LOOK_EVERY;
         look(combat, player);
       }
-      combat.bots.forEach((bot, i) => {
-        if (!shown[i] || !bot.alive) return enemies[i].hide();
-        enemies[i].draw(project(bot.x, HEAD, bot.z, point), bot.health / combat.fullHealth(bot));
-      });
+      for (let i = 0; i < combat.bots.length; i++) {
+        const bot = combat.bots[i];
+        if (!shown[i] || !bot.alive) enemies[i].hide();
+        else enemies[i].draw(project(bot.x, HEAD, bot.z, point), bot.health / combat.fullHealth(bot));
+      }
     },
   };
 }

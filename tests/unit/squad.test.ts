@@ -170,6 +170,50 @@ describe('the Squad', () => {
     expect(mate.retreating).toBe(false);
   });
 
+  it('clears retreating on DOWN and drops an angle once its threat leaves range', () => {
+    const { sim, run, active, combat, enemy } = pinned();
+    run(5);
+    const mate = active().find((m) => m.flanking > 0)!;
+    const i = combat.squad.indexOf(mate);
+    // Moving the threat beyond ENGAGE (32 m) cancels the held angle on the next look.
+    for (let k = 0; k < 20; k++) {
+      Object.assign(enemy, { x: 48, z: 0, cooldown: 99, pause: 99 });
+      combat.step(sim.player, createIntent(), STEP);
+      combat.events.clear();
+    }
+    expect(mate.flanking).toBe(0);
+    // Taking chip damage into retreat, then going DOWN, clears retreating cleanly.
+    combat.damageSquadmate(i, MATE_HEALTH - 40);
+    run(0.2);
+    expect(mate.retreating).toBe(true);
+    combat.damageSquadmate(i, 1000);
+    expect(mate.down).toBe(true);
+    expect(mate.retreating).toBe(false);
+  });
+
+  it('looks for an angle one squadmate a step, so their rays never pile up', () => {
+    const { sim, combat, active } = pinned();
+    for (const mate of active()) mate.probe = 0;
+    for (let n = 1; n <= active().length; n++) {
+      combat.step(sim.player, createIntent(), STEP);
+      expect(active().filter((mate) => mate.probe > 0)).toHaveLength(n);
+    }
+  });
+
+  it('never picks a hiding place across a Shield Wall', () => {
+    const { sim, combat } = pinned();
+    const mate = combat.squad[0];
+    combat.damageSquadmate(0, MATE_HEALTH - 40);
+    const hide = () => {
+      Object.assign(mate, { x: -6, z: -1.8, probe: 0 });
+      combat.step(sim.player, createIntent(), STEP);
+      return mate.covered;
+    };
+    expect(hide()).toBe(true);
+    Object.assign(combat.walls[0], { active: true, ax: -3, az: -10, bx: -3, bz: 10, life: 99, health: 99 });
+    expect(hide()).toBe(false);
+  });
+
   it('keeps the one a story cannot lose close, never sent looking for an angle', () => {
     const { sim, run, combat } = pinned();
     combat.squad[0].limit = 15;

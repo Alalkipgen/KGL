@@ -483,7 +483,7 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       const over = state.status === 'over';
       const lock = combat.mission?.captive && combat.mission.holding && !over ? combat.mission.progress : -1;
       tale = combat.mission?.story;
-      squad.update(mates, over ? -1 : state.revivable, lock, tactical.open);
+      squad.update(mates, over ? -1 : state.revivable, lock, over || tactical.open);
       // No bars over the Tactical Map, through a Scope or once the fight is over.
       if (over || tactical.open || aiming) overhead.hide();
       else overhead.update(combat, player, seconds);
