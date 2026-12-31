@@ -220,6 +220,8 @@ export function createView(canvas: HTMLCanvasElement, antialias: boolean) {
     setPose({ x, y, z, yaw, pitch, roll = 0 }: Pose) {
       camera.position.set(x, y, z);
       camera.rotation.set(pitch, yaw, roll);
+      // Once here, so the many spots projected after need no more.
+      camera.updateMatrixWorld();
     },
     /** Magnifies the world, as a scope does. */
     setZoom(to: number) {
@@ -256,7 +258,6 @@ export function createView(canvas: HTMLCanvasElement, antialias: boolean) {
     drawn: () => renderer.info.render,
     /** Where (x, y, z) shows on the screen, written into `out`. */
     project(x: number, y: number, z: number, out: ScreenPoint): ScreenPoint {
-      camera.updateMatrixWorld();
       spot.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
       out.behind = spot.z > -NEAR;
       // Behind the camera only the side it is on counts.

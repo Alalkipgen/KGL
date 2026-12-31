@@ -317,12 +317,12 @@ export function createSquad(deps: SquadDeps) {
     mate.stride += Math.hypot(mate.x - fromX, mate.z - fromZ);
     if (mate.target < 0) mate.yaw = Math.atan2(-mx, -mz);
     if (mate.since < 1.5) return;
-    // Held up: give up the cover or road it was after, and a long way off, come back to the player.
+    // Held up: give up the cover or road it was after, and a long way off or cut off, come back to the player.
     if (Math.hypot(mate.x - mate.lastX, mate.z - mate.lastZ) < 0.6) {
       mate.node = -1;
       mate.covered = false;
       if (way) mate.leg++;
-      else if (fromPlayer > 14) place(i, player);
+      else if (fromPlayer > 14 || query.barred(mate.x, mate.z, player.x, player.z)) place(i, player);
     }
     mate.since = 0;
     mate.lastX = mate.x;

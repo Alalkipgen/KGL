@@ -22,7 +22,7 @@ export interface TestHooks {
   /** Counts from the loaded World Pack, and the spawns a player-sized circle cannot stand on. */
   world: () => { buildings: number; spawns: number; blockedSpawns: number };
   /** Where the player is, and whether that spot is inside a wall. */
-  player: () => { x: number; z: number; yaw: number; pitch: number; blocked: boolean };
+  player: () => { x: number; z: number; yaw: number; pitch: number; eye: number; blocked: boolean };
   /** Exactly `steps` sim steps with what is held right now, then one drawn frame. */
   step: (steps: number) => void;
   /** Turns the player to a Bot and draws the view; returns its distance in metres, or null without one. */
@@ -97,9 +97,9 @@ export function installTestHooks(
       blockedSpawns: world.spawns.filter(({ x, z }) => query.isBlocked(x, z, 0.5)).length,
     }),
     player: () => {
-      const { x, z, yaw, pitch } = walk.player;
+      const { x, z, yaw, pitch, eye } = walk.player;
       // A touch under the player's own radius, which resting against a wall may use up.
-      return { x, z, yaw, pitch, blocked: query.isBlocked(x, z, 0.35) };
+      return { x, z, yaw, pitch, eye, blocked: query.isBlocked(x, z, 0.35) };
     },
     step: walk.step,
     face: () => {

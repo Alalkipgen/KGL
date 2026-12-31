@@ -83,6 +83,10 @@ export interface PlayerPose {
   aim?: boolean;
   /** A shot went off since the last frame, for the recoil kick. */
   fired?: boolean;
+  /** Sets a squadmate's breathing and glances apart from the others'; the HD soldier's. */
+  seed?: number;
+  /** Nothing to do: the HD soldier glances about. */
+  idle?: boolean;
 }
 
 /** The player's own body and Weapon as seen in third person: the Player Figure, or the HD soldier. */

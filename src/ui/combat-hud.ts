@@ -13,6 +13,7 @@ import { GUN_ICON, ICON, picture } from './icons';
 import { createLayout } from './layout';
 import { createReticle } from './reticle';
 import { createMinimap } from './minimap';
+import { createOverheadBars } from './overhead';
 import { createSquadHud, type SquadHudControls } from './squad-hud';
 import { strings } from './strings';
 import { createTacticalMap } from './tactical-map';
@@ -76,6 +77,7 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
   const map = createMinimap();
   const squad = createSquadHud(controls);
   const waypoint = createWaypoint(controls);
+  const overhead = createOverheadBars(controls);
   const goalSpot: Objective = { x: 0, y: 0, z: 0, label: '' };
   /** The Squad of the fight drawn last, for the names in the feed, and its story. */
   let mates: Combat['squad'] = [];
@@ -201,6 +203,7 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     marker,
     from,
     waypoint.element,
+    overhead.element,
     map.canvas,
     status,
     banner,
@@ -361,15 +364,13 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       map.setGround(image);
       tactical.setGround(image);
     },
-    show(on: boolean) {
-      hud.hidden = !on;
-      if (on) return;
+    /** A Free Walk shows only Jump and Free Look, the latter not with First-Person on. */
+    show(mode: 'combat' | 'walk' | false, firstPerson = false) {
+      hud.hidden = !mode;
+      hud.classList.toggle('walk', mode === 'walk');
+      if (mode === 'walk') freeLook.hidden = firstPerson;
+      if (mode === 'combat') return;
       toggle(false);
-      tactical.close();
-      waypoint.hide();
-    },
-    /** Play stops, as on Pause: the Tactical Map closes and the waypoint goes. */
-    still() {
       tactical.close();
       waypoint.hide();
     },
@@ -384,10 +385,14 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     /** Lets the player move and size the buttons, then calls `done`. */
     edit(done: () => void) {
       const hidden = hud.hidden;
+      const walking = hud.classList.contains('walk');
+      const unlooked = freeLook.hidden;
       hud.hidden = false;
+      hud.classList.remove('walk');
       toggle(false);
       tactical.close();
       waypoint.hide();
+      overhead.hide();
       sights.hidden = true;
       // Show every button, with sample labels where no fight has filled them in.
       for (const button of [scoped, sight, strike, freeLook]) button.hidden = false;
@@ -403,6 +408,8 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       squad.hide();
       layout.open(() => {
         hud.hidden = hidden;
+        hud.classList.toggle('walk', walking);
+        freeLook.hidden = unlooked;
         done();
       });
     },
@@ -415,6 +422,7 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       sights.hidden = true;
       tactical.reset();
       waypoint.hide();
+      overhead.hide();
     },
     event(e: CombatEvent) {
       const news = squad.line(e, mates);
@@ -475,6 +483,7 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       const lock = combat.mission?.captive && combat.mission.holding && !over ? combat.mission.progress : -1;
       tale = combat.mission?.story;
       squad.update(mates, over ? -1 : state.revivable, lock);
+      overhead.update(combat, player, seconds);
       from.style.opacity = Math.min(1, source.life * 2).toFixed(2);
       if (source.life) {
         // Clockwise from straight ahead.

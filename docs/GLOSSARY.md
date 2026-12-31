@@ -31,7 +31,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Tap to Start | First screen; its tap enters fullscreen, locks landscape, adds the Back Guard entry and later unlocks audio | `src/ui/` |
 | Back Guard | `pushState` entry made after Tap to Start; the Android back gesture opens Pause instead of leaving | `src/ui/` |
 | Pause | Overlay for back gesture, Esc, hidden page and context loss: Resume, Credits Screen, Update Prompt | `src/ui/` |
-| Offline Ready | Badge shown once the precache is complete and `navigator.storage.persist()` was asked | `src/ui/` |
+| Offline Ready | Shown once the precache is complete and `navigator.storage.persist()` was asked: in the Home Lobby's status, or the Bench Walk's badge | `src/ui/` |
 | Update Prompt | `registerType: 'prompt'`: a new version applies itself on the Home Lobby; during play it waits for the Update tap on Pause or the way back | `src/ui/` |
 | Credits Screen | Offline ODbL attribution and third-party licences | `src/ui/` |
 | Debug HUD | `?debug=1` overlay refreshed at 4 Hz: frame times, draw calls, triangles, render size, GPU, lat/lon, Look Probe, recent errors | `src/ui/` |

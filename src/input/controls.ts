@@ -37,7 +37,8 @@ const KEYS = {
 };
 const ALT = ['AltLeft', 'AltRight'];
 const REVIVE_KEYS = ['KeyE', 'KeyF'];
-const USED = new Set([...Object.values(KEYS).flat(), ...ALT, ...REVIVE_KEYS]);
+/** Keys the page must not also act on: Space would press a focused button. */
+const USED = new Set([...Object.values(KEYS).flat(), ...ALT, ...REVIVE_KEYS, 'Space']);
 /** One-off Combat keys; the digits pick Weapons and the wheel steps through them. */
 const ACTIONS: Record<string, number> = {
   KeyR: ACTION.reload,
@@ -245,8 +246,8 @@ export function createControls(canvas: HTMLCanvasElement, root: HTMLElement, onU
     event.preventDefault();
   });
   document.addEventListener('keyup', (event) => {
-    // Letting Alt go would otherwise move the focus to the browser's menu.
-    if (held.delete(event.code) && ALT.includes(event.code)) event.preventDefault();
+    // Letting Alt go would otherwise move the focus to the browser's menu, and Space press a button.
+    if (held.delete(event.code) && (ALT.includes(event.code) || event.code === 'Space')) event.preventDefault();
   });
 
   function any(codes: string[]) {

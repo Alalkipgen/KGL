@@ -253,6 +253,7 @@ export function createMixamoFigure(
   let sprinting = 0;
   let kick = 0;
   let fall = 0;
+  let glancing = 0;
 
   /** Turns a bone about an axis of the figure's heading. */
   function rotate(name: string, about: Vector3, angle: number) {
@@ -421,7 +422,10 @@ export function createMixamoFigure(
         carried.material = inHand.material;
       }
 
-      const breath = Math.sin(time * 1.7);
+      // Squadmates breathe and glance each to their own beat.
+      const beat = (p.seed ?? 0) * 2.4;
+      const breath = Math.sin(time * 1.7 + beat);
+      glancing = ease(glancing, p.idle ? 1 : 0, seconds || 1, 2);
       const standing = 1 - prone;
       /** The knees give way first as the figure goes down. */
       const buckle = Math.sin(Math.PI * clamp(fall / 0.6));
@@ -438,13 +442,15 @@ export function createMixamoFigure(
       rotate('Spine', Z, (p.lean / LEAN) * 0.3);
       rotate('Spine', X, (0.3 * crouch + 0.06 + 0.16 * running) * standing);
       rotate('Spine1', UP, blade * 0.5 - sway);
-      rotate('Spine2', UP, blade * 0.5 - sway * 0.6);
+      const glance = (Math.sin(time * 0.6 + beat) + 0.4 * Math.sin(time * 1.3 + beat)) * 0.3 * glancing;
+      rotate('Spine2', UP, blade * 0.5 - sway * 0.6 + glance * 0.3);
       const look = (p.pitch ?? 0) * aiming * standing;
       rotate('Spine1', X, -look * 0.3);
       rotate('Spine2', X, -look * 0.3 + 0.018 * breath - 0.045 * kick);
-      rotate('Neck', UP, -blade + sway * 0.6);
+      rotate('Neck', UP, -blade + sway * 0.6 + glance * 0.4);
       rotate('Neck', X, -(0.2 * crouch + 0.1 * running) * standing - 0.7 * prone);
       rotate('Head', X, -look * 0.3 - 0.6 * prone);
+      rotate('Head', UP, glance * 0.5);
 
       if (prone > 0.5) {
         rotate('LeftUpLeg', UP, 0.12);

@@ -166,7 +166,8 @@ export function createOutpostScenery({ hd, towers, crates, trees, cover }: Outpo
   }
   const drawRing = ring(fixed, FLAG.x, FLAG.z, CAPTURE_RADIUS);
 
-  const sign = atlas('TAMU SOUTH CHECKPOINT · STOP', '#7a2c2c');
+  // prettier-ignore
+  const sign = atlas('TAMU SOUTH CHECKPOINT · STOP', '#7a2c2c', 'တမူးမြို့အဝင် စစ်ဆေးရေးဂိတ် · ရပ်');
   const { mesh, position, colour, upload } = sceneryMesh(fixed, sign, hd, clothStart);
   // It holds the flag and boom as they move, and the compound is where the story is fought.
   mesh.frustumCulled = false;

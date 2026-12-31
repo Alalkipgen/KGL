@@ -39,6 +39,9 @@ export const ICON = {
   ),
   info: line(`<circle cx="12" cy="12" r="9.5"/><path d="M12 16v-4.5"/><circle cx="12" cy="8" r="0.8" ${solid}/>`),
   chevron: line(`<path d="m9 6 6 6-6 6"/>`),
+  // Corners pointing out to go full screen, and in to leave it.
+  fullscreen: line(`<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>`),
+  exitFullscreen: line(`<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>`),
   peekRight: line(`<g transform="matrix(-1 0 0 1 24 0)">${peek}</g>`),
   jump: line(
     `<circle cx="14.5" cy="3.8" r="2.5" ${solid} stroke="none"/><path d="M13.2 8 11 13" stroke-width="3.6"/><path d="M11 13l5 2-1.5 5.5M11 13l-4 3.5-5 .5" stroke-width="2.8"/><path d="M13 9l4 2 3.5-2M13 9 8.5 8" stroke-width="2"/>`,

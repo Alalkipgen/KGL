@@ -11,6 +11,8 @@ export const strings = {
   update: 'Update',
   updateReady: 'A new version is ready.',
   offlineReady: 'Offline Ready',
+  fullscreen: 'Full screen',
+  exitFullscreen: 'Exit full screen',
   loading: 'Loading map…',
   mapFailed: 'The map could not be loaded. Check the connection and reload the page.',
   restoring: 'Graphics were interrupted. Restoring…',

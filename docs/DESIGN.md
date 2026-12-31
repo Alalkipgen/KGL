@@ -9,6 +9,8 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
 - Tap to Start requests fullscreen, then `screen.orientation.lock('landscape')` (Android only works in
   fullscreen); the installed app gets landscape from the manifest. iPhone has no Fullscreen API, so
   Safari's bars stay; layouts must work at `100dvh` with them.
+- A button at the Home Lobby's top right goes full screen and back. It is left out where the browser cannot
+  and in the installed app, which fills the screen already.
 - `viewport-fit=cover`; every control sits inside `env(safe-area-inset-*)` plus its own inset.
 - On `html`, `body`, the canvas and every overlay: `touch-action: none`, `user-select: none`,
   `-webkit-touch-callout: none`, `overscroll-behavior: none`. `contextmenu` is prevented.
@@ -90,8 +92,9 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
 | Holstered, standing | +15 % (*tune*) |
 
 Crouching lowers the eye to 1.15 m and lying prone to 0.45 m; crouching, prone, aiming and healing slow the
-walk, and crouching and prone steady the aim and make the player harder to hit. A jump rises about 0.6 m;
-pressing jump while low only stands up. No head bob and no camera shake.
+walk, and crouching and prone steady the aim and make the player harder to hit. A jump, the same in fights
+and Free Walk, rises 0.8 m and lands after 0.67 s, with no second jump in the air; pressing jump while low
+only stands up. No head bob and no camera shake.
 
 Peek moves the head 0.6 m out to that side and tips the view 10°, stopping short of walls and trunks; tapping
 the same button again stands straight. Shots, throws and Bot sight use the head, so the body can stay behind
@@ -100,7 +103,9 @@ cover, and a peeking player is a little harder to hit. Lying down, jumping and s
 ## Camera
 
 Third person by default, as popular phone shooters have it: the player's figure stands left of the
-crosshair, seen from over the right shoulder. In Free Walk it carries no Weapon.
+crosshair, seen from over the right shoulder. In Free Walk it carries no Weapon, and the only buttons are
+Jump and Free Look, where the Button Layout puts them; First person view leaves out Free Look. In HD 3D a
+Squadmate standing idle breathes out of step with the others and glances about with its head and Weapon.
 
 **Character Figures.** People have round limbs, a face with eyes, nose and ears, hair, hands and boots, and
 stand on a soft Blob Shadow. The player wears a teal jacket, blue-grey trousers and a small brown pack, and
@@ -125,7 +130,7 @@ then the shot stops on that wall, and the crosshair turns into a red ×.
 The start screen is the live town: the player's figure stands on the market street by the Spawn Point,
 facing the camera and the low sun, left of centre with room above the head, and the camera drifts slightly.
 Only the edges are shaded. Top left, the title between corner brackets, underlined in amber. Top right, the
-Graphics Mode with Offline Ready, then Settings and Credits. Bottom left, Character Select. Bottom right,
+Graphics Mode with Offline Ready, then full screen, Settings and Credits. Bottom left, Character Select. Bottom right,
 the Mode Tabs Battle, Outpost and Rescue, then Easy, Normal (chosen at first), Hard or, on Battle only, Free
 Walk, above Play. On the Rescue tab DeDee is captive: her card turns grey under a CAPTIVE badge, and if she
 was chosen the last other pick takes over, with the notice "DeDee is captive — switched to John". Play puts the
@@ -135,8 +140,8 @@ or Credits is open, the page is hidden or the graphics context is lost. The Load
 
 ## HUD
 
-- **Walk-Test Milestone.** Only Pause (top right, 48 dp) and the Offline Ready badge. Everything else is
-  the city.
+- **Free Walk.** Pause, the gear, Jump and Free Look. Everything else is the city: no Minimap, Tactical Map
+  or waypoint.
 - **Debug HUD** (`?debug=1`). Top left, monospace 12 dp on a 60 % black panel, refreshed at 4 Hz: fps,
   frame time p50/p95/p99, long frames > 50 ms, draw calls, triangles, render size and pixel ratio, GPU
   string, lat/lon, chunk, Look Probe (with a dot at the screen centre), the last 5 errors (kept in memory
@@ -152,8 +157,11 @@ or Credits is open, the page is hidden or the graphics context is lost. The Load
   whoever hit, and an Enemy Airstrike warning with red rings on the ground.
 - **Squad.** A chip per Squadmate under the wave and score: name, health bar and, while DOWN, the seconds
   left, or OUT once it bled out. A pulsing REVIVE marker with the countdown floats over each DOWN one, kept at
-  the screen's edge when it is out of view. Squadmates show on the Minimap. In the Rescue, DeDee's marker is
-  larger and reads REVIVE DeDee. The Offline Ready badge sits under the gear and Pause, clear of the chips.
+  the screen's edge when it is off to a side or above, and hidden when it is behind the camera. Squadmates show
+  on the Minimap. In the Rescue, DeDee's marker is larger and reads REVIVE DeDee. The Offline Ready badge is
+  the Bench Walk's alone; play is kept clear of it.
+- **Health bars.** A green bar with its name floats over each Squadmate standing in view, and a red bar over
+  each enemy in sight within 35 m, or farther once hit; never through a wall.
 - **Tactical Map** (fights only). A tap on the Minimap, or M, puts the whole town over the middle of the
   screen, north up, drawn from the Ground Raster. Pinch or the wheel zooms (up to 2.5 px per metre), a drag
   pans, + and − step, Center comes back to the player at four times the whole-town view (*tune*). Named places:
@@ -175,7 +183,8 @@ or Credits is open, the page is hidden or the graphics context is lost. The Load
 The first Story Mission, on the highway south of the welcome sign. The player and Squad start about 45 m south
 of the boom gate behind roadside cover.
 
-- **The compound.** Red-and-cream boom gate, a gantry sign reading TAMU SOUTH CHECKPOINT · STOP, barbed wire
+- **The compound.** Red-and-cream boom gate, a gantry sign reading တမူးမြို့အဝင် စစ်ဆေးရေးဂိတ် · ရပ် over
+  TAMU SOUTH CHECKPOINT · STOP, barbed wire
   with a gap on each flank, two Watchtowers, sandbag bunkers, barriers, drums, pickups, a stilt house and
   shophouses, the Myanmar flag on its pole and the amber Capture Ring.
 - **Phases.** OBJ: BREACH THE SOUTH CHECKPOINT, then OBJ: HOLD THE YARD · CLEAR REINFORCEMENTS, then

@@ -320,7 +320,8 @@ function run(view: View) {
     leaveHome();
     playing = true;
     screens.showPlaying();
-    hud.show(mode !== 'walk');
+    // The Bench Walk and a held CI Pose show no buttons.
+    hud.show(bench || held ? false : mode === 'walk' ? 'walk' : 'combat', settings.firstPerson);
     if (bench) bench.start();
     else controls.enable(combat?.state.status !== 'over');
     loop.start();
@@ -328,7 +329,7 @@ function run(view: View) {
   const stop = () => {
     playing = false;
     loop.stop();
-    hud.still();
+    hud.show(false);
     controls.enable(false);
     awake.drop();
     // Nothing held carries over to the next fight or view.
@@ -402,7 +403,6 @@ function run(view: View) {
     stop();
     const { state, mission } = combat;
     const { wave, score, kills, squadKills, revives, won, difficulty } = state;
-    hud.show(false);
     if (mission) {
       const seconds = mission.seconds;
       const held = mission.story === 'rescue' ? combat.squad.find((m) => m.active && m.id === CAPTIVE_ID) : undefined;
@@ -630,7 +630,12 @@ function run(view: View) {
       combat = createCombat(loaded, query, params.has('e2e') ? seeded(1) : undefined);
       combat.state.autoFire = settings.autoFire;
       combat.state.aimAssist = settings.aimAssist;
-      sim = createSim(query, origin, (intent, seconds) => combat!.step(sim!.player, intent, seconds));
+      sim = createSim(
+        query,
+        origin,
+        (intent, seconds) => combat!.step(sim!.player, intent, seconds),
+        () => combat!.state.status === 'off',
+      );
       rig = createCameraRig(query);
       rig.firstPerson = settings.firstPerson;
       redraw();

@@ -11,7 +11,17 @@ import { cameraSide, shoulderPoint } from './camera-rig';
 import { createEvents, EVENT } from './events';
 import { ACTION, type Intent } from './intent';
 import { createNav } from './nav';
-import { CROUCH_EYE, EYE_HEIGHT, LEAN, MAX_PITCH, PRONE_EYE, type Actor } from './sim-loop';
+import {
+  advanceJump,
+  CROUCH_EYE,
+  EYE_HEIGHT,
+  JUMP,
+  LEAN,
+  MAX_PITCH,
+  PRONE_EYE,
+  type Actor,
+  type Air,
+} from './sim-loop';
 import { createSquad, eyeOf, MAX_SQUAD, standing, type Mate, type OperatorId } from './squad';
 import {
   AIRSTRIKE,
@@ -59,8 +69,6 @@ const MUZZLE = { ahead: 0.5, side: 0.25, below: 0.25 };
 const COVER = 5;
 /** Metres a peeking head stays out of walls and trunks. */
 const HEAD_GAP = 0.25;
-/** A hop: launch speed in m/s and gravity, for about 0.6 m up and 0.6 s in the air. */
-const JUMP = { speed: 3.8, gravity: 12 };
 /** Bots appear this far from the player, straight line. */
 export const SPAWN_NEAR = 35;
 export const SPAWN_FAR = 135;
@@ -417,9 +425,8 @@ export function createCombat(
   const stood = { x: 0, z: 0 };
   /** So few Bots are left in the wave that they come to the player. */
   let closing = false;
-  /** Metres the hop holds the player above the ground, and its climbing speed. */
-  let rise = 0;
-  let climb = 0;
+  /** The jump under way. */
+  const air: Air = { rise: 0, climb: 0 };
   const queued = { fire: false, actions: 0, weapon: -1, sight: -1 };
   /** The aim direction of the step, and the hit of the last trace. */
   const aim = { x: 0, y: 0, z: 0 };
@@ -919,7 +926,7 @@ export function createCombat(
         pitch = Math.atan2(height - sy, flat);
       }
       const still = state.prone ? 0.45 : state.crouched ? 0.65 : 1;
-      const stance = (moving ? 1.6 : 1) * (rise ? 2 : still);
+      const stance = (moving ? 1.6 : 1) * (air.rise ? 2 : still);
       // Aiming steadies every gun, and a bolt-action completely.
       const scope = !state.scoped ? 1 : weapon.bolt ? 0 : 0.45;
       const spread = weapon.spread * stance * scope;
@@ -1048,14 +1055,10 @@ export function createCombat(
     player.pace = state.prone ? 0.25 : state.crouched || state.healing ? 0.55 : state.scoped ? 0.65 : 1;
     if (state.holstered && !state.crouched && !state.prone && !state.healing) player.pace *= HOLSTER_PACE;
     const eye = state.prone ? PRONE_EYE : state.crouched ? CROUCH_EYE : EYE_HEIGHT;
-    // The hop rides on top of the smoothed eye height.
-    const ground = player.eye - rise;
-    if (climb) {
-      climb -= JUMP.gravity * dt;
-      rise = Math.max(0, rise + climb * dt);
-      if (!rise) climb = 0;
-    }
-    player.eye = ground + (eye - ground) * Math.min(1, dt * 12) + rise;
+    // The jump rides on top of the smoothed eye height.
+    const ground = player.eye - air.rise;
+    advanceJump(air, dt);
+    player.eye = ground + (eye - ground) * Math.min(1, dt * 12) + air.rise;
     peek(player, dt);
   }
 
@@ -1065,18 +1068,18 @@ export function createCombat(
       state.crouched = !state.crouched;
       state.prone = false;
     }
-    if (actions & ACTION.prone && !rise) {
+    if (actions & ACTION.prone && !air.rise) {
       state.prone = !state.prone;
       state.crouched = false;
     }
     if (actions & ACTION.jump) {
       if (state.crouched || state.prone) state.crouched = state.prone = false;
-      else if (!climb) climb = JUMP.speed;
+      else if (!air.rise && !air.climb) air.climb = JUMP.speed;
     }
     if (actions & ACTION.peekLeft) state.lean = state.lean < 0 ? 0 : -1;
     if (actions & ACTION.peekRight) state.lean = state.lean > 0 ? 0 : 1;
     // Nobody peeks lying down, in the air or at a run.
-    if (state.prone || climb || rise || sprinting) state.lean = 0;
+    if (state.prone || air.climb || air.rise || sprinting) state.lean = 0;
   }
 
   /** Moves the head out to the side chosen, stopping short of walls and trunks. */
@@ -1357,7 +1360,7 @@ export function createCombat(
     bot.cooldown = level.interval * kind.interval * (0.75 + random() * 0.5);
     bot.flash = 0.06;
     const far = bot.kind === 3 ? Math.min(1, 0.6 + 12 / away) : Math.min(1, 0.45 + 5.5 / away);
-    const low = state.prone ? 0.55 : state.crouched ? 0.75 : rise ? 0.8 : 1;
+    const low = state.prone ? 0.55 : state.crouched ? 0.75 : air.rise ? 0.8 : 1;
     // Peeking shows less of the body; a squadmate moves about and is harder still to hit.
     const exposed = prey
       ? prey.crouched
@@ -1772,7 +1775,7 @@ export function createCombat(
     closing = false;
     raidIn = level.raid * 0.5;
     state.onTarget = state.blocked = state.scoped = state.holstered = state.crouched = state.prone = false;
-    rise = climb = state.lean = 0;
+    air.rise = air.climb = state.lean = 0;
     state.healing = state.reloading = state.streak = state.uav = state.strikes = state.armor = 0;
   }
 
@@ -1786,6 +1789,10 @@ export function createCombat(
     events,
     botsLeft,
     squad: squad.mates,
+    /** Whether no building hides `bot` from (x, y, z). */
+    seen: sees,
+    /** The health `bot` started with. */
+    fullHealth: (bot: Bot) => level.health * BOT_KINDS[bot.kind].health,
     /** The story being fought, or null in the waves. */
     get mission(): MissionStatus | null {
       return state.status === 'off' ? null : (mission?.status ?? null);

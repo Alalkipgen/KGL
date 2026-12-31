@@ -22,3 +22,13 @@ export function press(className: string, label: string, act: () => void): HTMLBu
   });
   return button;
 }
+
+/** Moves a node to (x, y), percent of the screen, by its transform alone, written only when it moves. */
+export function placer(node: HTMLElement) {
+  let shown = '';
+  return (x: number, y: number) => {
+    const [px, py] = [Math.round((x * window.innerWidth) / 100), Math.round((y * window.innerHeight) / 100)];
+    const at = `translate3d(${px}px, ${py}px, 0)`;
+    if (at !== shown) node.style.transform = shown = at;
+  };
+}

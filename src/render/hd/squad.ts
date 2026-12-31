@@ -122,6 +122,10 @@ export function createHdSquad(
         pose.eye = mate.crouched ? CROUCH_EYE : EYE_HEIGHT;
         pose.down = mate.down || mate.lost;
         pose.aim = !pose.down && mate.target >= 0;
+        // A captive's arms hang free; one with nothing to do looks about, each to its own beat.
+        pose.unarmed = !!mate.captive;
+        pose.seed = i + 1;
+        pose.idle = !mate.moving && !pose.aim && !pose.down && !mate.captive;
         pose.fired = mate.flash > 0;
         figure.update(pose, seconds);
         // A captive holds no rifle.

@@ -56,6 +56,9 @@ names in [GLOSSARY.md](GLOSSARY.md).
 - The Rescue Story Mission frees DeDee from the Police Station's Lockup and escorts her out.
 - The Tactical Map, from a tap on the Minimap or M, takes a Waypoint Pin, and the Story Missions mark their
   objective on screen. Dragging it redraws once a frame, and right clicks and cancelled taps do nothing.
+- Health bars float over the Squad and nearby enemies, standing Squadmates idle each their own way, one 0.8 m
+  jump serves fights and Free Walk, Free Walk shows only Jump and Free Look, the Home Lobby goes full screen,
+  and the South Checkpoint's sign is in Burmese and English.
 - Next: the phone checks below, then Difficulty and controls from what they show.
 
 ## Phone checks waiting
@@ -70,6 +73,8 @@ Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro u
 - [ ] Throws, RPG and Mortar feel right
 - [ ] Every button's picture is clear at a glance, and Fire, Scope and the Weapon Slots are easy to reach
 - [ ] Jump and prone feel right, and the buttons under the right thumb are not hit by mistake
+- [ ] Health bars read well without cluttering a full wave, and Free Walk's two buttons feel right
+- [ ] The full screen button works, and the sign's Burmese reads clearly from the road
 - [ ] Peek left and right is easy to reach and the lean looks right; shooting from behind a corner or tree works
 - [ ] The third-person view is comfortable: the figure does not hide the target, and passing walls and thick trees feels smooth
 - [ ] Shots hit what the crosshair covers; hugging a corner shows the red × and the wall takes the shot
