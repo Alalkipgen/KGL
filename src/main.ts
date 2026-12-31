@@ -20,6 +20,7 @@ import type { Landmark } from './render/hd/hd';
 import { LENS, lobbyAspect, lobbyCamera, lobbyFigure } from './render/lobby';
 import { createLoop } from './render/loop';
 import { createOutpostScenery, type OutpostScenery } from './render/outpost';
+import { createPoliceScenery, type PoliceScenery } from './render/police';
 import { createPlayerModel, type PlayerModel } from './render/player';
 import type { Swapped } from './render/swap';
 import { POSES, isPoseName, type Pose } from './render/poses';
@@ -30,6 +31,7 @@ import { placeCover, withCover, type Cover } from './sim/cover';
 import { EVENT, type CombatEvent } from './sim/events';
 import { clearIntent, createIntent } from './sim/intent';
 import { createOutpost, outpostCover } from './sim/outpost';
+import { createRescue, rescueCover } from './sim/rescue';
 import { createAutoWalk, planRoute } from './sim/route';
 import { createSim, STEP, type Sim } from './sim/sim-loop';
 import { MAX_SQUAD, squadFor } from './sim/squad';
@@ -44,15 +46,16 @@ import { el } from './ui/dom';
 import { FrameStats } from './ui/frame-stats';
 import { enterFullscreen } from './ui/fullscreen';
 import { createLookProbe } from './ui/look-probe';
-import { createScreens, difficultyOf, showError, storyOf, type Mode } from './ui/screens';
+import { CAPTIVE_ID, createScreens, difficultyOf, showError, storyOf, type Mode } from './ui/screens';
 import { startServiceWorker } from './ui/service-worker';
 import { keepBest, loadSettings, save, settingsRows } from './ui/settings';
 import { strings } from './ui/strings';
 import { createWakeLock } from './ui/wake-lock';
-import { withBoxes } from './world/boxes';
+import { createDoor, withBoxes } from './world/boxes';
 import { PROP } from './world/format';
 import { loadWorldPack } from './world/load';
 import { CRATES, outpostBoxes, outpostKeeps, outpostTrunks, START, TOWERS, TREES } from './world/tamu-outpost';
+import * as police from './world/tamu-police-compound';
 import type { WorldData } from './world/world-pack';
 import { createWorldQuery } from './world/world-query';
 
@@ -61,14 +64,21 @@ const BENCH_SECONDS = 90;
 const FALL_SECONDS = 1.6;
 /** Seconds the HD soldier keeps the rifle raised after a shot. */
 const RAISED_SECONDS = 0.9;
-/** The outpost's towers and crates, which HD 3D draws with the owner's models. */
+/** The story compounds' towers, crates and station house, which HD 3D draws with the owner's models. */
 const LANDMARKS: readonly Landmark[] = [
   // The towers change to their lighter copies close by, and those still cast shadows.
-  { model: 'Watchtower', records: TOWERS, reach: 220, farFrom: 22, casts: true, farCasts: true },
+  { model: 'Watchtower', records: [...TOWERS, ...police.TOWERS], reach: 220, farFrom: 22, casts: true, farCasts: true },
   { model: 'AmmoCrate', records: CRATES, reach: 60, farFrom: 60, casts: false },
+  {
+    model: 'TamuPoliceStation',
+    records: [{ ...police.toWorld(police.STATION.u, police.STATION.v), turn: police.TURN.front }],
+    reach: 300,
+    farFrom: 70,
+    casts: true,
+  },
 ];
-/** The trees round the outpost, which HD 3D draws as it does the town's. */
-const OUTPOST_TREES: readonly Swapped[] = TREES.map(({ kind, x, z }, i) => ({
+/** The trees round the story compounds, which HD 3D draws as it does the town's. */
+const STORY_TREES: readonly Swapped[] = [...TREES, ...police.TREES].map(({ kind, x, z }, i) => ({
   kind: kind === 'shade' ? PROP.shade : PROP.banana,
   x,
   z,
@@ -111,6 +121,9 @@ function run(view: View) {
   let autoWalk: ReturnType<typeof createAutoWalk> | undefined;
   let combat: Combat | undefined;
   let scenery: OutpostScenery | undefined;
+  let station: PoliceScenery | undefined;
+  /** Opens or shuts the lockup's cell door to people. */
+  let openCell: (open: boolean) => void = () => {};
   /** Landmarks HD 3D has no model for, so the scenery draws stand-ins. */
   let missing = new Set(LANDMARKS.map(({ model }) => model));
   let origin = { x: 0, z: 0, yaw: 0 };
@@ -232,10 +245,24 @@ function run(view: View) {
     audio.event(event, sim.player);
   };
 
-  /** The outpost's flag, boom gate and Capture Ring, moved on by `seconds`. */
+  /** The story compounds' flags, gates and doors, moved on by `seconds`. */
   const animate = (seconds: number) => {
-    if (sim) scenery?.update(combat?.mission ?? null, sim.player.x, sim.player.z, seconds);
+    if (!sim) return;
+    const mission = combat?.mission ?? null;
+    scenery?.update(mission, sim.player.x, sim.player.z, seconds);
+    station?.update(mission, seconds);
   };
+  /** Who plays now, and takes over next time DeDee is held. */
+  const takeCharacter = (id: CharacterId) => {
+    settings.character = id;
+    if (id !== CAPTIVE_ID) settings.spare = id;
+    save(settings);
+    hdSquad?.prepare(squadFor(id));
+    void chooseFigure?.(id).then(() => {
+      if (sim && !playing) redraw();
+    });
+  };
+  let chooseFigure: ((id: CharacterId) => Promise<unknown>) | undefined;
 
   /** Sound, effects, camera zoom and HUD after the sim has moved on by `seconds`. */
   const show = (seconds: number, eye: ReturnType<Sim['eye']>, camera: Pose) => {
@@ -252,7 +279,8 @@ function run(view: View) {
     view.setZoom(zoom);
     controls.setZoom(zoom);
     hud.update(combat, sim.player, seconds, rig);
-    controls.setRevive(combat.state.status !== 'over' && combat.state.revivable >= 0);
+    const lock = !!combat.mission?.captive && combat.mission.holding;
+    controls.setRevive(combat.state.status !== 'over' && (combat.state.revivable >= 0 || lock));
   };
 
   const loop = createLoop((elapsed) => {
@@ -318,18 +346,32 @@ function run(view: View) {
   /** A battle, story or walk, chosen on the start or result screens. */
   const begin = (chosen: Mode) => {
     const story = storyOf(chosen);
-    // The Rescue story is not built yet.
-    if (contextLost || !sim || !combat || story === 'rescue') return;
+    if (contextLost || !sim || !combat) return;
+    // DeDee is held in the Rescue story, so someone else always plays it.
+    if (story === 'rescue' && settings.character === CAPTIVE_ID) {
+      takeCharacter(settings.spare);
+      screens.markCharacter(settings.spare);
+      const name = CHARACTERS.find((c) => c.id === settings.spare)!.name;
+      screens.showNotice(`${strings.captiveSwitch} ${name}`, 4000);
+    }
     leaveHome();
     disarm();
+    openCell(false);
     mode = chosen;
     fallen = 0;
-    if (!bench) sim.place(story === 'outpost' ? START : origin);
+    if (!bench) sim.place(story === 'outpost' ? START : story === 'rescue' ? police.START : origin);
     rig?.reset();
     if (chosen !== 'walk') {
       const difficulty = difficultyOf(chosen);
-      const mission = story === 'outpost' ? createOutpost(difficulty) : undefined;
-      combat.start(difficulty, { squad: squadFor(settings.character), around: sim.player, mission });
+      const mission =
+        story === 'outpost'
+          ? createOutpost(difficulty)
+          : story === 'rescue'
+            ? createRescue(difficulty, openCell)
+            : undefined;
+      // Rescuing her, DeDee joins only once freed; her model is read with the rest, so she appears at once.
+      const squad = squadFor(settings.character).filter((id) => story !== 'rescue' || id !== CAPTIVE_ID);
+      combat.start(difficulty, { squad, around: sim.player, mission });
       combatView.reset();
       hud.reset();
     }
@@ -356,7 +398,9 @@ function run(view: View) {
     hud.show(false);
     if (mission) {
       const seconds = mission.seconds;
-      screens.showMission(mode, { won, seconds, kills: kills + squadKills, revives, difficulty });
+      const held = mission.story === 'rescue' ? combat.squad.find((m) => m.active && m.id === CAPTIVE_ID) : undefined;
+      const vip = held && (held.down || held.lost ? 0 : held.health);
+      screens.showMission(mode, { won, seconds, kills: kills + squadKills, revives, difficulty, vip });
     } else screens.showOver(mode, { wave, score, kills, best: keepBest(difficulty, score) });
   };
   const finishBench = () => {
@@ -492,20 +536,14 @@ function run(view: View) {
       const hd = await enterHd(view, loaded, files, swaps, combatView, settings.character, cover, LANDMARKS);
       missing = hd.missing;
       figure = hd.figure;
+      chooseFigure = (id) => hd.figure.choose(id);
       hdSquad = hd.squad;
       combatView.useSquad(hdSquad);
       // Read behind the Home Lobby, so the Squad is ready by the time a battle starts.
       hdSquad.prepare(squadFor(settings.character));
       // Without the models there is only the soldier, so nothing to choose.
       if (CHARACTERS.some(({ file }) => files.has(file))) {
-        screens.showCharacters(settings.character, (id: CharacterId) => {
-          settings.character = id;
-          save(settings);
-          hdSquad?.prepare(squadFor(id));
-          void hd.figure.choose(id).then(() => {
-            if (sim && !playing) redraw();
-          });
-        });
+        screens.showCharacters(settings.character, takeCharacter, () => settings.spare);
       }
       combatView.useBots(hd.bots);
       // The HD soldiers bring their own shadows.
@@ -525,14 +563,20 @@ function run(view: View) {
   };
   Promise.all([loadWorldPack(base), loadCity(base, { swaps: chosen === 'hd' })]).then(
     async ([pack, city]) => {
-      // The cover and the outpost go into the collision before anything looks at the town.
-      const scattered = placeCover(pack, createWorldQuery(pack)).filter(({ x, z }) => !outpostKeeps(x, z));
-      const cover = [...scattered, ...outpostCover()];
-      const loaded = withBoxes(withCover(pack, cover), outpostBoxes(), outpostTrunks());
+      // The cover and the story compounds go into the collision before anything looks at the town.
+      const scattered = placeCover(pack, createWorldQuery(pack)).filter(
+        ({ x, z }) => !outpostKeeps(x, z) && !police.policeKeeps(x, z),
+      );
+      const cover = [...scattered, ...outpostCover(), ...rescueCover()];
+      const covered = withCover(pack, cover);
+      // The cell door goes in first, so it is found again to open it.
+      const boxes = [police.cellDoor(), ...police.policeBoxes(), ...outpostBoxes()];
+      const loaded = withBoxes(covered, boxes, [...outpostTrunks(), ...police.policeTrunks()]);
+      openCell = createDoor(loaded, covered.rings.length);
       world = loaded;
       look = createLookProbe(loaded, view.aim);
       view.setCity(city);
-      if (chosen === 'hd') await enterHd(loaded, [...city.swaps, ...OUTPOST_TREES], cover);
+      if (chosen === 'hd') await enterHd(loaded, [...city.swaps, ...STORY_TREES], cover);
       const hd = graphics === 'hd';
       scenery = createOutpostScenery({
         hd,
@@ -543,6 +587,13 @@ function run(view: View) {
         cover: hd ? undefined : coverGeometry(cover),
       });
       view.add(...scenery.meshes);
+      station = createPoliceScenery({
+        hd,
+        station: !hd || missing.has('TamuPoliceStation'),
+        tower: !hd || missing.has('Watchtower'),
+        trees: !hd,
+      });
+      view.add(...station.meshes);
       view.add(...figure.meshes, shadows.mesh);
       view.addCombat(combatView);
       if (graphics === 'hd') await view.warm();

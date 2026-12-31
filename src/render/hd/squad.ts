@@ -100,10 +100,12 @@ export function createHdSquad(
 
   return {
     meshes: [root, ...stand.meshes],
+    drawsCaptive: true,
     prepare,
     update(mates: readonly Mate[], seconds: number, camera?: Pose) {
       for (let k = 0; k < figures.length; k++) figures[k].hide();
       let drawn = 0;
+      let armed = 0;
       for (let i = 0; i < MAX_SQUAD; i++) {
         const mate = mates[i];
         const figure = mate?.active ? cache.get(mate.id)?.figure : undefined;
@@ -118,9 +120,10 @@ export function createHdSquad(
         pose.aim = !pose.down && mate.target >= 0;
         pose.fired = mate.flash > 0;
         figure.update(pose, seconds);
-        if (rifles) {
+        // A captive holds no rifle.
+        if (rifles && !mate.captive) {
           figure.holder.updateWorldMatrix(true, false);
-          rifles.setMatrixAt(drawn, figure.holder.matrixWorld);
+          rifles.setMatrixAt(armed++, figure.holder.matrixWorld);
         }
         // Down, the figure lies forward of its feet.
         const lie = pose.down ? 0.8 : 0;
@@ -129,8 +132,8 @@ export function createHdSquad(
       }
       blobs.mesh.visible = drawn > 0;
       if (rifles) {
-        rifles.count = drawn;
-        rifles.visible = drawn > 0;
+        rifles.count = armed;
+        rifles.visible = armed > 0;
         rifles.instanceMatrix.needsUpdate = true;
       }
       stand.update(mates, seconds, camera, skip);

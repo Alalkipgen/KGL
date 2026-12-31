@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import { toWorld as station, YAW_IN } from '../../src/world/tamu-police-compound';
 import { toWorld } from '../../src/world/tamu-outpost';
 import { boot, collectErrors, startMode, startPreview } from './helpers';
 
@@ -21,7 +22,7 @@ const smoothed = (page: Page) =>
 const BUDGET = {
   classic: { calls: 25, triangles: 200_000 },
   hd: { calls: 60, triangles: 500_000 },
-  /** HD 3D round the South Checkpoint, where the compound, its garrison and the Squad are all in view. */
+  /** HD 3D round the South Checkpoint or the Police Station, with the compound, garrison and Squad in view. */
   compound: { calls: 85, triangles: 700_000 },
 };
 
@@ -68,6 +69,46 @@ test('the Outpost story stays within its HD 3D budget round the South Checkpoint
     { at: null, yaw: 0 },
     { at: toWorld(-12, 2), yaw: 0 },
     { at: toWorld(-20, -6), yaw: -Math.PI / 2 },
+  ];
+  for (const { at, yaw } of views) {
+    if (at) await page.evaluate(([x, z, yaw]) => window.__kgl!.warp(x, z, yaw), [at.x, at.z, yaw] as const);
+    await page.evaluate(() => window.__kgl!.step(12));
+    // A model is read when first drawn, and shows from a later frame.
+    await page.waitForTimeout(500);
+    const stats = await page.evaluate(() => {
+      window.__kgl!.step(1);
+      return window.__kgl!.stats();
+    });
+    expect(stats.calls).toBeLessThanOrEqual(BUDGET.compound.calls);
+    expect(stats.triangles).toBeGreaterThan(1_000);
+    expect(stats.triangles).toBeLessThanOrEqual(BUDGET.compound.triangles);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('the Rescue story holds DeDee captive and stays within its HD 3D budget', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1`);
+  const choice = (name: string) => page.getByRole('button', { name, exact: true });
+  await choice('DeDee').tap();
+  await page.getByRole('tab', { name: 'Rescue', exact: true }).tap();
+  // DeDee is held: her card says so, and John takes over.
+  const captive = page.getByRole('button', { name: /DeDee/ });
+  await expect(captive).toBeDisabled();
+  await expect(captive).toContainText('CAPTIVE');
+  await expect(choice('John')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('DeDee is captive — switched to John')).toBeVisible();
+  // The frame loop is held, so only these sim steps run.
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+  });
+  await startMode(page, 'Hard');
+  // The start, the gate looking in, and the yard's right side looking across to the lockup.
+  const views = [
+    { at: null, yaw: 0 },
+    { at: station(0, 21), yaw: YAW_IN },
+    { at: station(12, 4), yaw: Math.atan2(station(12, 4).x - station(-17, -4).x, station(12, 4).z - station(-17, -4).z) },
   ];
   for (const { at, yaw } of views) {
     if (at) await page.evaluate(([x, z, yaw]) => window.__kgl!.warp(x, z, yaw), [at.x, at.z, yaw] as const);

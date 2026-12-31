@@ -41,6 +41,8 @@ const SHOT = { damage: 11, accuracy: 0.38, head: 0.08, burst: 3, gap: 0.12, rest
 const REGEN = { after: 5, rate: 6 };
 /** Further than this from the player, a squadmate is brought back beside them. */
 const LEASH = 45;
+/** The player's last steps, kept for squadmates to follow round walls: how many, and metres apart. */
+const TRAIL = { steps: 40, every: 1.2 };
 
 export interface Mate {
   id: OperatorId;
@@ -81,6 +83,13 @@ export interface Mate {
   lastZ: number;
   /** Metres walked, for the leg swing. */
   stride: number;
+  /** Seconds of bleed-out of its own, or 0 for the difficulty's. */
+  limit: number;
+  /** Points to walk before falling into formation, and the one it heads for. */
+  way: readonly { x: number; z: number }[];
+  leg: number;
+  /** Held captive: shown, but not yet in the Squad. */
+  captive?: boolean;
 }
 
 // prettier-ignore
@@ -88,6 +97,12 @@ const blank = (id: OperatorId): Mate => ({
   id, active: false, x: 0, z: 0, yaw: 0, health: MATE_HEALTH, down: false, bleed: 0, lost: false, revive: 0,
   crouched: false, target: -1, seen: 0, cooldown: 0, calm: 0, burst: 0, flash: 0, look: 0, moving: false,
   node: -1, covered: false, coverX: 0, coverZ: 0, covering: 0, since: 0, lastX: 0, lastZ: 0, stride: 0,
+  limit: 0, way: [], leg: 0,
+});
+
+/** `id` held captive at `at`: a crouched figure that nothing moves or harms. */
+export const captiveOf = (id: OperatorId, at: { x: number; z: number; yaw: number }): Mate => ({
+  ...blank(id), active: true, captive: true, crouched: true, x: at.x, z: at.z, yaw: at.yaw,
 });
 
 /** On its feet and in the fight. */
@@ -121,6 +136,28 @@ export function createSquad(deps: SquadDeps) {
   let bleedFor = BLEED_SECONDS.normal;
   let bledOut: ((id: OperatorId) => void) | undefined;
   const spot = { x: 0, z: 0 };
+  /** The player's trail, a ring of `crumbs` steps ending before `head`; empty when not `trailing`. */
+  const trail = Array.from({ length: TRAIL.steps }, () => ({ x: 0, z: 0 }));
+  let head = 0;
+  let crumbs = 0;
+  let trailing = false;
+
+  function drop(player: Actor) {
+    const last = trail[(head + TRAIL.steps - 1) % TRAIL.steps];
+    if (crumbs && Math.hypot(player.x - last.x, player.z - last.z) < TRAIL.every) return;
+    trail[head].x = player.x;
+    trail[head].z = player.z;
+    head = (head + 1) % TRAIL.steps;
+    crumbs = Math.min(TRAIL.steps, crumbs + 1);
+  }
+
+  /** The newest step of the player's trail that `mate` can walk straight to, or undefined. */
+  function crumb(mate: Mate) {
+    for (let k = 1; k <= crumbs; k++) {
+      const c = trail[(head + TRAIL.steps - k) % TRAIL.steps];
+      if (Math.hypot(c.x - mate.x, c.z - mate.z) > 0.5 && !query.barred(mate.x, mate.z, c.x, c.z)) return c;
+    }
+  }
 
   /** The formation place `i` in `spot`, pulled in where a wall is in the way. */
   function slot(i: number, player: Actor) {
@@ -148,6 +185,7 @@ export function createSquad(deps: SquadDeps) {
     mate.node = -1;
     mate.covered = mate.moving = false;
     mate.covering = mate.since = 0;
+    mate.leg = mate.way.length;
   }
 
   /** Fills place `i` with `id`, fresh, beside the player. */
@@ -209,39 +247,49 @@ export function createSquad(deps: SquadDeps) {
   function walk(mate: Mate, i: number, player: Actor, dt: number) {
     const fromPlayer = Math.hypot(mate.x - player.x, mate.z - player.z);
     if (fromPlayer > LEASH) return place(i, player);
-    const at = slot(i, player);
+    // A way it was given comes first, out of a cell say.
+    const way = mate.leg < mate.way.length ? mate.way[mate.leg] : undefined;
+    const at = way ?? slot(i, player);
     let gx = at.x;
     let gz = at.z;
     mate.covering = Math.max(0, mate.covering - dt);
-    if (mate.covering && mate.covered && Math.hypot(mate.coverX - gx, mate.coverZ - gz) < 5) {
+    if (!way && mate.covering && mate.covered && Math.hypot(mate.coverX - gx, mate.coverZ - gz) < 5) {
       gx = mate.coverX;
       gz = mate.coverZ;
     } else mate.covered = false;
     const away = Math.hypot(gx - mate.x, gz - mate.z);
-    mate.moving = away > (mate.moving ? 0.4 : mate.covered ? 0.3 : 1.6);
+    if (way && away < 0.4) return void mate.leg++;
+    mate.moving = !!way || away > (mate.moving ? 0.4 : mate.covered ? 0.3 : 1.6);
     let mx = 0;
     let mz = 0;
     let speed = 0;
     if (mate.moving) {
-      if (query.barred(mate.x, mate.z, gx, gz)) {
-        // Round a wall or fence by road, towards the player.
-        if (mate.node < 0) mate.node = nav.nearest(mate.x, mate.z);
-        else if (Math.hypot(roads.x[mate.node] - mate.x, roads.z[mate.node] - mate.z) < 0.9)
-          mate.node = nav.closer(mate.node);
-        gx = roads.x[mate.node];
-        gz = roads.z[mate.node];
+      if (!way && query.barred(mate.x, mate.z, gx, gz)) {
+        const step = trailing ? crumb(mate) : undefined;
+        if (step) {
+          mate.node = -1;
+          gx = step.x;
+          gz = step.z;
+        } else {
+          // Round a wall or fence by road, towards the player.
+          if (mate.node < 0) mate.node = nav.nearest(mate.x, mate.z);
+          else if (Math.hypot(roads.x[mate.node] - mate.x, roads.z[mate.node] - mate.z) < 0.9)
+            mate.node = nav.closer(mate.node);
+          gx = roads.x[mate.node];
+          gz = roads.z[mate.node];
+        }
       } else mate.node = -1;
       const length = Math.hypot(gx - mate.x, gz - mate.z) || 1;
       mx = (gx - mate.x) / length;
       mz = (gz - mate.z) / length;
-      speed = away > 8 ? 5.8 : away > 3.5 ? 4.2 : 2.6;
+      speed = way ? 3 : away > 8 ? 5.8 : away > 3.5 ? 4.2 : 2.6;
     }
     // Out of the strip behind and ahead of the player, so no one stands between the camera and the aim.
     const fx = -Math.sin(player.yaw);
     const fz = -Math.cos(player.yaw);
     const ahead = (mate.x - player.x) * fx + (mate.z - player.z) * fz;
     const side = (mate.z - player.z) * fx - (mate.x - player.x) * fz;
-    if (Math.abs(side) < CLEAR.side && ahead > -CLEAR.behind && ahead < CLEAR.ahead) {
+    if (!way && Math.abs(side) < CLEAR.side && ahead > -CLEAR.behind && ahead < CLEAR.ahead) {
       const way = side < 0 || (!side && SLOTS[i][0] < 0) ? -1 : 1;
       mx -= fz * way;
       mz += fx * way;
@@ -273,7 +321,8 @@ export function createSquad(deps: SquadDeps) {
     if (Math.hypot(mate.x - mate.lastX, mate.z - mate.lastZ) < 0.6) {
       mate.node = -1;
       mate.covered = false;
-      if (fromPlayer > 14) place(i, player);
+      if (way) mate.leg++;
+      else if (fromPlayer > 14) place(i, player);
     }
     mate.since = 0;
     mate.lastX = mate.x;
@@ -347,16 +396,22 @@ export function createSquad(deps: SquadDeps) {
 
   return {
     mates,
-    /** A new fight: `ids` join beside the player; `onBledOut` hears of each one that bleeds out. */
+    /**
+     * A new fight: `ids` join beside the player; `onBledOut` hears of each one that bleeds out. With
+     * `follow`, a squadmate kept from the player by a wall walks in their steps.
+     */
     start(
       difficulty: Difficulty,
       ids: readonly OperatorId[],
       player: Actor,
       onBledOut?: (id: OperatorId) => void,
+      follow = false,
     ) {
       bleedFor = BLEED_SECONDS[difficulty];
       bledOut = onBledOut;
       formation = player.yaw;
+      trailing = follow;
+      head = crumbs = 0;
       for (let i = 0; i < MAX_SQUAD; i++) {
         if (i < ids.length) join(i, ids[i], player);
         else mates[i].active = false;
@@ -366,12 +421,23 @@ export function createSquad(deps: SquadDeps) {
       bledOut = undefined;
       for (const mate of mates) mate.active = false;
     },
-    /** Adds `id` to the fight in progress; false when it is in already or there is no place. */
-    add(id: OperatorId, player: Actor): boolean {
+    /**
+     * Adds `id` to the fight in progress; false when it is in already or there is no place. `own` puts it at
+     * a spot of its own, with a way to walk first and its own bleed-out.
+     */
+    add(
+      id: OperatorId,
+      player: Actor,
+      own?: { at: { x: number; z: number; yaw: number }; way: Mate['way']; bleed: number },
+    ): boolean {
       if (mates.some((m) => m.active && m.id === id)) return false;
       const i = mates.findIndex((m) => !m.active);
       if (i < 0) return false;
       join(i, id, player);
+      if (own) {
+        const { x, z, yaw } = own.at;
+        Object.assign(mates[i], { x, z, yaw, lastX: x, lastZ: z, way: own.way, leg: 0, limit: own.bleed });
+      }
       events.add(EVENT.joined, i, mates[i].x, 1, mates[i].z);
       return true;
     },
@@ -382,7 +448,7 @@ export function createSquad(deps: SquadDeps) {
       mate.calm = 0;
       if (mate.health > 0) return;
       mate.down = true;
-      mate.bleed = bleedFor;
+      mate.bleed = mate.limit || bleedFor;
       mate.revive = 0;
       mate.target = -1;
       mate.crouched = mate.moving = false;
@@ -428,6 +494,7 @@ export function createSquad(deps: SquadDeps) {
       // The formation turns after the player only past a little slack, so a glance moves no one.
       const turn = Math.atan2(Math.sin(player.yaw - formation), Math.cos(player.yaw - formation));
       if (Math.abs(turn) > 0.7) formation += Math.sign(turn) * Math.min(Math.abs(turn) - 0.7, 2 * dt);
+      if (trailing) drop(player);
       let revivable = -1;
       let near = REVIVE_REACH;
       for (let i = 0; i < MAX_SQUAD; i++) {

@@ -37,6 +37,8 @@ Type check, lint and unit tests; locally, `npm run check`.
   the next wave.
 - Outpost: the garrison and alive caps of each Difficulty, the breach bringing reinforcements under the cap,
   the Capture Ring pausing while contested, winning, losing when the player dies, and the volley limit.
+- Rescue: the compound's ways walkable and its doorway open only once the cell is, OPEN CELL held within reach,
+  DeDee joining and fighting, reinforcements under the cap, DeDee bleeding out failing it, and winning.
 - Sim Loop speeds, step limit and wall sliding, the Floating Joystick curve, and the Bench Walk loop: on a
   made-up street grid, then 90 s through the real World Pack without ever entering a wall.
 - Map Builder rules on small hand-made maps: footprint cleaning, alignment, unions and gap bridges, water
@@ -60,7 +62,7 @@ Type check, lint and unit tests; locally, `npm run check`.
 - Every file in `dist/` is in the Workbox precache manifest in `dist/sw.js`, except `sw.js`, the Workbox
   runtime, `404.html`, `_headers` and `/ci/`; a file skipped for size fails the job (Workbox only warns). A
   build without the World Pack or `_headers` fails.
-- Budgets from AGENTS.md: precache total ≤ 7 MB, each pack within its limit (from World Pack on), JavaScript ≤ 306 KB gzip,
+- Budgets from AGENTS.md: precache total ≤ 7 MB, each pack within its limit (from World Pack on), JavaScript ≤ 313 KB gzip,
   `dist/404.html` present.
 - HD Pack: not precached, ≤ 60 MB in all, each file under 25 MiB, textures ≤ 215 MB on the GPU (KTX2 at
   its compressed size), every file listed
@@ -97,15 +99,17 @@ Type check, lint and unit tests; locally, `npm run check`.
   in the Settings Screen; On and the sensitivity survive a reload.
 - Context Resume: `loseContext()` shows Pause; restore and tap redraw a non-blank frame.
 - Home Lobby: Normal is chosen at first, Play starts the chosen mode, Settings and Credits come back to the
-  lobby, and the Bench Walk has only Tap to Start. The Mode Tabs drop Free Walk for the stories and keep
-  Rescue at "Coming soon".
+  lobby, and the Bench Walk has only Tap to Start. The Mode Tabs drop Free Walk for the stories.
 - Outpost: the start south of the boom gate with 14 enemies and the Squad, within the Classic budget; the
   breach, the yard held, the Capture Ring and the Mission Screen, then Menu back to the Outpost tab.
+- Rescue: with DeDee last chosen John takes over, the start with 12 guards and two Squadmates, the yard, OPEN
+  CELL held until DeDee joins, both in the Extraction Zone and DeDee RESCUED, within the Classic budget.
 - Classic is tested with `?hd=0`. HD 3D boots by default, four third-person views (`stand(name)` hook) stay
   within its budget, and it survives a lost context. With Classic picked in Settings nothing of the HD Pack is
   asked for; Settings downloads it, switches to HD 3D and back.
-- A Hard Outpost stays within the South Checkpoint budget in HD 3D at the start and from two views across the
-  yard.
+- A Hard Outpost stays within the compound budget in HD 3D at the start and from two views across the yard.
+- The Rescue tab holds DeDee's card as CAPTIVE and switches to John; a Hard Rescue stays within the compound
+  budget in HD 3D at the start, the gate and across the yard.
 - Character Select loads all seven character models with no console error or warning, switches between John,
   Peter, Samuel and DeDee and keeps the choice over a reload; with the models missing, HD 3D still plays a
   battle with the HD Soldier.

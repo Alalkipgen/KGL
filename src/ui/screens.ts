@@ -14,6 +14,8 @@ export type Mode = Difficulty | 'walk' | `${Story}-${Difficulty}`;
 
 export const storyOf = (mode: Mode): Story | null =>
   mode.startsWith('outpost-') ? 'outpost' : mode.startsWith('rescue-') ? 'rescue' : null;
+/** Who the Rescue story holds captive. */
+export const CAPTIVE_ID: CharacterId = 'dedee';
 export const difficultyOf = (mode: Exclude<Mode, 'walk'>): Difficulty =>
   mode.slice(mode.indexOf('-') + 1) as Difficulty;
 
@@ -46,6 +48,8 @@ export interface MissionResult {
   kills: number;
   revives: number;
   difficulty: Difficulty;
+  /** DeDee's health, in the Rescue story. */
+  vip?: number;
 }
 
 /** Loading, Start, Pause, Settings, Credits and Game Over Screens, Update Prompt, Offline Ready badge. */
@@ -92,7 +96,11 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   const characters = el('div', { class: 'characters' });
   const operatorLabel = el('p', { class: 'lobby-label', text: strings.selectOperator });
   operatorLabel.hidden = characters.hidden = true;
-  const showCharacters = (current: CharacterId, choose: (id: CharacterId) => void) => {
+  /** Holds DeDee back while the Rescue tab is picked; set once there are characters to choose. */
+  let holdCaptive: (held: boolean) => void = () => {};
+  let markCharacter: (id: CharacterId) => void = () => {};
+  /** `spare` is who takes over should DeDee be chosen when the Rescue tab is picked. */
+  const showCharacters = (current: CharacterId, choose: (id: CharacterId) => void, spare: () => CharacterId) => {
     const buttons = CHARACTERS.map(({ id, name }) => {
       const portrait = el('img');
       portrait.src = `${import.meta.env.BASE_URL}portraits/${id}.webp`;
@@ -101,7 +109,9 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
       const button = el('button', { onClick: () => pick(id) }, thumb, el('span', { text: name }));
       return [id, button] as const;
     });
-    const mark = (chosen: CharacterId) => {
+    let chosen = current;
+    const mark = (next: CharacterId) => {
+      chosen = next;
       for (const [id, button] of buttons) {
         button.classList.toggle('chosen', id === chosen);
         button.setAttribute('aria-pressed', String(id === chosen));
@@ -112,6 +122,21 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
       choose(id);
     };
     mark(current);
+    markCharacter = mark;
+    const captive = buttons.find(([id]) => id === CAPTIVE_ID)?.[1];
+    const tag = el('em', { class: 'captive-tag', text: strings.captive });
+    holdCaptive = (held) => {
+      if (!captive) return;
+      captive.disabled = held;
+      captive.setAttribute('aria-disabled', String(held));
+      if (held) captive.querySelector('.thumb')!.append(tag);
+      else tag.remove();
+      if (held && chosen === CAPTIVE_ID) {
+        pick(spare());
+        notify(`${strings.captiveSwitch} ${CHARACTERS.find((c) => c.id === chosen)!.name}`, 4000);
+      }
+    };
+    holdCaptive(tab === 'rescue');
     characters.setAttribute('role', 'group');
     characters.setAttribute('aria-label', strings.character);
     characters.replaceChildren(...buttons.map(([, button]) => button));
@@ -167,11 +192,10 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   modes.setAttribute('aria-label', strings.mode);
   const chevron = el('span', { class: 'chevron' });
   chevron.innerHTML = ICON.chevron;
-  const playLabel = el('span', { text: strings.play });
   const playButton = el(
     'button',
     { class: 'lobby-go', onClick: () => actions.start(chosenMode()) },
-    playLabel,
+    el('span', { text: strings.play }),
     chevron,
   );
   const tabButtons = TABS.map(([name, label]) => {
@@ -187,9 +211,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     if (story && picked === 'walk') pickMode('normal');
     modeButtons[MODES.findIndex(([m]) => m === 'walk')].hidden = story;
     modes.classList.toggle('story', story);
-    // Rescue is not built yet.
-    playButton.disabled = name === 'rescue';
-    playLabel.textContent = name === 'rescue' ? strings.comingSoon : strings.play;
+    holdCaptive(name === 'rescue');
   };
   pickTab(tab);
   const tabs = el('div', { class: 'lobby-tabs' }, ...tabButtons);
@@ -289,8 +311,17 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
 
   root.append(offlineReady, pauseButton, gear, loading, start, pause, over, settingsScreen, creditsScreen);
 
+  /** A short message over the screen, gone after `ms`. */
+  function notify(message: string, ms = 8000) {
+    const notice = el('div', { class: 'notice', text: message });
+    root.append(notice);
+    setTimeout(() => notice.remove(), ms);
+  }
+
   return {
     showCharacters,
+    /** Marks who plays, when the choice was made away from Character Select. */
+    markCharacter: (id: CharacterId) => markCharacter(id),
     /** Whether the start screen is out of sight, as under the Settings or Credits Screen. */
     lobbyCovered: () => start.hidden,
     /** The Graphics Mode drawing, for the Home Lobby's status. */
@@ -305,27 +336,24 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
       bar.value = share ?? 0;
       loading.hidden = false;
     },
-    /** A short message over the start screen, gone after a while. */
-    showNotice(message: string) {
-      const notice = el('div', { class: 'notice', text: message });
-      root.append(notice);
-      setTimeout(() => notice.remove(), 8000);
-    },
+    showNotice: notify,
     showStart() {
       loading.hidden = pause.hidden = over.hidden = settingsScreen.hidden = creditsScreen.hidden = true;
       pauseButton.hidden = gear.hidden = true;
       start.hidden = false;
       badge();
     },
-    showMission(mode: Mode, { won, seconds, kills, revives, difficulty }: MissionResult) {
+    showMission(mode: Mode, { won, seconds, kills, revives, difficulty, vip }: MissionResult) {
       again = mode;
       pauseButton.hidden = gear.hidden = true;
-      heading.textContent = won ? strings.captured : strings.missionFailed;
+      const victory = storyOf(mode) === 'rescue' ? strings.rescued : strings.captured;
+      heading.textContent = won ? victory : strings.missionFailed;
       over.classList.toggle('won', won);
       const whole = Math.floor(seconds);
       result.textContent = [
         `${strings.time} ${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`,
         `${strings.kills} ${kills} · ${strings.revives} ${revives}`,
+        ...(vip === undefined ? [] : [`${strings.dedeeHealth} ${Math.ceil(vip)}`]),
         `${strings.difficulty} ${strings[difficulty]}`,
       ].join('\n');
       over.hidden = false;

@@ -117,11 +117,12 @@ pre {
   font-size: 22px;
 }
 
+/* Under the pause and gear buttons, clear of the squad chips at any width. */
 .offline-ready {
   position: fixed;
   z-index: 1;
-  top: max(44px, calc(env(safe-area-inset-top) + 12px));
-  right: max(148px, calc(env(safe-area-inset-right) + 116px));
+  top: calc(max(32px, env(safe-area-inset-top)) + 54px);
+  right: max(32px, env(safe-area-inset-right));
   font-size: 14px;
   text-shadow: 0 0 3px #000, 0 0 3px #000;
   pointer-events: none;
@@ -436,6 +437,29 @@ button.chosen {
 
 .characters .chosen .dot {
   opacity: 1;
+}
+
+/* DeDee, held by the Rescue story, waits out of reach. */
+.lobby .characters button:disabled {
+  cursor: default;
+}
+
+.characters button:disabled img {
+  filter: grayscale(1) brightness(0.6);
+}
+
+.characters .captive-tag {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 2px 0;
+  background: rgb(150 32 28 / 90%);
+  color: #fff;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.1em;
 }
 
 .lobby-play {
@@ -1618,6 +1642,20 @@ button.chosen {
   50% {
     scale: 1.3;
   }
+}
+
+/* The one a story cannot lose. */
+.hud-down.urgent {
+  color: #ffd23a;
+  font-size: 14px;
+  text-shadow: 0 0 4px #000, 0 0 4px #000;
+}
+
+.hud-down.urgent i {
+  width: 36px;
+  height: 36px;
+  box-shadow: 0 0 14px 4px rgb(255 60 30 / 80%);
+  animation-duration: 0.45s;
 }
 
 .hud .hud-revive {

@@ -329,7 +329,7 @@ function licences() {
     'weapon and throwable models supplied by the game owner, made with Tripo3D. Not CC0.',
     '',
     `${Object.keys(sources.props).map((path) => modelPath(path)).join(', ')}:`,
-    'gear, air support, cover, vehicle, house, tree and tower models supplied by the game owner, made with Tripo3D.',
+    'gear, air support, cover, vehicle, house, station, tree and tower models supplied by the game owner, made with Tripo3D.',
     'Not CC0.',
     '',
     'Everything else is Creative Commons Zero (CC0 1.0): no rights reserved.',

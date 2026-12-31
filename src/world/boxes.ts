@@ -27,6 +27,17 @@ export interface Trunk {
   height: number;
 }
 
+/**
+ * A door made of the box ring `ring` of `world`: opened, its edges are moved far off the map, where they touch
+ * nothing (the Spatial Grid still lists them); shut, they are put back.
+ */
+export function createDoor(world: WorldData, ring: number): (open: boolean) => void {
+  const { start, count } = world.rings[ring];
+  const span = world.vertices.subarray(start * 2, (start + count) * 2);
+  const shut = span.slice();
+  return (open) => (open ? span.fill(1e7) : span.set(shut));
+}
+
 /** `world` with each box added as a Collision Ring, and each trunk to its trunks. */
 export function withBoxes(world: WorldData, boxes: readonly Box[], trunks: readonly Trunk[] = []): WorldData {
   const first = world.next.length;
