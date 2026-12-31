@@ -1,6 +1,7 @@
 /**
  * HD 3D's grass: tufts of alpha-tested crossed blades, swaying in the wind, instanced where the ground mask
- * shows grass, earth yards and road verges, around the camera only. Never on asphalt, water or inside walls.
+ * shows grass, earth yards and road verges, around the camera only. Never on asphalt, water, inside walls or
+ * in the story compounds.
  */
 import {
   BufferAttribute,
@@ -18,6 +19,8 @@ import {
   type PerspectiveCamera,
 } from 'three';
 import { CORE_HALF } from '../../geo/areas';
+import { outpostPaved } from '../../world/tamu-outpost';
+import { policePaved } from '../../world/tamu-police-compound';
 import { BUILDING_MARK } from './ground';
 
 /** Metres around the camera that grass stands; it shrinks away over the last ten. */
@@ -161,7 +164,7 @@ transformed.y *= 1.0 - smoothstep(${(REACH - 10).toFixed(1)}, ${REACH.toFixed(1)
         const pz = (iz + hash(iz, ix)) * CELL;
         if ((px - x) ** 2 + (pz - z) ** 2 > far) continue;
         const kind = zone(px, pz);
-        if (!kind) continue;
+        if (!kind || outpostPaved(px, pz) || policePaved(px, pz)) continue;
         const pick = hash(ix + 41, iz - 17);
         // Thick in the open, sparse in yards, ragged along the verges; bare patches in slow swells.
         const patch = hash(Math.floor(px / 6), Math.floor(pz / 6));
@@ -194,8 +197,15 @@ transformed.y *= 1.0 - smoothstep(${(REACH - 10).toFixed(1)}, ${REACH.toFixed(1)
       }
     }
     mesh.count = n;
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor!.needsUpdate = true;
+    // Only the tufts drawn are uploaded.
+    mesh.instanceMatrix.clearUpdateRanges();
+    mesh.instanceColor!.clearUpdateRanges();
+    if (n > 0) {
+      mesh.instanceMatrix.addUpdateRange(0, n * 16);
+      mesh.instanceColor!.addUpdateRange(0, n * 3);
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor!.needsUpdate = true;
+    }
   }
 
   return {

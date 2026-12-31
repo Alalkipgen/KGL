@@ -36,10 +36,23 @@ export const YARD = { u: 24, v: 16 };
 export const inYard = (x: number, z: number) =>
   Math.abs(localU(x, z)) < YARD.u && Math.abs(localV(x, z)) < YARD.v;
 export const WALL = { height: 2.6, thick: 0.45 };
+/** How far the concrete drive runs out past the gate. */
+export const DRIVE_OUT = 3;
 /** Half the main gate's opening, and the collapsed stretch of the school-side wall. */
 export const GATE_HALF = 3.5;
 export const BREACH = { from: -3, to: 2.5 };
 export const GATE = toWorld(0, YARD.v);
+
+/**
+ * Whether HD 3D grows no grass at (x, z): the yard's earth, the drive through the gate and the lockup, with
+ * room for the blades' width.
+ */
+export const policePaved = (x: number, z: number, edge = 0.45) => {
+  const u = Math.abs(localU(x, z));
+  const v = localV(x, z);
+  if (u < YARD.u + edge && Math.abs(v) < YARD.v + edge) return true;
+  return u < GATE_HALF + edge && v > 0 && v < YARD.v + DRIVE_OUT + edge;
+};
 /** The gate's pillars, and its iron leaves swung out towards the road. */
 export const ARCH = { u: GATE_HALF + 0.45, post: 0.95, height: 4.9 };
 export const LEAF = { length: 3.1, swing: 1.15 };

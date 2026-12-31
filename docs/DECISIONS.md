@@ -178,6 +178,10 @@ line here in the same pull request as the code; replaced lines stay in git histo
   precision for distant roofs, and a near plane inside the 0.4 m player radius. (2026-12-28)
 - **Pixel Cap ~1 MP, Frame Cap 60 fps,** set on start, resize and rotation only; no dynamic resolution.
   Why: predictable cost and no reallocation during play. (2026-12-28)
+- **Even frame pacing.** The Frame Cap measures the screen's vsync and draws every n-th one, the fewest that
+  stay at or under the cap: 60 Hz draws 60, 90 Hz 45, 120 Hz 60 and 144 Hz 48; the Home Lobby, which only
+  idles, draws 30. Why: a time-based 60 on a 90 Hz screen alternates 11 and 22 ms frames, which looks like
+  stutter, and drawing all 90 would cost battery and heat. (2026-12-31)
 - **Draw calls ≤ 25** in Classic; HD 3D has its own budgets (HD 3D below). (2026-12-29)
 - **Context Resume.** On WebGL context loss the game pauses; buffers keep their CPU copies so restore
   redraws. (2026-12-28)
@@ -254,7 +258,8 @@ line here in the same pull request as the code; replaced lines stay in git histo
   whole 250 m chunks would double the triangles drawn. (2026-12-29)
 - **Models where the boxes stood.** HD 3D draws Street Things within 100 m and trees within 120 m as instanced
   models on the Classic transforms, so World Pack collision is unchanged; farther off, trees stay Leaf Cards.
-  Grass tufts, instanced and swaying, cover grass and earth within 45 m. Why: depth and silhouettes up close
+  Grass tufts, instanced and swaying, cover grass and earth within 45 m, but not the story compounds'
+  yards, drive or lockup. Why: depth and silhouettes up close
   where they show, without new collision or downloads. (2026-12-29)
 - **HD 3D budgets.** At most 60 draw calls and 500k triangles a frame, counting the shadow and bloom passes,
   on any view or battle that CI draws. Why: modern phones draw them at 60 fps; Classic keeps 25 and 200k.
@@ -265,8 +270,11 @@ line here in the same pull request as the code; replaced lines stay in git histo
   maps, shadows and render size were not to be lowered. (2026-12-31)
 - **Models outside the shadow map.** The instanced HD Models draw into the sun's shadow map only those that
   can reach it. Why: fewer draw calls and triangles with the same shadows. (2026-12-31)
-- **JavaScript budget.** 317 KB gzip: the Tactical Map and the objective waypoint add about 4 KB to the
-  312.1 KB with the Rescue; merging their repeated code did not make it smaller. (2026-12-31)
+- **JavaScript budget.** 318 KB gzip: the Tactical Map and the objective waypoint add about 4 KB to the
+  312.1 KB with the Rescue; merging their repeated code did not make it smaller. Starting HD 3D without
+  re-reading the HD Pack, even frame pacing and the figures made ahead add about 0.8 KB, after dropping the
+  unused module preload polyfill and tightening the new code; other minifier settings gain nothing.
+  (2026-12-31)
 - **HD Bots.** Each Bot Variant is one instanced draw of its character model, each Bot's bone matrices a row
   of a float texture, posed by the Mixamo Rig; their rifles are one more instanced draw. Bots out of view are
   skipped and far ones posed every second or fourth frame, and they show a little of their colour even in

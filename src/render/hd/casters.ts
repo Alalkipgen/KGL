@@ -75,13 +75,20 @@ export function createCasters(chunks: readonly Mesh[], depth: MeshDepthMaterial,
   let lastX = Infinity;
   let lastZ = Infinity;
 
+  /** Whether chunk `i` comes within `distance` of (x, z). */
+  const within = (i: number, x: number, z: number, distance: number) => {
+    const box = chunks[i].geometry.boundingBox!;
+    const dx = Math.max(box.min.x - x, 0, x - box.max.x);
+    const dz = Math.max(box.min.z - z, 0, z - box.max.z);
+    return Math.hypot(dx, dz) <= distance;
+  };
+  /** Chunks to sort into cells ahead, a chunk a call. */
+  const ahead: number[] = [];
+
   function gather(x: number, z: number) {
-    const near = chunks.flatMap((chunk, i) => {
-      const box = chunk.geometry.boundingBox!;
-      const dx = Math.max(box.min.x - x, 0, x - box.max.x);
-      const dz = Math.max(box.min.z - z, 0, z - box.max.z);
-      if (Math.hypot(dx, dz) > reach) return [];
-      cells[i] ??= cellsOf(chunk.geometry);
+    const near = chunks.flatMap((_, i) => {
+      if (!within(i, x, z, reach)) return [];
+      cells[i] ??= cellsOf(chunks[i].geometry);
       return [i];
     });
     const [cx, cz] = [Math.floor(x / CELL), Math.floor(z / CELL)];
@@ -121,6 +128,18 @@ export function createCasters(chunks: readonly Mesh[], depth: MeshDepthMaterial,
 
   return {
     mesh,
+    /** Lines up the chunks round each of `spots`, where a game starts, for `index` to sort ahead. */
+    expect(spots: readonly { x: number; z: number }[]) {
+      // The centre leads the player by a little, towards where the sun's shadows fall.
+      for (const { x, z } of spots) {
+        for (let i = 0; i < chunks.length; i++) if (!ahead.includes(i) && within(i, x, z, reach + CELL)) ahead.push(i);
+      }
+    },
+    /** Sorts one lined-up chunk into cells. */
+    index() {
+      const i = ahead.shift();
+      if (i !== undefined) cells[i] ??= cellsOf(chunks[i].geometry);
+    },
     /** Gathers again once the centre has moved on. */
     follow(centre: Vector3) {
       if (Math.hypot(centre.x - lastX, centre.z - lastZ) < STEP) return;

@@ -33,6 +33,7 @@ import {
   CREAM,
   DARK,
   DIRT,
+  FAR_COMPOUND,
   flag,
   GREY,
   ring,
@@ -204,9 +205,15 @@ export function createOutpostScenery({ hd, towers, crates, trees, cover }: Outpo
 
   return {
     meshes: [mesh],
-    /** One frame: the flag waves, the boom swings and the ring takes the colour of the fight. */
+    /**
+     * One frame: the flag waves, the boom swings and the ring takes the colour of the fight. Far from the
+     * player only the boom and ring are uploaded, when they change. The mesh stays visible: in Classic it
+     * holds the town's cover.
+     */
     update(mission: MissionStatus | null, x: number, z: number, seconds: number) {
       wind += seconds;
+      const near = Math.hypot(x - FLAG.x, z - FLAG.z) <= FAR_COMPOUND;
+      mesh.castShadow = hd && near;
       const here = mission?.story === 'outpost' ? mission : null;
       // The Outpost story starts with the gate shut.
       if (here && !story) lift = 0;
@@ -214,7 +221,11 @@ export function createOutpostScenery({ hd, towers, crates, trees, cover }: Outpo
       const shut = here?.phase === 'breach' && Math.hypot(x - GATE.x, z - GATE.z) > OPENS_AT;
       const goal = shut ? 0 : LIFTED;
       lift += Math.sign(goal - lift) * Math.min(Math.abs(goal - lift), SWING * seconds);
-      if (lift !== drawnLift) swing();
+      let moved = near;
+      if (lift !== drawnLift) {
+        swing();
+        moved = true;
+      }
       const hex = !here
         ? -1
         : here.progress >= 1
@@ -224,9 +235,12 @@ export function createOutpostScenery({ hd, towers, crates, trees, cover }: Outpo
             : here.holding
               ? RING_COLOURS.taking
               : RING_COLOURS.idle;
-      if (hex !== ringShown) paintRing(hex);
-      wave(at3, wind);
-      upload(position);
+      if (hex !== ringShown) {
+        paintRing(hex);
+        moved = true;
+      }
+      if (near) wave(at3, wind);
+      if (moved) upload(position);
     },
   };
 }

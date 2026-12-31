@@ -13,6 +13,7 @@ import {
   BREACH,
   CAPTIVE,
   CELL_DOOR_SPAN,
+  DRIVE_OUT,
   EXTRACTION,
   FLAG,
   GATE_HALF,
@@ -35,6 +36,7 @@ import {
   cloth,
   CREAM,
   DIRT,
+  FAR_COMPOUND,
   flag,
   GREY,
   PLATE,
@@ -90,7 +92,7 @@ export function createPoliceScenery({ hd, station, tower, trees }: PoliceScenery
     fixed.quad([at(...left, y0), at(...right, y0), at(...right, y1), at(...left, y1)], 0xffffff, 1, area);
 
   patch(-YARD.u, -YARD.v, YARD.u, YARD.v, DIRT);
-  patch(-GATE_HALF, STATION.v + STATION.depth / 2 - 0.2, GATE_HALF, YARD.v + 3, CONCRETE, 0.04);
+  patch(-GATE_HALF, STATION.v + STATION.depth / 2 - 0.2, GATE_HALF, YARD.v + DRIVE_OUT, CONCRETE, 0.04);
 
   // White masonry walls with maroon bands and pillars.
   for (const [u0, v0, u1, v1] of WALLS) {
@@ -295,7 +297,12 @@ export function createPoliceScenery({ hd, station, tower, trees }: PoliceScenery
   function sit(there: boolean) {
     shown = there;
     if (there) return at3.set(captive, captiveStart * 3);
-    for (let i = captiveStart * 3; i < at3.length; i += 3) at3.set([CAPTIVE.x, -1, CAPTIVE.z], i);
+    // Sunk under the ground, out of sight.
+    for (let i = captiveStart * 3; i < at3.length; i += 3) {
+      at3[i] = CAPTIVE.x;
+      at3[i + 1] = -1;
+      at3[i + 2] = CAPTIVE.z;
+    }
   }
 
   function paintZone(hex: number) {
@@ -310,9 +317,15 @@ export function createPoliceScenery({ hd, station, tower, trees }: PoliceScenery
 
   return {
     meshes: [mesh],
-    /** One frame: the flag waves, the cell door swings and the Extraction Zone lights for the escort. */
-    update(mission: MissionStatus | null, seconds: number) {
+    /**
+     * One frame: the flag waves, the cell door swings and the Extraction Zone lights for the escort. Far from
+     * the player only what changed is uploaded.
+     */
+    update(mission: MissionStatus | null, x: number, z: number, seconds: number) {
       wind += seconds;
+      const near = Math.hypot(x - zero.x, z - zero.z) <= FAR_COMPOUND;
+      mesh.castShadow = hd && near;
+      let moved = near;
       const here = mission?.story === 'rescue' ? mission : null;
       const goal = here?.phase === 'escort' ? CELL_DOOR_SPAN.swing : 0;
       // A new story shuts the door at once.
@@ -320,12 +333,19 @@ export function createPoliceScenery({ hd, station, tower, trees }: PoliceScenery
       if (next !== swing) {
         swing = next;
         swingDoor();
+        moved = true;
       }
-      if (!hd && shown !== !!here?.captive) sit(!shown);
+      if (!hd && shown !== !!here?.captive) {
+        sit(!shown);
+        moved = true;
+      }
       const hex = !here ? -1 : goal ? ZONE.open : ZONE.idle;
-      if (hex !== zone) paintZone(hex);
-      wave(at3, wind);
-      upload(position);
+      if (hex !== zone) {
+        paintZone(hex);
+        moved = true;
+      }
+      if (near) wave(at3, wind);
+      if (moved) upload(position);
     },
   };
 }

@@ -1,6 +1,7 @@
 /**
  * Graphics Mode: Classic, the precached unlit city, or HD 3D, which also needs the HD Pack. The pack is kept
- * in the Cache API beside the precache, so HD 3D runs offline once it is downloaded.
+ * in the Cache API beside the precache, so HD 3D runs offline once it is downloaded, and starts without
+ * reading or hashing it all again.
  */
 import { CHARACTER_ROOT } from './characters';
 
@@ -36,6 +37,18 @@ export interface HdManifest {
   bytes: number;
   files: HdFile[];
 }
+
+/** The manifest kept on the phone, written once every file it lists has been checked. */
+interface Kept extends HdManifest {
+  /** The app build that last checked it against the files. */
+  build?: string;
+  /** The network has a newer one, or HD 3D failed on these files: check them all again. */
+  recheck?: boolean;
+}
+
+/** The same files with the same contents. */
+const sameFiles = (a: HdManifest, b: HdManifest) =>
+  JSON.stringify([a.version, a.files]) === JSON.stringify([b.version, b.files]);
 
 /** The files of a loaded HD Pack. */
 export interface HdFiles {
@@ -94,6 +107,7 @@ export function createHdPack(
   base: string,
   get: typeof fetch = (input, init) => fetch(input, init),
   storage: CacheStorage | undefined = globalThis.caches,
+  build: string = __APP_COMMIT__,
 ) {
   const url = (path: string) => `${base}${HD_ROOT}${path}`;
   const open = () => storage?.open(HD_CACHE);
@@ -105,24 +119,58 @@ export function createHdPack(
     if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
     return response;
   };
+  const latest = async () => (await (await fresh('manifest.json')).json()) as HdManifest;
 
-  /** The newest manifest the network gives, else the one kept with a finished download. */
-  async function manifest(): Promise<HdManifest> {
+  async function kept(): Promise<Kept | undefined> {
+    const response = await (await open())?.match(url('manifest.json'));
+    return response && ((await response.json()) as Kept);
+  }
+
+  async function keep({ version, bytes, files }: HdManifest, marks: Pick<Kept, 'build' | 'recheck'>) {
+    const listed: Kept = { version, bytes, files, ...marks };
+    await (await open())?.put(url('manifest.json'), new Response(JSON.stringify(listed)));
+  }
+
+  /** Notes a newer manifest on the network, for the next load to fetch what changed. */
+  async function revalidate(held: Kept) {
     try {
-      return (await (await fresh('manifest.json')).json()) as HdManifest;
-    } catch (error) {
-      const kept = await (await open())?.match(url('manifest.json'));
-      if (!kept) throw error;
-      return (await kept.json()) as HdManifest;
+      if (!sameFiles(await latest(), held)) await keep(held, { build, recheck: true });
+    } catch {
+      // Offline: the kept one stands.
     }
+  }
+
+  /**
+   * The kept manifest at once when this build checked it, with the network's looked at behind; else the
+   * network's, falling back to the kept one.
+   */
+  async function manifest(): Promise<HdManifest> {
+    const held = await kept();
+    if (held && held.build === build && !held.recheck) {
+      void revalidate(held);
+      return held;
+    }
+    try {
+      return await latest();
+    } catch (error) {
+      if (!held) throw error;
+      return held;
+    }
+  }
+
+  /** Whether every file `wanted` is in the cache, without reading any. */
+  async function cached(wanted: readonly HdFile[]) {
+    const keys = (await (await open())?.keys()) ?? [];
+    const there = new Set(keys.map((request) => decodeURIComponent(request.url.split(HD_ROOT)[1])));
+    return wanted.every(({ path }) => there.has(path));
   }
 
   /** One file, from the cache when the kept bytes still match, else from the network into the cache. */
   async function file({ path, bytes, sha256 }: HdFile): Promise<ArrayBuffer> {
     const cache = await open();
-    const kept = await cache?.match(url(path));
-    if (kept) {
-      const data = await kept.arrayBuffer();
+    const stored = await cache?.match(url(path));
+    if (stored) {
+      const data = await stored.arrayBuffer();
       if (data.byteLength === bytes && (verified.has(path) || (await digest(data)) === sha256)) {
         verified.add(path);
         return data;
@@ -137,17 +185,42 @@ export function createHdPack(
     return data;
   }
 
+  /** `listed` files, read from `held` while there, then from the cache, or fetched again if missing. */
+  function packOf(listed: readonly HdFile[], held: Map<string, ArrayBuffer>): HdFiles {
+    const loaded = new Map(listed.map((entry) => [entry.path, entry]));
+    return {
+      has: (path) => loaded.has(path),
+      paths: () => [...loaded.keys()],
+      async read(path) {
+        const entry = loaded.get(path);
+        if (!entry) throw new Error(`The HD Pack has no ${path}`);
+        return held.get(path) ?? file(entry);
+      },
+      release() {
+        for (const path of held.keys()) if (storage || !onDemand(path)) held.delete(path);
+      },
+    };
+  }
+
   return {
     manifest,
     /**
      * Every file of the pack, downloading what is missing; the manifest is kept last, so a half download is
-     * never taken for a whole one. `progress` runs from 0 to 1.
+     * never taken for a whole one. A whole download that the manifest still describes is not read or hashed
+     * until a file is asked for. `progress` runs from 0 to 1.
      */
     async load(progress?: (share: number) => void): Promise<HdFiles> {
       const listed = await manifest();
+      const held = await kept();
+      if (held && !held.recheck && sameFiles(held, listed) && (await cached(listed.files))) {
+        for (const { path } of listed.files) verified.add(path);
+        if (held.build !== build) await keep(listed, { build });
+        progress?.(1);
+        return packOf(listed.files, new Map());
+      }
       // The manifest may have changed, so every file is checked against it again.
       verified.clear();
-      const held = new Map<string, ArrayBuffer>();
+      const read = new Map<string, ArrayBuffer>();
       const queue = [...listed.files];
       const retried = new Set<HdFile>();
       let next = 0;
@@ -158,7 +231,7 @@ export function createHdPack(
         while (!failed && next < queue.length) {
           const entry = queue[next++];
           try {
-            held.set(entry.path, await file(entry));
+            read.set(entry.path, await file(entry));
           } catch (error) {
             if (!optional(entry.path)) {
               failed = true;
@@ -180,30 +253,22 @@ export function createHdPack(
       const ended = await Promise.allSettled(Array.from({ length: CONCURRENT }, download));
       const broken = ended.find((result) => result.status === 'rejected');
       if (broken) throw broken.reason;
-      await (await open())?.put(url('manifest.json'), new Response(JSON.stringify(listed)));
+      await keep(listed, { build });
       for (const name of OLD_CACHES) await storage?.delete(name);
-      const loaded = new Map(listed.files.filter(({ path }) => held.has(path)).map((entry) => [entry.path, entry]));
-      return {
-        has: (path) => loaded.has(path),
-        paths: () => [...loaded.keys()],
-        async read(path) {
-          const entry = loaded.get(path);
-          if (!entry) throw new Error(`The HD Pack has no ${path}`);
-          return held.get(path) ?? file(entry);
-        },
-        release() {
-          for (const path of held.keys()) if (storage || !onDemand(path)) held.delete(path);
-        },
-      };
+      return packOf(
+        listed.files.filter(({ path }) => read.has(path)),
+        read,
+      );
+    },
+    /** HD 3D could not use these files: the next load checks every one of them again. */
+    async recheck() {
+      const held = await kept();
+      if (held) await keep(held, { build, recheck: true });
     },
     /** Bytes of a whole download kept on the phone, or 0 without one. */
     async downloaded(): Promise<number> {
-      const cache = await open();
-      const kept = await cache?.match(url('manifest.json'));
-      if (!cache || !kept) return 0;
-      const { files, bytes } = (await kept.json()) as HdManifest;
-      for (const { path } of files) if (!optional(path) && !(await cache.match(url(path)))) return 0;
-      return bytes;
+      const held = await kept();
+      return held && (await cached(held.files.filter(({ path }) => !optional(path)))) ? held.bytes : 0;
     },
   };
 }

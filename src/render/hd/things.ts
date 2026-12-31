@@ -230,8 +230,16 @@ export function createThings(
     }
     lod.mesh.count = count;
     lod.mesh.visible = count > 0;
-    lod.mesh.instanceMatrix.needsUpdate = true;
-    lod.mesh.instanceColor!.needsUpdate = true;
+    // Only the instances drawn are uploaded.
+    const { instanceMatrix, instanceColor } = lod.mesh;
+    instanceMatrix.clearUpdateRanges();
+    instanceColor!.clearUpdateRanges();
+    if (count > 0) {
+      instanceMatrix.addUpdateRange(0, count * 16);
+      instanceColor!.addUpdateRange(0, count * 3);
+      instanceMatrix.needsUpdate = true;
+      instanceColor!.needsUpdate = true;
+    }
   }
 
   /** Fills a level with what was chosen for it, casting only when any of that reaches the shadow map. */

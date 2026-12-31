@@ -81,6 +81,15 @@ describe('HD Bots', () => {
     expect(mesh.count).toBe(MAX_BOTS);
   });
 
+  it('draw those a little further to the side as the camera looks down', () => {
+    // 70 degrees off the way it looks.
+    const aside = bot({ x: 10 * Math.sin((70 * Math.PI) / 180), z: -10 * Math.cos((70 * Math.PI) / 180) });
+    figures.update([aside], 1 / 60, CAMERA);
+    expect(mesh.count).toBe(0);
+    figures.update([aside], 1 / 60, { ...CAMERA, pitch: -0.9 });
+    expect(mesh.count).toBe(1);
+  });
+
   it('cast real shadows from the nearest six, the rest standing on round ones', () => {
     const [, blobs] = figures.meshes as InstancedMesh[];
     /** What the shadow pass would draw. */
@@ -191,6 +200,26 @@ describe('HD Bot Variants', () => {
     const [light, carried] = armed.meshes.slice(3) as InstancedMesh[];
     armed.update([bot({ variant: 'nscn', z: -10 }), bot({ variant: 'nscn', z: -30 })], 1 / 60, CAMERA);
     expect([carried.count, light.count]).toEqual([1, 1]);
+  });
+
+  it('make figures ahead, and pose every Bot when one variant outnumbers them', async () => {
+    const [soldier, lighter, rifle, a, b] = await Promise.all([
+      ...['soldier.glb', 'bot.glb', 'bot-rifle.glb'].map(packModel),
+      ...['BotA', 'BotB'].map(characterModel),
+    ]);
+    const pooled = createCrowd(soldier, { soldier: lighter, rifle }, { sac: a, pla: b });
+    let made = 0;
+    while (pooled.prewarm()) made++;
+    // Ten for each model, and ten for the tinted soldier that stands in for the third variant.
+    expect(made).toBe(29);
+    const [tinted, , first, second] = pooled.meshes as InstancedMesh[];
+    pooled.update(wave(Array.from({ length: MAX_BOTS }, () => 'sac')), 1 / 60, CAMERA);
+    expect(first.count).toBe(MAX_BOTS);
+    // Gone, and back as the other variants: their figures pose them again.
+    pooled.update(wave(['sac']).map((gone) => ({ ...gone, alive: false, dying: -1 })), 1 / 60, CAMERA);
+    pooled.update(wave(['pla', 'nscn', 'sac']), 1 / 60, CAMERA);
+    expect([first.count, second.count, tinted.count]).toEqual([1, 1, 1]);
+    expect(pooled.prewarm()).toBe(false);
   });
 
   it('fall back to the tinted soldier for a variant without a model', async () => {

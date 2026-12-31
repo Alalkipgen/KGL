@@ -39,6 +39,13 @@ export const inYard = (x: number, z: number) => {
   return u > YARD.west && u < YARD.east && v > YARD.north && v < YARD.south;
 };
 
+/** Whether HD 3D grows no grass at (x, z): the yard's earth and road, with room for the blades' width. */
+export const outpostPaved = (x: number, z: number, edge = 0.45) => {
+  const u = localU(x, z);
+  const v = localV(x, z);
+  return u > YARD.west - edge && u < YARD.east + edge && v > YARD.north - edge && v < YARD.south + edge;
+};
+
 /** Where the boom gate crosses the highway, metres south of the origin. */
 export const GATE_V = 10;
 export const GATE = toWorld(0, GATE_V);

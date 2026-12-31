@@ -14,18 +14,20 @@ const sha = (text: string) => createHash('sha256').update(bytes(text)).digest('h
 
 /** A tiny HD Pack served from memory, which the tests can change or take offline. */
 function server(files: Record<string, string>) {
-  const listed = Object.entries(files).map(([path, text]) => ({ path, bytes: bytes(text).length, sha256: sha(text) }));
-  const manifest = { version: 1, bytes: listed.reduce((sum, f) => sum + f.bytes, 0), files: listed };
+  const manifest = () => {
+    const listed = Object.entries(files).map(([path, text]) => ({ path, bytes: bytes(text).length, sha256: sha(text) }));
+    return { version: 1, bytes: listed.reduce((sum, f) => sum + f.bytes, 0), files: listed };
+  };
   const asked: string[] = [];
   const state = { online: true };
   const get = (async (input: string) => {
     if (!state.online) throw new TypeError('offline');
     const path = String(input).slice(`${BASE}${HD_ROOT}`.length);
     asked.push(path);
-    if (path === 'manifest.json') return new Response(JSON.stringify(manifest));
+    if (path === 'manifest.json') return new Response(JSON.stringify(manifest()));
     return path in files ? new Response(files[path]) : new Response('', { status: 404 });
   }) as typeof fetch;
-  return { get, asked, state };
+  return { get, asked, state, files };
 }
 
 /** The parts of CacheStorage that the HD Pack uses. */
@@ -34,10 +36,13 @@ function storage() {
   const cache = {
     match: async (url: string) => (kept.has(url) ? new Response(kept.get(url)!.slice(0)) : undefined),
     put: async (url: string, response: Response) => void kept.set(url, await response.arrayBuffer()),
+    keys: async () => [...kept.keys()].map((url) => ({ url })),
   };
   const deleted: string[] = [];
   const caches = { open: async () => cache, delete: async (name: string) => !!deleted.push(name) };
-  return { kept, deleted, caches: caches as unknown as CacheStorage };
+  /** The manifest kept with a finished download. */
+  const manifest = () => JSON.parse(new TextDecoder().decode(kept.get(`${BASE}${HD_ROOT}manifest.json`)));
+  return { kept, deleted, manifest, caches: caches as unknown as CacheStorage };
 }
 
 const text = (data: ArrayBuffer) => new TextDecoder().decode(data);
@@ -200,10 +205,77 @@ describe('HD Pack', () => {
 
     const pack = createHdPack(BASE, net.get, disk.caches);
     await pack.load();
-    disk.kept.set(`${BASE}${HD_ROOT}models/a.glb`, bytes('damaged').buffer);
+    disk.kept.set(`${BASE}${HD_ROOT}models/a.glb`, bytes('cut').buffer as ArrayBuffer);
     net.asked.length = 0;
     const loaded = await pack.load();
     expect(text(await loaded.read('models/a.glb'))).toBe('soldier');
     expect(net.asked).toEqual(['manifest.json', 'models/a.glb']);
+  });
+
+  it('starts from the kept manifest without reading or hashing the files again', async () => {
+    const net = server(files);
+    const disk = storage();
+    await createHdPack(BASE, net.get, disk.caches).load();
+    net.asked.length = 0;
+    const hashed = vi.spyOn(crypto.subtle, 'digest');
+    const match = vi.spyOn(await disk.caches.open(''), 'match');
+    const shares: number[] = [];
+    const loaded = await createHdPack(BASE, net.get, disk.caches).load((share) => shares.push(share));
+    expect(shares).toEqual([1]);
+    expect(match.mock.calls.every(([asked]) => String(asked).endsWith('manifest.json'))).toBe(true);
+    expect(text(await loaded.read('models/a.glb'))).toBe('soldier');
+    expect(hashed).not.toHaveBeenCalled();
+    // Only the manifest is looked at on the network, behind.
+    expect(net.asked).toEqual(['manifest.json']);
+    hashed.mockRestore();
+  });
+
+  it('fetches a kept file again when it has gone from the cache', async () => {
+    const net = server(files);
+    const disk = storage();
+    await createHdPack(BASE, net.get, disk.caches).load();
+    disk.kept.delete(`${BASE}${HD_ROOT}models/a.glb`);
+    net.asked.length = 0;
+    const loaded = await createHdPack(BASE, net.get, disk.caches).load();
+    expect(net.asked).toContain('models/a.glb');
+    expect(net.asked).not.toContain('textures/b.webp');
+    expect(text(await loaded.read('models/a.glb'))).toBe('soldier');
+    // Gone after loading, it is fetched as it is read.
+    loaded.release();
+    disk.kept.delete(`${BASE}${HD_ROOT}textures/b.webp`);
+    net.asked.length = 0;
+    expect(text(await loaded.read('textures/b.webp'))).toBe('brick');
+    expect(net.asked).toEqual(['textures/b.webp']);
+  });
+
+  it('picks up a changed pack: behind the same build at the next load, with a new one at once', async () => {
+    const net = server({ ...files });
+    const disk = storage();
+    await createHdPack(BASE, net.get, disk.caches, 'first').load();
+    net.files['models/a.glb'] = 'soldier two';
+
+    // The same build starts from what is kept, and notes the newer manifest.
+    const before = await createHdPack(BASE, net.get, disk.caches, 'first').load();
+    expect(text(await before.read('models/a.glb'))).toBe('soldier');
+    await vi.waitFor(() => expect(disk.manifest().recheck).toBe(true));
+    const after = await createHdPack(BASE, net.get, disk.caches, 'first').load();
+    expect(text(await after.read('models/a.glb'))).toBe('soldier two');
+    expect(disk.manifest().recheck).toBeUndefined();
+
+    net.files['models/a.glb'] = 'soldier three';
+    const updated = await createHdPack(BASE, net.get, disk.caches, 'second').load();
+    expect(text(await updated.read('models/a.glb'))).toBe('soldier three');
+    expect(disk.manifest().build).toBe('second');
+  });
+
+  it('checks every kept file again after HD 3D failed on them', async () => {
+    const net = server(files);
+    const disk = storage();
+    await createHdPack(BASE, net.get, disk.caches).load();
+    // Damaged without changing size.
+    disk.kept.set(`${BASE}${HD_ROOT}models/a.glb`, bytes('damaged').buffer as ArrayBuffer);
+    await createHdPack(BASE, net.get, disk.caches).recheck();
+    const loaded = await createHdPack(BASE, net.get, disk.caches).load();
+    expect(text(await loaded.read('models/a.glb'))).toBe('soldier');
   });
 });

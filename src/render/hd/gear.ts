@@ -2,7 +2,7 @@
  * The owner's loot, fighter jet and UAV in HD 3D: loot bobbing and turning slowly, one instanced draw for
  * each kind lying about. Kinds without a model keep the boxes.
  */
-import { InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
+import { DynamicDrawUsage, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import { MAX_PICKUPS, type Pickup } from '../../sim/combat';
 import type { Aircraft, Loot } from '../fx';
 import type { OwnerModel } from './models';
@@ -18,6 +18,8 @@ export function createGear(models: ReadonlyMap<string, OwnerModel>) {
     const model = models.get(name);
     if (!model) continue;
     const mesh = new InstancedMesh(model.geometry, model.material, MAX_PICKUPS);
+    // Rewritten every frame as the loot bobs and turns.
+    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     mesh.frustumCulled = false;
     mesh.count = 0;
     mesh.visible = false;

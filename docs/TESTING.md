@@ -64,7 +64,7 @@ Type check, lint and unit tests; locally, `npm run check`.
 - Every file in `dist/` is in the Workbox precache manifest in `dist/sw.js`, except `sw.js`, the Workbox
   runtime, `404.html`, `_headers` and `/ci/`; a file skipped for size fails the job (Workbox only warns). A
   build without the World Pack or `_headers` fails.
-- Budgets from AGENTS.md: precache total ≤ 7 MB, each pack within its limit (from World Pack on), JavaScript ≤ 317 KB gzip,
+- Budgets from AGENTS.md: precache total ≤ 7 MB, each pack within its limit (from World Pack on), JavaScript ≤ 318 KB gzip,
   `dist/404.html` present.
 - HD Pack: not precached, ≤ 60 MB in all, each file under 25 MiB, textures ≤ 215 MB on the GPU (KTX2 at
   its compressed size), every file listed

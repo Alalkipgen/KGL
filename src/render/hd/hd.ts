@@ -33,7 +33,7 @@ import type { HdFiles } from '../graphics-mode';
 import type { Swapped } from '../swap';
 import type { View } from '../view';
 import type { GunModel } from '../viewmodel';
-import { BOT_WEAPONS, createArsenal, THROWN, type Gun, type Rack } from './arsenal';
+import { BOT_WEAPONS, createArsenal, texturesOf, THROWN, type Gun, type Rack } from './arsenal';
 import { loadHdAssets, type HdAssets } from './assets';
 import { createCasters } from './casters';
 import { createCharacterModel, type CharacterModel } from './character';
@@ -153,6 +153,16 @@ function landmarkLayers(landmarks: readonly Landmark[], models: ReadonlyMap<stri
 }
 
 /** Turns the Classic scene into HD 3D and returns the figures to draw in it. */
+export interface HdParts {
+  figure: CharacterModel;
+  bots: BotFigures;
+  squad: HdSquad;
+  /** Landmarks without a model, for the caller to draw stand-ins for. */
+  missing: Set<string>;
+  /** One step of getting ready for a game, a Bot figure and a chunk of casters, for an idle frame. */
+  warm(): void;
+}
+
 export async function enterHd(
   view: View,
   world: WorldData,
@@ -162,7 +172,9 @@ export async function enterHd(
   character: CharacterId,
   cover: readonly Cover[],
   landmarks: readonly Landmark[] = [],
-): Promise<{ figure: CharacterModel; bots: BotFigures; squad: HdSquad; missing: Set<string> }> {
+  /** Where games start, to sort the shadow casters round them ahead. */
+  starts: readonly { x: number; z: number }[] = [],
+): Promise<HdParts> {
   const loaders = createLoaders(view.renderer, view.anisotropy);
   const assets = await loadHdAssets(files, loaders);
   const arsenal = createArsenal(files, loaders);
@@ -186,10 +198,16 @@ export async function enterHd(
   const figure = createCharacterModel(createSoldier(assets, rack), loadCharacter, rack, () => arsenal.hold('Mortar'));
   const squad = createHdSquad(loadCharacter, painted.get('M4'), combat.squadFigures);
   await figure.choose(character);
+  // The Weapons a fight starts with, read and uploaded ahead so the first draw does not stall.
+  void arsenal.warm(['M4', 'Pistol'], ({ material }) => {
+    for (const texture of texturesOf(material)) view.renderer.initTexture(texture);
+  });
   // Everything HD 3D draws at once is read; a Weapon or character asked for later comes from the cache.
   files.release();
   /** Landmarks without a model, for the caller to draw stand-ins for. */
   const missing = new Set(landmarks.filter(({ model }) => !owned.has(model)).map(({ model }) => model));
+  /** Sorts the next shadow-caster chunk ahead, once HD 3D is in the scene. */
+  let indexCasters: (() => void) | undefined;
   /** Seconds, for the wind and the ripples. */
   const time = { value: 0 };
   view.upgrade(({ renderer, scene, sky, chunks, ground }) => {
@@ -230,6 +248,8 @@ export async function enterHd(
     const grass = createGrass(mask, time);
     const sun = createSun();
     const casters = createCasters(chunks, leafDepthMaterial(leafAtlas), SHADOW_HALF * 1.45);
+    casters.expect(starts);
+    indexCasters = casters.index;
     // The shield walls are the owner's blast shield, or sandbags without it.
     const shield = owned.get('CoverWall');
     const walls = shield
@@ -296,5 +316,14 @@ export async function enterHd(
       },
     };
   });
-  return { figure, bots, squad, missing };
+  return {
+    figure,
+    bots,
+    squad,
+    missing,
+    warm() {
+      bots.prewarm();
+      indexCasters?.();
+    },
+  };
 }

@@ -133,7 +133,7 @@ export function fit(geometry: BufferGeometry, { size, stands, faces, grip, muzzl
   };
 }
 
-const texturesOf = (material: Material) =>
+export const texturesOf = (material: Material) =>
   new Set(Object.values(material).filter((value): value is Texture => value instanceof Texture));
 
 /** Swaps the material's textures for copies of `size` pixels, and frees the full ones. */
@@ -215,6 +215,19 @@ export function createArsenal(files: HdFiles, loaders: Loaders, now: () => numbe
     }
   }
 
+  /** Starts reading a model for the player's hands, unless it is held, being read or missing. */
+  async function fetchFor(name: string): Promise<Gun | undefined> {
+    if (kept.has(name) || reading.has(name) || !has(name)) return undefined;
+    reading.add(name);
+    const loaded = await read(name);
+    reading.delete(name);
+    if (!loaded) return undefined;
+    kept.set(name, loaded);
+    // At once, so switching fast never leaves more than `KEPT` on the GPU.
+    evict();
+    return loaded;
+  }
+
   return {
     /**
      * The model for the player's hands, once read; asking starts reading it. The last `KEPT` held stay on the
@@ -224,16 +237,7 @@ export function createArsenal(files: HdFiles, loaders: Loaders, now: () => numbe
       wanted = name;
       const gun = kept.get(name);
       if (!gun) {
-        if (!reading.has(name) && has(name)) {
-          reading.add(name);
-          void read(name).then((loaded) => {
-            reading.delete(name);
-            if (!loaded) return;
-            kept.set(name, loaded);
-            // At once, so switching fast never leaves more than `KEPT` on the GPU.
-            evict();
-          });
-        }
+        void fetchFor(name);
         return undefined;
       }
       if (name === held) return gun;
@@ -242,6 +246,15 @@ export function createArsenal(files: HdFiles, loaders: Loaders, now: () => numbe
       kept.set(name, gun);
       evict();
       return gun;
+    },
+    /** Reads models before they are first held, so drawing one then does not stall; `ready` takes each. */
+    async warm(names: readonly string[], ready?: (gun: Gun) => void): Promise<void> {
+      await Promise.all(
+        names.map(async (name) => {
+          const gun = await fetchFor(name);
+          if (gun) ready?.(gun);
+        }),
+      );
     },
     /** Copies with small textures, of those of `names` that have a model. */
     async small(names: readonly string[]): Promise<Map<string, Gun>> {
