@@ -22,14 +22,19 @@ function squeeze(file: Uint8Array): Uint8Array {
   return write(container, { keepWriter: true });
 }
 
-function encode({ data, width, height, srgb }: Pixels): Uint8Array {
+function encode({ data, width, height, srgb, etc1s }: Pixels): Uint8Array {
   const encoder = new basis.BasisEncoder();
   try {
     encoder.setCreateKTX2File(true);
-    encoder.setUASTC(true);
-    // The encoder's own default effort: its next level takes four times as long for a fraction of a decibel.
-    encoder.setPackUASTCFlags(2);
-    encoder.setKTX2UASTCSupercompression(true);
+    encoder.setUASTC(!etc1s);
+    if (etc1s) {
+      encoder.setETC1SCompressionLevel(4);
+      encoder.setQualityLevel(255);
+    } else {
+      // The encoder's own default effort: its next level takes four times as long for a fraction of a decibel.
+      encoder.setPackUASTCFlags(2);
+      encoder.setKTX2UASTCSupercompression(true);
+    }
     encoder.setMipGen(true);
     encoder.setMipSRGB(srgb);
     // A box filter, as the GPU's own mipmaps were filtered.
@@ -41,7 +46,8 @@ function encode({ data, width, height, srgb }: Pixels): Uint8Array {
     const out = new Uint8Array(width * height * 6 + 65_536);
     const bytes = encoder.encode(out);
     if (!bytes) throw new Error(`a ${width}x${height} texture could not be encoded`);
-    return squeeze(out.subarray(0, bytes));
+    // ETC1S carries its own supercompression.
+    return etc1s ? out.slice(0, bytes) : squeeze(out.subarray(0, bytes));
   } finally {
     encoder.delete();
   }

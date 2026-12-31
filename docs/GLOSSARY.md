@@ -41,6 +41,8 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Settings Screen | What the player can change, kept on the phone; opens from Tap to Start, Pause and the gear button during play | `src/ui/` |
 | Free Walk | The Home Lobby's mode without a fight: walk the town | `src/ui/` |
 | Home Lobby | The start screen: the player's figure on the live street with the choices in the corners | `src/render/lobby.ts`, `src/ui/screens.ts` |
+| Mode Tabs | The Home Lobby's Battle, Outpost and Rescue tabs above the modes; the two Story Missions have no Free Walk | `src/ui/screens.ts` |
+| Mission Screen | How a Story Mission went: captured or failed, with time, kills, revives and Difficulty | `src/ui/screens.ts` |
 | Combat HUD | Health and armour, ammo, wave and score, crosshair, hit and damage marks, kill feed, Weapon picker and the action buttons | `src/ui/` |
 | Weapon Slots | The two Weapons at the bottom of the Combat HUD: tap the other to switch, the one in use to holster or draw it; a pick from the picker fills the one in use | `src/ui/` |
 | Holster | The Weapon stowed: empty hands, a faster walk; drawn again by its slot, another Weapon, Fire, Scope, Reload or Throw | `src/sim/` |
@@ -71,6 +73,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Spatial Grid | 8 m cells over the Tamu Core; CSR arrays of edge indices | World Pack |
 | Road Graph | OSM road junction graph with lengths, classes and clearance-checked edges | World Pack |
 | Spawn Points | Validated player positions and headings on Road Graph nodes | World Pack |
+| South Checkpoint | The highway compound by the welcome sign: boom gate, gantry sign, Watchtowers, bunkers, houses, barbed wire and the flagpole, set down the same way every time | `src/world/tamu-outpost.ts` |
 | WorldQuery | Pure TypeScript API: `moveCircle`, `raycast`, `isBlocked`, `spawns` | `src/world/` |
 | Collision Fuzz | Node test: 10k random moves through `moveCircle`, never inside a ring, never NaN | `check` job |
 
@@ -81,6 +84,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Render Pack | GLB of chunk meshes (250 m) with baked vertex colours, and the prop points | `render-pack.glb` |
 | Leaf Atlas | Leaf shapes and painted signs drawn in code at start, cut out by the shader on cards | `src/render/` |
 | Combat View | Bots, the Squad, tracers, blasts, zones and walls, drawn in a few batched draw calls | `src/render/` |
+| Outpost Scenery | The South Checkpoint's boom gate, gantry sign, wire, flag and Capture Ring in one draw call, plus its towers, crates and trees in Classic | `src/render/outpost.ts` |
 | Viewmodel | The Weapon and hands in front of the eye, drawn in a second pass; first person only | `src/render/` |
 | Character Figure | A low-poly person built in code with round limbs, a face, hair, hands and boots, lit in its own shader; knees bend and free arms swing. Classic's Bots and Player Figure are made of it | `src/render/` |
 | Blob Shadow | A soft round shadow on the ground under each Character Figure, all in one draw call | `src/render/` |
@@ -116,7 +120,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Weapon Models | The owner's models of Weapons and throwables, fitted by name; one without a file shows the pack's simple model | `src/render/hd/arsenal.ts`, `public/hd-pack/v2/models/weapons/` |
 | HD Ground | HD 3D's PBR ground plane with a road, earth and water mask drawn from the World Pack; its stream ripples | `src/render/hd/ground.ts` |
 | HD Grass | Swaying grass tufts on grass and earth within 45 m of the camera | `src/render/hd/grass.ts` |
-| HD Models | Instanced 3D models that stand in for Street Things, trees and Shield Walls near the camera | `src/render/hd/things.ts` |
+| HD Models | Instanced 3D models that stand in for Street Things, trees and Shield Walls near the camera, and the South Checkpoint's Watchtowers and crates | `src/render/hd/things.ts` |
 | Sky Light | The environment map of the golden sky that glass, roofs, water and metal mirror | `src/render/hd/env.ts` |
 | Muzzle Flame | The fire-coloured burst at a gun's muzzle, in both modes | `src/render/muzzle-flame.ts` |
 | Bloom | The soft glow of light brighter than white, such as the sun, muzzle flashes and blasts | `src/render/hd/post.ts` |
@@ -185,7 +189,9 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 
 | Name | What it does |
 |---|---|
-| Story Missions | 3–5 data-driven JSON missions with Radio Text; no 3D cutscenes |
+| Story Missions | Stories fought from the Home Lobby's Mode Tabs, the Outpost first; no 3D cutscenes |
+| Outpost | The first Story Mission: breach the South Checkpoint, hold the yard against reinforcements, then take the flag, in `src/sim/outpost.ts` |
+| Capture Ring | The 8 m ring round the South Checkpoint's flagpole, held with no enemy inside to take the flag |
 | Radio Text | Mission dialogue shown as timed text lines |
 | Room Code Multiplayer | Optional rooms joined by code, relayed by a Cloudflare Durable Object over WebSockets |
 

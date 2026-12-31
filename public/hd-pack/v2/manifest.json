@@ -1,11 +1,11 @@
 {
   "version": 2,
-  "bytes": 56575474,
+  "bytes": 57703286,
   "files": [
     {
       "path": "LICENSES.txt",
-      "bytes": 3643,
-      "sha256": "8ee52447d48fca3beb3fdf98e6de1887c68f94fe098bfefdb5fa160a154ece92"
+      "bytes": 3679,
+      "sha256": "087f0860e1a62e4f137a40ef4811fd2524658afe568d21e80afa663bd1146b9d"
     },
     {
       "path": "models/air/FighterJet.glb",
@@ -101,6 +101,11 @@
       "path": "models/props/SandbagBunker.glb",
       "bytes": 438072,
       "sha256": "1fe045088e870a25ee5ce9bf870f6a2b078318a970dfa8af8802b404e2917fd7"
+    },
+    {
+      "path": "models/props/Watchtower.glb",
+      "bytes": 1127776,
+      "sha256": "548ce0c62c5915d70b6c8371826b89537e46e5e156ff83d3607505dad888bfd4"
     },
     {
       "path": "models/soldier.glb",

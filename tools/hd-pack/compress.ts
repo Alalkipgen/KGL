@@ -21,8 +21,8 @@ export async function modelIO() {
     .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 }
 
-/** Compresses the GLB at `path` in place; `ktx2` also turns its textures into KTX2. */
-export async function compress(path: string, { ktx2 }: { ktx2: boolean }) {
+/** Compresses the GLB at `path` in place; `ktx2` also turns its textures into KTX2, as ETC1S when `etc1s`. */
+export async function compress(path: string, { ktx2, etc1s = false }: { ktx2: boolean; etc1s?: boolean }) {
   const io = await modelIO();
   const doc = await io.read(path);
   doc.setLogger(new Logger(Logger.Verbosity.WARN));
@@ -35,7 +35,7 @@ export async function compress(path: string, { ktx2 }: { ktx2: boolean }) {
         const srgb = slots.some((slot) => /baseColor|emissive/i.test(slot));
         const image = sharp(texture.getImage()!).ensureAlpha().raw();
         const { data, info } = await image.toBuffer({ resolveWithObject: true });
-        const file = await encodeKtx2({ data, width: info.width, height: info.height, srgb });
+        const file = await encodeKtx2({ data, width: info.width, height: info.height, srgb, etc1s });
         texture.setImage(file as Uint8Array<ArrayBuffer>).setMimeType('image/ktx2');
       }),
     );

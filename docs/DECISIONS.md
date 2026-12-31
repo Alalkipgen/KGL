@@ -19,11 +19,24 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Battle modes.** Wave Survival on Easy, Normal or Hard, beside Free Walk. It ships while Walk-Test
   checks are still open, by the owner's call; the Exit Criteria still apply, during a full wave too.
   (2026-12-28)
-- **Squad.** The three Playable Characters the player did not pick fight beside them in Wave Survival, with no
-  friendly fire; Free Walk has none. A DOWN Squadmate bleeds out in 20 s (15 s on Hard) unless the player
-  holds REVIVE beside it for 3 s, which puts it back at 60 health; one that bled out rejoins at the next wave.
+- **Squad.** The three Playable Characters the player did not pick fight beside them in Wave Survival and Story
+  Missions, with no friendly fire; Free Walk has none. A DOWN Squadmate bleeds out in 20 s (15 s on Hard) unless the player
+  holds REVIVE beside it for 3 s, which puts it back at 60 health; one that bled out rejoins at the next wave, or at a Story Mission's next objective.
   Their fire is light, so the player still has to fight. Why: the owner's call, a team to
   fight with. (2026-12-31)
+- **Mode Tabs.** Battle, Outpost and Rescue above the modes on the Home Lobby; Story Missions offer Easy, Normal
+  and Hard without Free Walk, and Rescue says "Coming soon" until it is built. Why: the owner's call, stories
+  beside the waves. (2026-12-31)
+- **Outpost.** 14 to 16 enemies hold the South Checkpoint; breaching the boom gate brings 11 to 14 more down the
+  highway, with never more than 16, 17 or 18 alive on Easy, Normal or Hard and at most 3, 4 or 5 firing in one
+  moment. Holding the Capture Ring for 22 s with no enemy inside takes the flag. Why: the owner's call; without
+  the volley limit a garrison this size cut down a player in the open within seconds. (2026-12-31)
+- **Story Missions are code.** Each story is a small director in `src/sim/` that Combat hands its Bots and
+  pickups to, in place of the waves; JSON missions and Radio Text wait. Why: stories need their own phases, and
+  one director per story is simpler than a mission format. (2026-12-31)
+- **South Checkpoint.** A compound beside the welcome sign, in every mode, built from the HD Pack's Town Cover,
+  houses and trees, the owner's Watchtower and parts drawn in code; Town Cover keeps clear of it. Why: the
+  owner's call, a hybrid compound that reuses the models already downloaded. (2026-12-31)
 - **Light Squadmates in HD 3D.** Each Squadmate is its Playable Character, but casts a round shadow instead of
   a sun shadow, and the three rifles are the pack's simple one in one instanced call. Why: with sun shadows
   and three owner rifles a fight passed 500k triangles and 60 draw calls; the maps, shadow map and render
@@ -239,6 +252,13 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **HD 3D budgets.** At most 60 draw calls and 500k triangles a frame, counting the shadow and bloom passes,
   on any view or battle that CI draws. Why: modern phones draw them at 60 fps; Classic keeps 25 and 200k.
   (2026-12-29)
+- **South Checkpoint budget.** Views round the South Checkpoint may take 85 draw calls and 700k triangles in HD
+  3D; a Hard Outpost with the Squad drew at most 79 and 660k. Classic stays within 25 and 200k. Why: the
+  compound, its garrison and the Squad are all in view at once, and maps, shadows and render size were not to be
+  lowered. (2026-12-31)
+- **Models outside the shadow map.** The instanced HD Models draw into the sun's shadow map only those that
+  can reach it. Why: fewer draw calls and triangles with the same shadows. (2026-12-31)
+- **JavaScript budget.** 306 KB gzip: the Outpost, its compound and its HUD add about 8 KB. (2026-12-31)
 - **HD Bots.** Each Bot Variant is one instanced draw of its character model, each Bot's bone matrices a row
   of a float texture, posed by the Mixamo Rig; their rifles are one more instanced draw. Bots out of view are
   skipped and far ones posed every second or fourth frame, and they show a little of their colour even in

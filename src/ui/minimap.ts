@@ -2,6 +2,7 @@
 import { CORE_HALF } from '../geo/areas';
 import type { Combat } from '../sim/combat';
 import type { Actor } from '../sim/sim-loop';
+import { CAPTURE_RADIUS, FLAG } from '../world/tamu-outpost';
 
 /** CSS pixels across, and metres from the player to the edge. */
 const SIZE = 112;
@@ -44,6 +45,16 @@ export function createMinimap() {
         paint.drawImage(ground, sx, sy, span, span, 0, 0, SIZE, SIZE);
       }
       const { state } = combat;
+      if (combat.mission) {
+        // The Capture Ring round the flagpole, red while enemies stand in it.
+        paint.strokeStyle = combat.mission.contested ? '#ff4a32' : '#f09c3c';
+        paint.lineWidth = 1.5;
+        paint.beginPath();
+        const px = SIZE / 2 + (FLAG.x - player.x) * SCALE;
+        const py = SIZE / 2 + (FLAG.z - player.z) * SCALE;
+        paint.arc(px, py, CAPTURE_RADIUS * SCALE, 0, Math.PI * 2);
+        paint.stroke();
+      }
       for (const p of combat.pickups) if (p.active) dot(p.x, p.z, player, 2.5, '#8fe36a');
       for (const mate of combat.squad) {
         if (!mate.active || mate.lost) continue;

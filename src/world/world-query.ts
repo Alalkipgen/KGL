@@ -320,10 +320,17 @@ export function createWorldQuery(world: CollisionData & { spawns?: Spawn[] }) {
     return best <= maxDistance ? hit : null;
   }
 
+  /** Whether a wall, fence or water lies between two points; trunks do not count. */
+  function barred(x0: number, z0: number, x1: number, z1: number): boolean {
+    gather(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1));
+    return crosses(x0, z0, x1, z1);
+  }
+
   return {
     moveCircle,
     raycast,
     isBlocked,
+    barred,
     spawns: (): readonly Spawn[] => world.spawns ?? [],
   };
 }

@@ -2,7 +2,7 @@
  * The cover as a few boxes each: what Classic draws, and what HD 3D draws for a kind whose model is not in
  * the HD Pack. Each fills the box it blocks with.
  */
-import { BufferAttribute, BufferGeometry, Color, Mesh, MeshBasicMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color } from 'three';
 import { COVER, type Cover, type CoverKind } from '../sim/cover';
 import { CUBE, FACE_LIGHT } from './batch';
 
@@ -111,12 +111,8 @@ function build(pieces: (out: Arrays) => void): BufferGeometry {
 /** One kind at the origin, front towards +x. */
 export const standIn = (kind: CoverKind) => build((out) => add(kind, 0, 0, 0, out));
 
-/** All the cover as one still mesh, for Classic. */
-export function coverMesh(cover: readonly Cover[]): Mesh {
-  const geometry = build((out) => {
+/** All the cover as one still geometry, which Classic draws in the outpost scenery's mesh. */
+export const coverGeometry = (cover: readonly Cover[]) =>
+  build((out) => {
     for (const { kind, x, z, turn } of cover) add(kind, x, z, turn, out);
   });
-  const mesh = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true }));
-  mesh.matrixAutoUpdate = false;
-  return mesh;
-}

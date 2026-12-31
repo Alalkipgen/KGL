@@ -102,6 +102,9 @@ export const HOLSTER_PACE = 1.15;
 const BODY_SECONDS = 2;
 const PICKUP_REACH = 1.3;
 const PICKUP_SECONDS = 30;
+/** A story's enemy not yet roused sees no further than this, and fights this far about its post. */
+const SENTRY_SIGHT = 32;
+const POST_ROOM = 2.5;
 
 export interface Bot {
   x: number;
@@ -142,6 +145,60 @@ export interface Bot {
   homing: boolean;
   /** The squadmate it fights, or −1 for the player. */
   prey: number;
+  /** A story's enemy holding a post: it walks there by the points of `via`, `leg` of them done, and stays. */
+  posted: boolean;
+  holdX: number;
+  holdZ: number;
+  via: readonly Point[];
+  leg: number;
+}
+
+export interface Point {
+  x: number;
+  z: number;
+}
+
+/** How a story stands, for the HUD, the minimap and the world to show. */
+export interface MissionStatus {
+  story: 'outpost';
+  phase: 'breach' | 'hold' | 'capture';
+  /** Where the objective is. */
+  x: number;
+  z: number;
+  /** How much of the flag is taken, 0 to 1, whether enemies in the ring stop it, and whether the player holds. */
+  progress: number;
+  contested: boolean;
+  holding: boolean;
+  seconds: number;
+}
+
+/** What a story may do to the battle it plays in. */
+export interface Field {
+  bots: readonly Bot[];
+  /** Enemies in all and sent so far, and the medkits the player carries. */
+  tally: { total: number; sent: number; medkits: number };
+  alive(): number;
+  /** Puts an enemy at (x, z) to hold `post`; false when there is no room for one. */
+  enlist(x: number, z: number, kind: number, post: Point & { via: readonly Point[] }, yaw: number): boolean;
+  /** Sends an enemy to hold `to`, by way of `via` when there is one. */
+  redirect(bot: Bot, to: Point, via: Point | null): void;
+  /** Whether a wall, fence or water lies between two points. */
+  barred(x0: number, z0: number, x1: number, z1: number): boolean;
+  /** Leaves a pickup that stays until taken. */
+  supply(kind: PickupKind, x: number, z: number): void;
+  /** Squadmates who bled out come back beside the player. */
+  rejoin(player: Actor): void;
+  announce(objective: number): void;
+  /** The story is won. */
+  win(): void;
+}
+
+/** A story fought in place of the waves: its own numbers, its enemies and its way of winning. */
+export interface Mission {
+  level: Level;
+  status: MissionStatus;
+  begin(field: Field): void;
+  step(field: Field, player: Actor, dt: number): void;
 }
 
 export type ProjectileKind = 'frag' | 'molotov' | 'smoke' | 'rocket' | 'shell';
@@ -227,7 +284,7 @@ const pool = <T>(size: number, make: () => T): T[] => Array.from({ length: size 
 
 export function createCombat(
   world: Pick<WorldData, 'roads' | 'sites' | 'buildings'>,
-  query: Pick<WorldQuery, 'moveCircle' | 'raycast' | 'isBlocked'>,
+  query: Pick<WorldQuery, 'moveCircle' | 'raycast' | 'isBlocked' | 'barred'>,
   random: () => number = seeded(Date.now()),
 ) {
   const { roads } = world;
@@ -247,7 +304,7 @@ export function createCombat(
   const bots = pool<Bot>(MAX_BOTS, () => ({
     x: 0, z: 0, yaw: 0, kind: 0, variant: 'sac', health: 0, alive: false, dying: -1, node: 0, from: -1, mode: 'patrol',
     alertTimer: 0, pause: 0, lastX: 0, lastZ: 0, since: 0, seen: 0, visible: false, look: 0, cooldown: 0,
-    side: 1, stride: 0, flash: 0, homing: false, prey: -1,
+    side: 1, stride: 0, flash: 0, homing: false, prey: -1, posted: false, holdX: 0, holdZ: 0, via: [], leg: 0,
   }));
   // prettier-ignore
   const projectiles = pool<Projectile>(MAX_PROJECTILES, () => ({
@@ -268,6 +325,8 @@ export function createCombat(
 
   const state = {
     status: 'off' as CombatState,
+    /** A story ended in victory; the status is then 'over' too. */
+    won: false,
     difficulty: 'normal' as Difficulty,
     wave: 0,
     score: 0,
@@ -324,12 +383,16 @@ export function createCombat(
     aimAssist: true,
   };
   let level: Level = LEVELS.normal;
+  let mission: Mission | null = null;
   let cooldown = 0;
   let throwing = 0;
   let spawnIn = 0;
   let retarget = 0;
   let calm = 0;
   let burn = 0;
+  /** The fight's time, and when the next enemy shot of a story's volley may go. */
+  let clock = 0;
+  let volley = 0;
   let raidIn = 0;
   let moving = false;
   let sprinting = false;
@@ -563,7 +626,8 @@ export function createCombat(
   }
 
   function drop(x: number, z: number) {
-    const roll = random();
+    // Scaled so a story's chance of a drop keeps the same mix of pickups.
+    const roll = random() * (0.45 / (level.drops ?? 0.45));
     if (roll > 0.45) return;
     const p = pickups.find((k) => !k.active);
     if (!p) return;
@@ -1133,7 +1197,74 @@ export function createCombat(
     bot.prey = -1;
     bot.cooldown = level.interval;
     bot.yaw = Math.atan2(bot.x - roads.x[bot.node], bot.z - roads.z[bot.node]);
+    bot.posted = false;
   }
+
+  function living() {
+    let count = 0;
+    for (let i = 0; i < MAX_BOTS; i++) if (bots[i].alive) count++;
+    return count;
+  }
+
+  const field: Field = {
+    bots,
+    tally: state,
+    alive: living,
+    enlist(x, z, kind, post, yaw) {
+      if (living() >= Math.min(level.alive, MAX_BOTS)) return false;
+      const bot = bots.find((b) => !b.alive && b.dying < 0) ?? bots.find((b) => !b.alive)!;
+      bot.kind = kind;
+      bot.variant = nextVariant();
+      bot.health = level.health * BOT_KINDS[kind].health;
+      bot.alive = true;
+      bot.dying = -1;
+      bot.side = random() < 0.5 ? -1 : 1;
+      bot.x = bot.lastX = x;
+      bot.z = bot.lastZ = z;
+      bot.from = -1;
+      bot.node = 0;
+      bot.mode = 'patrol';
+      bot.alertTimer = bot.pause = bot.since = bot.seen = bot.stride = bot.flash = bot.look = bot.leg = 0;
+      bot.visible = bot.homing = false;
+      bot.prey = -1;
+      bot.cooldown = level.interval;
+      bot.yaw = yaw;
+      bot.posted = true;
+      bot.holdX = post.x;
+      bot.holdZ = post.z;
+      // A post stood on at the start has nothing to walk.
+      bot.via = post.x === x && post.z === z ? [] : post.via;
+      state.sent++;
+      return true;
+    },
+    redirect(bot, to, via) {
+      bot.posted = true;
+      bot.holdX = to.x;
+      bot.holdZ = to.z;
+      bot.via = via ? [via] : [];
+      bot.leg = 0;
+      bot.mode = 'alert';
+    },
+    barred: (x0, z0, x1, z1) => query.barred(x0, z0, x1, z1),
+    supply(kind, x, z) {
+      const p = pickups.find((k) => !k.active);
+      if (!p) return;
+      p.kind = kind;
+      p.active = true;
+      p.x = x;
+      p.z = z;
+      p.life = Infinity;
+    },
+    rejoin: (player) => squad.rejoin(player),
+    announce: (objective) => events.add(EVENT.objective, objective),
+    win() {
+      if (state.status !== 'fighting') return;
+      state.status = 'over';
+      state.won = true;
+      state.scoped = false;
+      events.add(EVENT.won);
+    },
+  };
 
   /**
    * The variant fewest of the Bots in play wear, so the three stay evenly mixed; ties go round in turn. No
@@ -1170,7 +1301,7 @@ export function createCombat(
     const limit = closing ? LAST_FEW_AWAY : RECYCLE_AWAY;
     for (let i = 0; i < MAX_BOTS; i++) {
       const bot = bots[i];
-      if (!bot.alive) continue;
+      if (!bot.alive || bot.posted) continue;
       const dx = bot.x - player.x;
       const dz = bot.z - player.z;
       const away = Math.hypot(dx, dz);
@@ -1259,9 +1390,11 @@ export function createCombat(
     if (bot.look <= 0) {
       bot.look = 0.2 + random() * 0.1;
       const near = Math.hypot(player.x - bot.x, player.z - bot.z);
+      // A sentry not yet roused only sees what comes near its post.
+      const sight = bot.posted && bot.mode === 'patrol' ? Math.min(kind.sight, SENTRY_SIGHT) : kind.sight;
       bot.prey = -1;
-      bot.visible = near < kind.sight && seesPrey(bot, player);
-      bot.prey = squad.prey(bot, bot.visible ? near : Infinity, kind.sight);
+      bot.visible = near < sight && seesPrey(bot, player);
+      bot.prey = squad.prey(bot, bot.visible ? near : Infinity, sight);
       if (bot.prey >= 0) bot.visible = true;
       if (bot.visible) alert(bot, true);
     }
@@ -1282,7 +1415,25 @@ export function createCombat(
     let pace = 1;
     let mx = 0;
     let mz = 0;
-    if (bot.visible && away < kind.keep + 12) {
+    let walking = false;
+    if (bot.posted) {
+      const travelling = bot.leg < bot.via.length;
+      const gx = (travelling ? bot.via[bot.leg].x : bot.holdX) - bot.x;
+      const gz = (travelling ? bot.via[bot.leg].z : bot.holdZ) - bot.z;
+      const left = Math.hypot(gx, gz);
+      if (travelling && left < 0.9) bot.leg++;
+      // Under fire it stays near its post, stepping about; otherwise it walks back to it.
+      walking = left > (travelling || !bot.visible ? 0.8 : POST_ROOM);
+      if (walking) {
+        mx = gx / left;
+        mz = gz / left;
+        pace = travelling ? 1 : PATROL_PACE;
+      } else if (bot.visible) {
+        const aside = bot.kind === 1 ? 0.6 : 0.35;
+        mx = (-dz / away) * bot.side * aside;
+        mz = (dx / away) * bot.side * aside;
+      }
+    } else if (bot.visible && away < kind.keep + 12) {
       // Hold the range and keep stepping aside.
       const toward = away > kind.keep ? 0.8 : away < kind.keep * 0.45 ? -0.7 : 0;
       const aside = bot.kind === 1 ? 0.7 : 0.4;
@@ -1338,7 +1489,11 @@ export function createCombat(
       // Held up: change sides, or try another road.
       if ((mx || mz) && Math.hypot(bot.x - bot.lastX, bot.z - bot.lastZ) < 0.8) {
         bot.side = -bot.side;
-        if (bot.mode === 'patrol' && bot.from >= 0) {
+        if (bot.posted) {
+          // Stuck on the way: skip a point, or make do with where it stands.
+          if (bot.leg < bot.via.length) bot.leg++;
+          else if (walking) [bot.holdX, bot.holdZ] = [bot.x, bot.z];
+        } else if (bot.mode === 'patrol' && bot.from >= 0) {
           // A patrol goes back the way it came.
           const back = bot.from;
           bot.from = bot.node;
@@ -1360,10 +1515,12 @@ export function createCombat(
     bot.cooldown -= dt;
     bot.flash = Math.max(0, bot.flash - dt);
     const reaction = level.reaction * (bot.kind === 3 ? 1.8 : 1);
-    if (bot.visible && bot.seen >= reaction && bot.cooldown <= 0) {
+    if (bot.visible && bot.seen >= reaction && bot.cooldown <= 0 && clock >= volley) {
       // The last look may be a moment old: cover or smoke since then holds the shot.
-      if (seesPrey(bot, player)) shoot(bot, player, bot.prey, dx, dz, away);
-      else bot.visible = false;
+      if (seesPrey(bot, player)) {
+        shoot(bot, player, bot.prey, dx, dz, away);
+        if (level.volley) volley = clock + level.interval / level.volley;
+      } else bot.visible = false;
     }
   }
 
@@ -1531,6 +1688,29 @@ export function createCombat(
     events.add(EVENT.incoming, RAID.warning, call.x, 0, call.z);
   }
 
+  /** The waves: a break, then Bots sent in a few at a time until none is left. */
+  function waves(player: Actor, alive: number, dt: number) {
+    if (state.status === 'break') {
+      state.pause -= dt;
+      if (state.pause <= 0) startWave(player);
+      return;
+    }
+    spawnIn -= dt;
+    if (state.sent < state.total && alive < level.alive && spawnIn <= 0) {
+      spawnIn = SPAWN_EVERY;
+      spawn(player);
+    }
+    if (state.sent >= state.total && !alive) {
+      state.status = 'break';
+      state.pause = BREAK_SECONDS;
+      state.score += 500 * state.wave;
+      state.health = Math.min(PLAYER_HEALTH, state.health + 40);
+      squad.heal(40);
+      restock();
+      events.add(EVENT.cleared, state.wave);
+    }
+  }
+
   function startWave(player: Actor) {
     squad.rejoin(player);
     state.wave++;
@@ -1564,7 +1744,7 @@ export function createCombat(
     queued.fire = false;
     queued.actions = 0;
     queued.weapon = queued.sight = -1;
-    cooldown = throwing = calm = retarget = burn = state.raid.warning = 0;
+    cooldown = throwing = calm = retarget = burn = clock = volley = state.raid.warning = 0;
     closing = false;
     raidIn = level.raid * 0.5;
     state.onTarget = state.blocked = state.scoped = state.holstered = state.crouched = state.prone = false;
@@ -1582,17 +1762,28 @@ export function createCombat(
     events,
     botsLeft,
     squad: squad.mates,
+    /** The story being fought, or null in the waves. */
+    get mission(): MissionStatus | null {
+      return state.status === 'off' ? null : (mission?.status ?? null);
+    },
     /**
      * A new battle. `options.squad` joins beside the player at `options.around`; `onBledOut` hears of each
-     * squadmate that bleeds out.
+     * squadmate that bleeds out. A `mission` is fought in place of the waves.
      */
     start(
       difficulty: Difficulty,
-      options?: { squad: readonly OperatorId[]; around: Actor; onBledOut?: (id: OperatorId) => void },
+      options?: {
+        squad: readonly OperatorId[];
+        around: Actor;
+        onBledOut?: (id: OperatorId) => void;
+        mission?: Mission;
+      },
     ) {
-      level = LEVELS[difficulty];
+      mission = options?.mission ?? null;
+      level = mission?.level ?? LEVELS[difficulty];
       clear();
       state.difficulty = difficulty;
+      state.won = false;
       state.wave = state.score = state.kills = state.total = state.sent = state.throwKind = 0;
       state.squadKills = state.revives = 0;
       state.health = PLAYER_HEALTH;
@@ -1602,6 +1793,12 @@ export function createCombat(
       state.status = 'break';
       state.pause = FIRST_BREAK;
       if (options) squad.start(difficulty, options.squad, options.around, options.onBledOut);
+      if (!mission) return;
+      // A story starts at once, as its first wave.
+      state.status = 'fighting';
+      state.wave = 1;
+      state.pause = 0;
+      mission.begin(field);
     },
     /** Brings `id` into the battle beside the player; false when it is in already or there is no place. */
     addSquadmate(id: OperatorId, around: Actor): boolean {
@@ -1614,6 +1811,8 @@ export function createCombat(
     stop() {
       clear();
       state.status = 'off';
+      state.won = false;
+      mission = null;
     },
     /** Takes the one-off commands of a frame, held until the next step. */
     command(intent: Intent) {
@@ -1633,6 +1832,7 @@ export function createCombat(
       heading.z = walking ? (player.z - stood.z) / walked : -Math.cos(player.yaw);
       stood.x = player.x;
       stood.z = player.z;
+      clock += dt;
       closing = state.status === 'fighting' && botsLeft() <= LAST_FEW;
       retarget -= dt;
       if (retarget <= 0) {
@@ -1663,25 +1863,8 @@ export function createCombat(
       calm += dt;
       if (level.regen && calm > level.calm)
         state.health = Math.min(PLAYER_HEALTH, state.health + level.regen * dt);
-      if (state.status === 'break') {
-        state.pause -= dt;
-        if (state.pause <= 0) startWave(player);
-        return;
-      }
-      spawnIn -= dt;
-      if (state.sent < state.total && alive < level.alive && spawnIn <= 0) {
-        spawnIn = SPAWN_EVERY;
-        spawn(player);
-      }
-      if (state.sent >= state.total && !alive) {
-        state.status = 'break';
-        state.pause = BREAK_SECONDS;
-        state.score += 500 * state.wave;
-        state.health = Math.min(PLAYER_HEALTH, state.health + 40);
-        squad.heal(40);
-        restock();
-        events.add(EVENT.cleared, state.wave);
-      }
+      if (mission) mission.step(field, player, dt);
+      else waves(player, alive, dt);
     },
   };
 }

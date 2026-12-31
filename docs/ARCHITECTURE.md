@@ -164,12 +164,32 @@ easing the camera in for those instead of jumping. Free Look is an offset the Ca
 alone: shots and movement keep the player's facing.
 
 The Squad (`sim/squad.ts`) is three places in the same plain data, stepped by Combat, filled by
-`start(difficulty, { squad, around, onBledOut })` or later `addSquadmate`. Each Squadmate holds a formation
+`start(difficulty, { squad, around, onBledOut, mission })` or later `addSquadmate`. Each Squadmate holds a formation
 place off the player's flanks, clear of the strip between the camera and the aim, rounds walls by road, takes
 low cover and fires bursts on Bots it sees, never on the player. Bots fight whichever of the player and the
 Squad is nearer, every third one leaning to the Squad. A Squadmate at no health is DOWN: holding REVIVE within
 2.8 m for 3 s brings it back, and `onBledOut` hears of one that bleeds out. Squad events carry their own
 sounds, feed lines and tracers. Friendly blasts never hurt the Squad; Enemy Airstrikes do.
+
+## Story Missions
+
+`combat.start` takes an optional `mission` (`sim/combat.ts` › `Mission`) that plays in place of the waves. It
+brings its own `Level` and steps with a `Field`: put an enemy at a post (`enlist`), send one elsewhere
+(`redirect`), leave a pickup, bring the Squad back (`rejoin`), announce an objective and `win`. Its status
+(phase, objective point, capture progress, contested, seconds) is plain data that the Combat HUD, the Minimap,
+Game Sound and the Outpost Scenery read. A posted enemy walks straight to its post by the post's way-points,
+sees no further than its post until roused and fights about it. A `Level.volley` lets only that many enemies
+fire in one moment; the waves have none.
+
+- **Outpost** (`sim/outpost.ts`): the breach starts once the player is past the boom gate or the garrison is
+  gone, reinforcements come down the north highway under the alive cap, and once all have come and few are left
+  the Capture Ring can be held.
+- **South Checkpoint** (`world/tamu-outpost.ts`): the compound's plan in its own coordinates round the highway.
+  `withBoxes` (`world/boxes.ts`) adds its walls and props to the Collision Rings, its wire stops walking but
+  not shots, its tower legs and flagpole are trunks, and `placeCover` keeps Town Cover off it. Its sandbags,
+  drums, pickups and houses are Town Cover, so both Graphics Modes draw them as such.
+- **Outpost Scenery** (`render/outpost.ts`): one mesh, with only the moving boom gate, flag and ring re-uploaded.
+  In HD 3D the Watchtowers and crates are HD Models; in Classic, or without their files, the mesh draws them.
 
 ## Render Pack (`render-pack.glb`) and Ground Raster
 
@@ -284,7 +304,7 @@ reloads the page.
   attribute (`render/swap.ts`). Within reach of a shared centre the HD material folds them away, and
   `hd/things.ts` draws instanced models on the same spots, lighter `_far` copies past 40 m; Shield Walls are
   the blast shield, or sandbags without it. `hd/grass.ts` places instanced tufts around the camera from the
-  ground mask.
+  ground mask. Into the sun's shadow map go only the instances that can reach it (`hd/sun.ts` › `reaches`).
 - **Scene Models** (`hd/models.ts`) are the owner's models in `models/gear/`, `air/`, `props/`, `vehicles/`
   and `world/`: one mesh and one base colour map each, front towards +x and standing on y = 0. `hd/gear.ts`
   draws the loot, fighter jet and UAV; `hd/things.ts` draws the Town Cover, each kind within its own reach

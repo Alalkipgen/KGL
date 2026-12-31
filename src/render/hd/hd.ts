@@ -119,6 +119,16 @@ const SIGHT: Record<CoverKind, { reach: number; farFrom: number; casts: boolean 
   drum: { reach: 80, farFrom: 60, casts: false },
 };
 
+/** An owner's model set down at places of its own, as the outpost's towers and crates are. */
+export interface Landmark {
+  model: string;
+  records: readonly { x: number; z: number; turn: number }[];
+  reach: number;
+  farFrom: number;
+  casts: boolean;
+  farCasts?: boolean;
+}
+
 /** Each kind of cover as a layer of instances, from its model or, without one, its stand-in. */
 function coverLayers(cover: readonly Cover[], models: ReadonlyMap<string, OwnerModel>, painted: Material): Layer[] {
   return (Object.keys(COVER) as CoverKind[]).map((kind) => {
@@ -133,6 +143,15 @@ function coverLayers(cover: readonly Cover[], models: ReadonlyMap<string, OwnerM
   });
 }
 
+function landmarkLayers(landmarks: readonly Landmark[], models: ReadonlyMap<string, OwnerModel>): Layer[] {
+  return landmarks.flatMap(({ model, ...placed }) => {
+    const found = models.get(model);
+    if (!found) return [];
+    const { geometry: near, far, material } = found;
+    return [{ ...placed, near, far, material }];
+  });
+}
+
 /** Turns the Classic scene into HD 3D and returns the figures to draw in it. */
 export async function enterHd(
   view: View,
@@ -142,7 +161,8 @@ export async function enterHd(
   combat: CombatView,
   character: CharacterId,
   cover: readonly Cover[],
-): Promise<{ figure: CharacterModel; bots: BotFigures; squad: HdSquad }> {
+  landmarks: readonly Landmark[] = [],
+): Promise<{ figure: CharacterModel; bots: BotFigures; squad: HdSquad; missing: Set<string> }> {
   const loaders = createLoaders(view.renderer, view.anisotropy);
   const assets = await loadHdAssets(files, loaders);
   const arsenal = createArsenal(files, loaders);
@@ -168,6 +188,8 @@ export async function enterHd(
   await figure.choose(character);
   // Everything HD 3D draws at once is read; a Weapon or character asked for later comes from the cache.
   files.release();
+  /** Landmarks without a model, for the caller to draw stand-ins for. */
+  const missing = new Set(landmarks.filter(({ model }) => !owned.has(model)).map(({ model }) => model));
   /** Seconds, for the wind and the ripples. */
   const time = { value: 0 };
   view.upgrade(({ renderer, scene, sky, chunks, ground }) => {
@@ -189,7 +211,7 @@ export async function enterHd(
       swaps,
       assets.things,
       { surface: painted, foliage: foliage.material, depth: foliage.depth },
-      { stands, layers: coverLayers(cover, owned, painted) },
+      { stands, layers: [...coverLayers(cover, owned, painted), ...landmarkLayers(landmarks, owned)] },
     );
     const material = hdCityMaterial(assets, leafAtlas, things.centre);
     for (const chunk of chunks) {
@@ -265,7 +287,7 @@ export async function enterHd(
         time.value = (performance.now() / 1000) % 3600;
         casters.follow(sun.follow(camera));
         grass.follow(camera);
-        things.follow(camera);
+        things.follow(camera, sun.reaches);
         flash.update(camera);
         turned.copy(camera.quaternion).invert();
         key.position.copy(SUN).applyQuaternion(turned);
@@ -274,5 +296,5 @@ export async function enterHd(
       },
     };
   });
-  return { figure, bots, squad };
+  return { figure, bots, squad, missing };
 }

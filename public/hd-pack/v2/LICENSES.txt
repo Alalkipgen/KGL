@@ -6,8 +6,8 @@ the game owner, made with Tripo3D and rigged with a Mixamo skeleton. Not CC0.
 models/weapons/Knife.glb, models/weapons/Pistol.glb, models/weapons/Magnum.glb, models/weapons/SMG.glb, models/weapons/Shotgun.glb, models/weapons/M4.glb, models/weapons/MK416.glb, models/weapons/AK.glb, models/weapons/Type81.glb, models/weapons/G3.glb, models/weapons/LMG.glb, models/weapons/Sniper.glb, models/weapons/RPG.glb, models/weapons/Mortar.glb, models/weapons/Frag.glb, models/weapons/Molotov.glb, models/weapons/Smoke.glb:
 weapon and throwable models supplied by the game owner, made with Tripo3D. Not CC0.
 
-models/gear/Medkit.glb, models/gear/Armor.glb, models/gear/AmmoCrate.glb, models/gear/CoverWall.glb, models/air/FighterJet.glb, models/air/UAV.glb, models/props/SandbagBunker.glb, models/props/Checkpoint.glb, models/props/ConcreteBarrier.glb, models/props/OilDrum.glb, models/vehicles/Pickup.glb, models/vehicles/Kenbo125.glb, models/vehicles/HtawLarGyi.glb, models/world/TamuStiltHouse.glb, models/world/TamuShophouse.glb, models/world/BananaTree.glb, models/world/TropicalTree.glb:
-gear, air support, cover, vehicle, house and tree models supplied by the game owner, made with Tripo3D.
+models/gear/Medkit.glb, models/gear/Armor.glb, models/gear/AmmoCrate.glb, models/gear/CoverWall.glb, models/air/FighterJet.glb, models/air/UAV.glb, models/props/SandbagBunker.glb, models/props/Checkpoint.glb, models/props/ConcreteBarrier.glb, models/props/OilDrum.glb, models/vehicles/Pickup.glb, models/vehicles/Kenbo125.glb, models/vehicles/HtawLarGyi.glb, models/world/TamuStiltHouse.glb, models/world/TamuShophouse.glb, models/world/BananaTree.glb, models/world/TropicalTree.glb, models/props/Watchtower.glb:
+gear, air support, cover, vehicle, house, tree and tower models supplied by the game owner, made with Tripo3D.
 Not CC0.
 
 Everything else is Creative Commons Zero (CC0 1.0): no rights reserved.

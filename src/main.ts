@@ -13,11 +13,13 @@ import {
   type GraphicsMode,
 } from './render/graphics-mode';
 import { createCombatView } from './render/combat-view';
-import { coverMesh } from './render/cover-shapes';
+import { coverGeometry } from './render/cover-shapes';
 import { createBlobShadows } from './render/figure';
 import type { HdSquad } from './render/hd/squad';
+import type { Landmark } from './render/hd/hd';
 import { LENS, lobbyAspect, lobbyCamera, lobbyFigure } from './render/lobby';
 import { createLoop } from './render/loop';
+import { createOutpostScenery, type OutpostScenery } from './render/outpost';
 import { createPlayerModel, type PlayerModel } from './render/player';
 import type { Swapped } from './render/swap';
 import { POSES, isPoseName, type Pose } from './render/poses';
@@ -27,6 +29,7 @@ import { createCombat, seeded, type Combat, MAX_BOTS } from './sim/combat';
 import { placeCover, withCover, type Cover } from './sim/cover';
 import { EVENT, type CombatEvent } from './sim/events';
 import { clearIntent, createIntent } from './sim/intent';
+import { createOutpost, outpostCover } from './sim/outpost';
 import { createAutoWalk, planRoute } from './sim/route';
 import { createSim, STEP, type Sim } from './sim/sim-loop';
 import { MAX_SQUAD, squadFor } from './sim/squad';
@@ -41,12 +44,15 @@ import { el } from './ui/dom';
 import { FrameStats } from './ui/frame-stats';
 import { enterFullscreen } from './ui/fullscreen';
 import { createLookProbe } from './ui/look-probe';
-import { createScreens, showError, type Mode } from './ui/screens';
+import { createScreens, difficultyOf, showError, storyOf, type Mode } from './ui/screens';
 import { startServiceWorker } from './ui/service-worker';
 import { keepBest, loadSettings, save, settingsRows } from './ui/settings';
 import { strings } from './ui/strings';
 import { createWakeLock } from './ui/wake-lock';
+import { withBoxes } from './world/boxes';
+import { PROP } from './world/format';
 import { loadWorldPack } from './world/load';
+import { CRATES, outpostBoxes, outpostKeeps, outpostTrunks, START, TOWERS, TREES } from './world/tamu-outpost';
 import type { WorldData } from './world/world-pack';
 import { createWorldQuery } from './world/world-query';
 
@@ -55,6 +61,23 @@ const BENCH_SECONDS = 90;
 const FALL_SECONDS = 1.6;
 /** Seconds the HD soldier keeps the rifle raised after a shot. */
 const RAISED_SECONDS = 0.9;
+/** The outpost's towers and crates, which HD 3D draws with the owner's models. */
+const LANDMARKS: readonly Landmark[] = [
+  // The towers change to their lighter copies close by, and those still cast shadows.
+  { model: 'Watchtower', records: TOWERS, reach: 220, farFrom: 22, casts: true, farCasts: true },
+  { model: 'AmmoCrate', records: CRATES, reach: 60, farFrom: 60, casts: false },
+];
+/** The trees round the outpost, which HD 3D draws as it does the town's. */
+const OUTPOST_TREES: readonly Swapped[] = TREES.map(({ kind, x, z }, i) => ({
+  kind: kind === 'shade' ? PROP.shade : PROP.banana,
+  x,
+  z,
+  scale: 1,
+  turn: i * 1.7,
+  red: 1,
+  green: 1,
+  variant: 0,
+}));
 
 const errors = collectErrors();
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
@@ -87,6 +110,9 @@ function run(view: View) {
   let bench: ReturnType<typeof createBench> | undefined;
   let autoWalk: ReturnType<typeof createAutoWalk> | undefined;
   let combat: Combat | undefined;
+  let scenery: OutpostScenery | undefined;
+  /** Landmarks HD 3D has no model for, so the scenery draws stand-ins. */
+  let missing = new Set(LANDMARKS.map(({ model }) => model));
   let origin = { x: 0, z: 0, yaw: 0 };
   let mode: Mode = 'walk';
   let fallen = 0;
@@ -139,7 +165,7 @@ function run(view: View) {
       body.lean = eye.lean;
       body.unarmed = state.holstered;
       body.weapon = state.status === 'off' || state.holstered ? -1 : state.weapon;
-      body.down = state.status === 'over';
+      body.down = state.status === 'over' && !state.won;
       body.pitch = eye.pitch;
       raised = Math.max(0, raised - seconds);
       body.aim = !state.holstered && (state.scoped || raised > 0);
@@ -206,8 +232,14 @@ function run(view: View) {
     audio.event(event, sim.player);
   };
 
+  /** The outpost's flag, boom gate and Capture Ring, moved on by `seconds`. */
+  const animate = (seconds: number) => {
+    if (sim) scenery?.update(combat?.mission ?? null, sim.player.x, sim.player.z, seconds);
+  };
+
   /** Sound, effects, camera zoom and HUD after the sim has moved on by `seconds`. */
   const show = (seconds: number, eye: ReturnType<Sim['eye']>, camera: Pose) => {
+    animate(seconds);
     if (!combat || !sim || combat.state.status === 'off') return;
     // A failed effect or sound costs only itself: the frame goes on and the list is still emptied.
     try {
@@ -281,18 +313,23 @@ function run(view: View) {
     view.setZoom(1);
     controls.setZoom(1);
     controls.setRevive(false);
+    animate(0);
   };
-  /** A battle or a walk from the Spawn Point, chosen on the start or Game Over Screen. */
+  /** A battle, story or walk, chosen on the start or result screens. */
   const begin = (chosen: Mode) => {
-    if (contextLost || !sim || !combat) return;
+    const story = storyOf(chosen);
+    // The Rescue story is not built yet.
+    if (contextLost || !sim || !combat || story === 'rescue') return;
     leaveHome();
     disarm();
     mode = chosen;
     fallen = 0;
-    if (!bench) sim.place(origin);
+    if (!bench) sim.place(story === 'outpost' ? START : origin);
     rig?.reset();
     if (chosen !== 'walk') {
-      combat.start(chosen, { squad: squadFor(settings.character), around: sim.player });
+      const difficulty = difficultyOf(chosen);
+      const mission = story === 'outpost' ? createOutpost(difficulty) : undefined;
+      combat.start(difficulty, { squad: squadFor(settings.character), around: sim.player, mission });
       combatView.reset();
       hud.reset();
     }
@@ -308,15 +345,19 @@ function run(view: View) {
     if (params.has('bench') || held || !sim) redraw();
     else showHome();
   };
-  /** The player is down: after a moment, the Game Over Screen. */
+  /** The fight is over: after a moment, the screen that says how it went. */
   const fall = (seconds: number) => {
     if (!fallen) controls.enable(false);
     fallen += seconds;
     if (fallen < FALL_SECONDS || !combat || mode === 'walk') return;
     stop();
-    const { wave, score, kills } = combat.state;
+    const { state, mission } = combat;
+    const { wave, score, kills, squadKills, revives, won, difficulty } = state;
     hud.show(false);
-    screens.showOver(mode, { wave, score, kills, best: keepBest(mode, score) });
+    if (mission) {
+      const seconds = mission.seconds;
+      screens.showMission(mode, { won, seconds, kills: kills + squadKills, revives, difficulty });
+    } else screens.showOver(mode, { wave, score, kills, best: keepBest(difficulty, score) });
   };
   const finishBench = () => {
     stop();
@@ -448,7 +489,8 @@ function run(view: View) {
       loading(0);
       const files = await hdPack.load(loading);
       const { enterHd } = await import('./render/hd/hd');
-      const hd = await enterHd(view, loaded, files, swaps, combatView, settings.character, cover);
+      const hd = await enterHd(view, loaded, files, swaps, combatView, settings.character, cover, LANDMARKS);
+      missing = hd.missing;
       figure = hd.figure;
       hdSquad = hd.squad;
       combatView.useSquad(hdSquad);
@@ -483,15 +525,24 @@ function run(view: View) {
   };
   Promise.all([loadWorldPack(base), loadCity(base, { swaps: chosen === 'hd' })]).then(
     async ([pack, city]) => {
-      // The cover goes into the collision before anything looks at the town.
-      const cover = placeCover(pack, createWorldQuery(pack));
-      const loaded = withCover(pack, cover);
+      // The cover and the outpost go into the collision before anything looks at the town.
+      const scattered = placeCover(pack, createWorldQuery(pack)).filter(({ x, z }) => !outpostKeeps(x, z));
+      const cover = [...scattered, ...outpostCover()];
+      const loaded = withBoxes(withCover(pack, cover), outpostBoxes(), outpostTrunks());
       world = loaded;
       look = createLookProbe(loaded, view.aim);
       view.setCity(city);
-      if (chosen === 'hd') await enterHd(loaded, city.swaps, cover);
-      // HD 3D draws the cover itself.
-      if (graphics === 'classic') view.add(coverMesh(cover));
+      if (chosen === 'hd') await enterHd(loaded, [...city.swaps, ...OUTPOST_TREES], cover);
+      const hd = graphics === 'hd';
+      scenery = createOutpostScenery({
+        hd,
+        towers: !hd || missing.has('Watchtower'),
+        crates: !hd || missing.has('AmmoCrate'),
+        trees: !hd,
+        // HD 3D draws the cover itself.
+        cover: hd ? undefined : coverGeometry(cover),
+      });
+      view.add(...scenery.meshes);
       view.add(...figure.meshes, shadows.mesh);
       view.addCombat(combatView);
       if (graphics === 'hd') await view.warm();
@@ -547,6 +598,7 @@ function run(view: View) {
           const eye = sim!.run(steps, intent);
           show(steps * STEP, eye, frameCamera(steps * STEP, eye));
           view.render();
+          if (combat!.state.status === 'over') fall(steps * STEP);
         },
       });
     },

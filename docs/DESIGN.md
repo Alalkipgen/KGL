@@ -125,7 +125,9 @@ The start screen is the live town: the player's figure stands on the market stre
 facing the camera and the low sun, left of centre with room above the head, and the camera drifts slightly.
 Only the edges are shaded. Top left, the title between corner brackets, underlined in amber. Top right, the
 Graphics Mode with Offline Ready, then Settings and Credits. Bottom left, Character Select. Bottom right,
-Easy, Normal (chosen at first), Hard or Free Walk above Play. Play puts the camera back behind the player.
+the Mode Tabs Battle, Outpost and Rescue, then Easy, Normal (chosen at first), Hard or, on Battle only, Free
+Walk, above Play. Rescue's Play says "Coming soon" until it is built. Play puts the camera back behind the
+player.
 The Bench Walk keeps its one Tap to Start. The camera stops moving, keeping the last picture, while Settings
 or Credits is open, the page is hidden or the graphics context is lost. The Loading screen shows the emblem.
 
@@ -149,6 +151,22 @@ or Credits is open, the page is hidden or the graphics context is lost. The Load
 - **Squad.** A chip per Squadmate under the wave and score: name, health bar and, while DOWN, the seconds
   left, or OUT once it bled out. A pulsing REVIVE marker with the countdown floats over each DOWN one, kept at
   the screen's edge when it is out of view. Squadmates show on the Minimap.
+
+## Outpost
+
+The first Story Mission, on the highway south of the welcome sign. The player and Squad start about 45 m south
+of the boom gate behind roadside cover.
+
+- **The compound.** Red-and-cream boom gate, a gantry sign reading TAMU SOUTH CHECKPOINT · STOP, barbed wire
+  with a gap on each flank, two Watchtowers, sandbag bunkers, barriers, drums, pickups, a stilt house and
+  shophouses, the Myanmar flag on its pole and the amber Capture Ring.
+- **Phases.** OBJ: BREACH THE SOUTH CHECKPOINT, then OBJ: HOLD THE YARD · CLEAR REINFORCEMENTS, then
+  OBJ: CAPTURE FLAGPOLE with a bar that says CAPTURING or CONTESTED. The Minimap marks the objective.
+- **Difficulty.** Enemy health and aim at 75 %, 100 % or 125 % of Normal; reinforcements in twos every 6 s or
+  4.5 s, or in threes every 4 s; fewer drops and yard supplies on harder fights, and one medkit more on Easy,
+  one fewer on Hard.
+- **End.** The flag taken and no enemy within 16 m: OUTPOST CAPTURED with time, kills, revives and
+  Difficulty. The player down: Mission Failed.
 
 ## Visual style
 

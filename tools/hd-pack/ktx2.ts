@@ -1,6 +1,7 @@
 /**
  * KTX2 textures, UASTC with Zstandard supercompression: the GPU keeps them compressed, at a quarter of the
- * memory of RGBA. Encoding takes a few seconds a texture, so it runs on one worker for each CPU.
+ * memory of RGBA. A large texture of a model seen from afar may take ETC1S instead, a fifth of the download at
+ * full size. Encoding takes a few seconds a texture, so it runs on one worker for each CPU.
  */
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
@@ -12,6 +13,8 @@ export interface Pixels {
   height: number;
   /** Colour in sRGB; normals, roughness and metalness are linear. Mipmaps are filtered to match. */
   srgb: boolean;
+  /** ETC1S at its highest quality in place of UASTC. */
+  etc1s?: boolean;
 }
 
 interface Job extends Pixels {

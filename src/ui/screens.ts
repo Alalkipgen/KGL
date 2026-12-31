@@ -1,5 +1,6 @@
 import { CHARACTERS, type CharacterId } from '../render/characters';
 import type { GraphicsMode } from '../render/graphics-mode';
+import type { Difficulty } from '../sim/weapons';
 import threeLicense from '../../node_modules/three/LICENSE?raw';
 import workboxLicense from '../../node_modules/workbox-window/LICENSE?raw';
 import { press } from './combat-hud';
@@ -7,8 +8,14 @@ import { el } from './dom';
 import { ICON } from './icons';
 import { strings } from './strings';
 
-/** What a start button begins: a battle at a difficulty, or walking without one. */
-export type Mode = 'easy' | 'normal' | 'hard' | 'walk';
+export type Story = 'outpost' | 'rescue';
+/** What a start button begins: a battle or a story at a difficulty, or walking without one. */
+export type Mode = Difficulty | 'walk' | `${Story}-${Difficulty}`;
+
+export const storyOf = (mode: Mode): Story | null =>
+  mode.startsWith('outpost-') ? 'outpost' : mode.startsWith('rescue-') ? 'rescue' : null;
+export const difficultyOf = (mode: Exclude<Mode, 'walk'>): Difficulty =>
+  mode.slice(mode.indexOf('-') + 1) as Difficulty;
 
 export interface ScreenActions {
   start: (mode: Mode) => void;
@@ -30,6 +37,15 @@ export interface Result {
   score: number;
   kills: number;
   best: number;
+}
+
+/** How a story ended. */
+export interface MissionResult {
+  won: boolean;
+  seconds: number;
+  kills: number;
+  revives: number;
+  difficulty: Difficulty;
 }
 
 /** Loading, Start, Pause, Settings, Credits and Game Over Screens, Update Prompt, Offline Ready badge. */
@@ -121,18 +137,27 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     button.setAttribute('aria-label', label);
     return button;
   };
-  const MODES: [Mode, string][] = [
+  type Pick = Difficulty | 'walk';
+  const MODES: [Pick, string][] = [
     ['easy', strings.easy],
     ['normal', strings.normal],
     ['hard', strings.hard],
     ['walk', strings.freeWalk],
   ];
-  /** The mode Play starts. */
-  let picked: Mode = 'normal';
+  type Tab = 'battle' | Story;
+  const TABS: [Tab, string][] = [
+    ['battle', strings.battle],
+    ['outpost', strings.outpost],
+    ['rescue', strings.rescue],
+  ];
+  /** The tab and the mode under it: what Play starts. */
+  let tab: Tab = 'battle';
+  let picked: Pick = 'normal';
+  const chosenMode = (): Mode => (tab === 'battle' ? picked : (`${tab}-${picked}` as Mode));
   const modeButtons = MODES.map(([name, label]) =>
     el('button', { text: label, onClick: () => pickMode(name) }),
   );
-  const pickMode = (name: Mode) => {
+  const pickMode = (name: Pick) => {
     picked = name;
     MODES.forEach(([m], i) => modeButtons[i].setAttribute('aria-pressed', String(m === name)));
   };
@@ -142,12 +167,34 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   modes.setAttribute('aria-label', strings.mode);
   const chevron = el('span', { class: 'chevron' });
   chevron.innerHTML = ICON.chevron;
+  const playLabel = el('span', { text: strings.play });
   const playButton = el(
     'button',
-    { class: 'lobby-go', onClick: () => actions.start(picked) },
-    el('span', { text: strings.play }),
+    { class: 'lobby-go', onClick: () => actions.start(chosenMode()) },
+    playLabel,
     chevron,
   );
+  const tabButtons = TABS.map(([name, label]) => {
+    const button = el('button', { text: label, onClick: () => pickTab(name) });
+    button.setAttribute('role', 'tab');
+    return button;
+  });
+  const pickTab = (name: Tab) => {
+    tab = name;
+    TABS.forEach(([t], i) => tabButtons[i].setAttribute('aria-selected', String(t === name)));
+    // Stories are fought, so Free Walk is for Battle alone.
+    const story = name !== 'battle';
+    if (story && picked === 'walk') pickMode('normal');
+    modeButtons[MODES.findIndex(([m]) => m === 'walk')].hidden = story;
+    modes.classList.toggle('story', story);
+    // Rescue is not built yet.
+    playButton.disabled = name === 'rescue';
+    playLabel.textContent = name === 'rescue' ? strings.comingSoon : strings.play;
+  };
+  pickTab(tab);
+  const tabs = el('div', { class: 'lobby-tabs' }, ...tabButtons);
+  tabs.setAttribute('role', 'tablist');
+  tabs.setAttribute('aria-label', strings.story);
   const status = el('span');
   const pill = el('div', { class: 'lobby-status' }, el('i'), status);
   let graphics: GraphicsMode = 'classic';
@@ -176,7 +223,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
           icon('lobby-icon', ICON.info, strings.credits, () => open(creditsScreen)),
         ),
         el('div', { class: 'lobby-operators' }, operatorLabel, characters),
-        el('div', { class: 'lobby-play' }, modes, playButton),
+        el('div', { class: 'lobby-play' }, tabs, modes, playButton),
         startUpdate,
       );
   if (!actions.bench) start.classList.add('lobby');
@@ -187,9 +234,10 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   quit.hidden = !!actions.bench;
   const pause = screen(el('h2', { text: strings.paused }), notice, resume, quit, menu(), pauseUpdate);
   const result = el('p', { class: 'result' });
+  const heading = el('h2', { text: strings.down });
   let again: Mode = 'normal';
   const over = screen(
-    el('h2', { text: strings.down }),
+    heading,
     result,
     el('button', { class: 'primary', text: strings.playAgain, onClick: () => actions.start(again) }),
     el('button', { text: strings.menu, onClick: actions.menu }),
@@ -269,9 +317,24 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
       start.hidden = false;
       badge();
     },
+    showMission(mode: Mode, { won, seconds, kills, revives, difficulty }: MissionResult) {
+      again = mode;
+      pauseButton.hidden = gear.hidden = true;
+      heading.textContent = won ? strings.captured : strings.missionFailed;
+      over.classList.toggle('won', won);
+      const whole = Math.floor(seconds);
+      result.textContent = [
+        `${strings.time} ${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`,
+        `${strings.kills} ${kills} · ${strings.revives} ${revives}`,
+        `${strings.difficulty} ${strings[difficulty]}`,
+      ].join('\n');
+      over.hidden = false;
+    },
     showOver(mode: Mode, { wave, score, kills, best }: Result) {
       again = mode;
       pauseButton.hidden = gear.hidden = true;
+      heading.textContent = strings.down;
+      over.classList.remove('won');
       result.textContent = [
         `${strings.reached} ${wave} · ${strings.kills} ${kills}`,
         `${strings.score} ${score}`,
