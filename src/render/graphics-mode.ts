@@ -58,6 +58,33 @@ export function graphicsMode(params: URLSearchParams, kept: GraphicsMode): Graph
   return hd === '0' ? 'classic' : 'hd';
 }
 
+const CLASSIC_ONCE = 'kgl.classic-once';
+
+/**
+ * Asks the next load to draw Classic, for when HD 3D fails on a canvas made without multisampling; a reload
+ * then gives Classic its smooth edges. Returns false where nothing can be remembered.
+ */
+export function askClassicOnce(storage?: Pick<Storage, 'setItem'>): boolean {
+  try {
+    (storage ?? sessionStorage).setItem(CLASSIC_ONCE, '1');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether this load was asked for Classic; the asking is used up, so the next load tries HD 3D again. */
+export function takeClassicOnce(storage?: Pick<Storage, 'getItem' | 'removeItem'>): boolean {
+  try {
+    const kept = storage ?? sessionStorage;
+    const asked = kept.getItem(CLASSIC_ONCE) !== null;
+    kept.removeItem(CLASSIC_ONCE);
+    return asked;
+  } catch {
+    return false;
+  }
+}
+
 async function digest(data: ArrayBuffer): Promise<string> {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
   return Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('');

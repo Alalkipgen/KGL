@@ -132,10 +132,12 @@ export function createPost(renderer: WebGLRenderer) {
       smear(quarter.texture, quarterTurn, 0, 1);
       draw(composite, null);
     },
-    warm(compile: () => void) {
+    /** `compile` must build for the render target before its first await, as `precompile` does. */
+    warm(compile: () => Promise<void>) {
       renderer.setRenderTarget(scene);
-      compile();
+      const ready = compile();
       renderer.setRenderTarget(null);
+      return ready;
     },
   };
 }

@@ -53,7 +53,7 @@ describe('the touch look controls', () => {
       pointer(target, 'pointerup', 700, 250);
       return read();
     };
-    return { canvas, eye, controls, drag };
+    return { canvas, eye, controls, read, drag };
   }
 
   it('leaves Look Drag at its standard turn per dp', () => {
@@ -64,12 +64,12 @@ describe('the touch look controls', () => {
     expect(intent.freeTurn).toBe(0);
   });
 
-  it('turns Free Look 2.2 times as far, without turning the player', () => {
+  it('turns Free Look 4.8 times as far sideways and 2.8 times up and down, without turning the player', () => {
     const { canvas, eye, drag } = play();
     const look = drag(canvas);
     const free = drag(eye);
-    expect(free.freeTurn).toBeCloseTo(2.2 * look.turn);
-    expect(free.freeTilt).toBeCloseTo(2.2 * look.tilt);
+    expect(free.freeTurn).toBeCloseTo(4.8 * look.turn);
+    expect(free.freeTilt).toBeCloseTo(2.8 * look.tilt);
     expect(free.turn).toBe(0);
     expect(free.tilt).toBe(0);
   });
@@ -80,6 +80,18 @@ describe('the touch look controls', () => {
     controls.setZoom(4);
     controls.setScope(1);
     expect(drag(canvas).turn).toBeCloseTo((-100 * 0.22 * DEGREE * 2) / 4);
-    expect(drag(eye).freeTurn).toBeCloseTo(-100 * 0.22 * DEGREE * 2.2 * 2);
+    expect(drag(eye).freeTurn).toBeCloseTo(-100 * 0.22 * DEGREE * 4.8 * 2);
+  });
+
+  it('looks behind with about 170 dp of Free Look and all the way round with about 340 dp', () => {
+    const { eye, read } = play();
+    const turned = (dp: number) => {
+      pointer(eye, 'pointerdown', 700, 200);
+      for (let x = 1; x <= dp; x += 1) pointer(eye, 'pointermove', 700 - x, 200);
+      pointer(eye, 'pointerup', 700 - dp, 200);
+      return read().freeTurn / DEGREE;
+    };
+    expect(Math.abs(turned(170) - 180)).toBeLessThan(1);
+    expect(Math.abs(turned(341) - 360)).toBeLessThan(1);
   });
 });

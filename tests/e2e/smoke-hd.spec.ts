@@ -13,6 +13,9 @@ test.beforeAll(async () => {
 test.afterAll(() => server.stop());
 
 const VIEWS = ['spawn', 'busy', 'market', 'alley'] as const;
+/** Whether the canvas itself is multisampled. */
+const smoothed = (page: Page) =>
+  page.evaluate(() => document.querySelector('canvas')!.getContext('webgl2')!.getContextAttributes()!.antialias);
 /** AGENTS.md budgets of one frame in each mode; HD 3D counts its shadow and bloom passes. */
 const BUDGET = { classic: { calls: 25, triangles: 200_000 }, hd: { calls: 60, triangles: 500_000 } };
 
@@ -21,6 +24,8 @@ test('HD 3D boots by default and stays within budget', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page, `${server.url}/?e2e=1`);
   expect(await page.evaluate(() => window.__kgl!.graphics())).toBe('hd');
+  // HD 3D smooths its own render target, so the canvas is not multisampled as well.
+  expect(await smoothed(page)).toBe(false);
   for (const name of VIEWS) {
     const stats = await page.evaluate((view) => window.__kgl!.stand(view), name);
     expect(stats.calls).toBeLessThanOrEqual(BUDGET.hd.calls);
@@ -52,11 +57,11 @@ test('Character Select switches the Playable Character and keeps the choice', as
     if (name && response.ok()) models.add(name);
   });
   await boot(page, `${server.url}/?e2e=1`);
-  expect([...models].sort()).toEqual(['BotA', 'BotB', 'BotC', 'John', 'Peter', 'Samuel']);
+  expect([...models].sort()).toEqual(['BotA', 'BotB', 'BotC', 'DeDee', 'John', 'Peter', 'Samuel']);
 
   const choice = (name: string) => page.getByRole('button', { name, exact: true });
   await expect(choice('John')).toHaveAttribute('aria-pressed', 'true');
-  for (const name of ['Peter', 'Samuel']) {
+  for (const name of ['Peter', 'Samuel', 'DeDee']) {
     await choice(name).tap();
     await expect(choice(name)).toHaveAttribute('aria-pressed', 'true');
     await expect(choice('John')).toHaveAttribute('aria-pressed', 'false');
@@ -66,7 +71,7 @@ test('Character Select switches the Playable Character and keeps the choice', as
     expect(stats.triangles).toBeLessThanOrEqual(BUDGET.hd.triangles);
   }
   await boot(page, `${server.url}/?e2e=1`);
-  await expect(choice('Samuel')).toHaveAttribute('aria-pressed', 'true');
+  await expect(choice('DeDee')).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
 });
 
@@ -143,6 +148,26 @@ test('HD 3D plays on with the soldier when the character models are missing', as
   await context.close();
 });
 
+test('an HD Pack that cannot load leaves a smoothed Classic, and HD 3D is tried again next time', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  // Routes are not seen by a service worker's requests, so there is none here.
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  await page.route('**/hd-pack/v2/textures/**', (route) => route.fulfill({ status: 404 }));
+  await page.goto(`${server.url}/?e2e=1`);
+  await expect(page.getByText('HD 3D could not load, so this is Classic.')).toBeVisible({ timeout: 60_000 });
+  await page.waitForFunction(() => window.__kgl?.ready);
+  expect(await page.evaluate(() => window.__kgl!.graphics())).toBe('classic');
+  expect(await smoothed(page)).toBe(true);
+
+  await page.unroute('**/hd-pack/v2/textures/**');
+  await boot(page, `${server.url}/?e2e=1`);
+  expect(await page.evaluate(() => window.__kgl!.graphics())).toBe('hd');
+  await context.close();
+});
+
 test('Classic downloads nothing of the HD Pack until it is asked for', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = collectErrors(page);
@@ -156,6 +181,7 @@ test('Classic downloads nothing of the HD Pack until it is asked for', async ({ 
   });
   await boot(page, `${server.url}/?e2e=1`);
   expect(await page.evaluate(() => window.__kgl!.graphics())).toBe('classic');
+  expect(await smoothed(page)).toBe(true);
   expect(asked).toEqual([]);
 
   await page.getByRole('button', { name: 'Settings' }).tap();

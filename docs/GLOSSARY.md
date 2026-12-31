@@ -37,6 +37,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Debug HUD | `?debug=1` overlay refreshed at 4 Hz: frame times, draw calls, triangles, render size, GPU, lat/lon, Look Probe, recent errors | `src/ui/` |
 | Look Probe | Debug HUD line naming the building in the crosshair (id, height) through `WorldQuery.raycast` | `src/ui/` |
 | Bench Walk | `?bench=1`: 90 s scripted walk on a fixed Road Graph loop, then Copy JSON | `src/ui/` |
+| Wake Lock | Keeps the screen on while a walk or fight is played; let go on Pause and at the end | `src/ui/wake-lock.ts` |
 | Settings Screen | What the player can change, kept on the phone; opens from Tap to Start, Pause and the gear button during play | `src/ui/` |
 | Free Walk | The Home Lobby's mode without a fight: walk the town | `src/ui/` |
 | Home Lobby | The start screen: the player's figure on the live street with the choices in the corners | `src/render/lobby.ts`, `src/ui/screens.ts` |
@@ -105,7 +106,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | HD 3D | The default mode: PBR surfaces, golden-hour sun and shadows, reflections, Bloom, HD Models and HD Grass, the Playable Characters and HD Bots | `src/render/hd/` |
 | HD Pack | The models and textures of HD 3D, downloaded on the first open into the Cache API | `public/hd-pack/v2/` |
 | HD Pack Builder | Builds the HD Pack from its pinned sources; run by the `HD Pack` workflow | `tools/hd-pack/` |
-| Playable Character | John (the default), Peter or Samuel: the player's figure in HD 3D, holding the model of the Weapon in hand | `src/render/hd/character.ts` |
+| Playable Character | John (the default), Peter, Samuel or DeDee: the player's figure in HD 3D, holding the model of the Weapon in hand | `src/render/hd/character.ts` |
 | Character Select | The Home Lobby's portrait cards that pick the Playable Character, kept on the phone | `src/ui/screens.ts` |
 | Bot Variant | The look of a Bot in HD 3D, one of `sac`, `pla` and `nscn`, spread evenly over the Bots in play | `src/sim/combat.ts` |
 | Mixamo Rig | Poses the character models, which have no clips: stride, breathing, aim, recoil, crouch, prone and the fall | `src/render/hd/mixamo.ts` |

@@ -1,11 +1,11 @@
 {
   "version": 2,
-  "bytes": 52992169,
+  "bytes": 56575474,
   "files": [
     {
       "path": "LICENSES.txt",
-      "bytes": 3614,
-      "sha256": "cd2e14e84b48e131d23da1c22dd77eaa998a77aafbb1b9d238132f901fc6b789"
+      "bytes": 3643,
+      "sha256": "8ee52447d48fca3beb3fdf98e6de1887c68f94fe098bfefdb5fa160a154ece92"
     },
     {
       "path": "models/air/FighterJet.glb",
@@ -41,6 +41,11 @@
       "path": "models/characters/BotC.glb",
       "bytes": 3515124,
       "sha256": "93cfb5e8839bf529be07ec8fec1e5f31133b4733700ca5416db499713dd97aa4"
+    },
+    {
+      "path": "models/characters/DeDee.glb",
+      "bytes": 3583276,
+      "sha256": "1f72a09722861c2bad135eb9f235a8504c998eb844a00dc4cb5f18172ee3c32d"
     },
     {
       "path": "models/characters/John.glb",

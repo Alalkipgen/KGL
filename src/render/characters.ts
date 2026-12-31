@@ -9,6 +9,7 @@ export const CHARACTERS = [
   { id: 'john', name: 'John', file: `${CHARACTER_ROOT}John.glb` },
   { id: 'peter', name: 'Peter', file: `${CHARACTER_ROOT}Peter.glb` },
   { id: 'samuel', name: 'Samuel', file: `${CHARACTER_ROOT}Samuel.glb` },
+  { id: 'dedee', name: 'DeDee', file: `${CHARACTER_ROOT}DeDee.glb` },
 ] as const;
 export type CharacterId = (typeof CHARACTERS)[number]['id'];
 

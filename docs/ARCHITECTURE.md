@@ -42,7 +42,7 @@ src/render/hd ─► swaps the chunk material, ground and Player Figure of the C
 | `src/render/` | WebGLRenderer, camera, fog, Render Pack and Ground Raster loading, Leaf Atlas, Street Things, Street Detail, Combat View, Viewmodel, Player Figure, CI Poses, Pixel Cap, Frame Cap, Context Resume, Graphics Mode and HD Pack loading; `hd/` holds HD 3D, a lazy chunk | browser |
 | `tools/hd-pack/` | Pinned CC0 sources → HD Pack | Node (CI) |
 | `src/input/` | Touch and desktop events → Intent; Floating Joystick, Edge Sprint, Look Drag, Gyro Look, Input Reset | browser |
-| `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Settings Screen, Combat HUD, Button Layout, Scope Overlay, Minimap, Game Sound, Debug HUD, Look Probe, Bench Walk, Update Prompt, Offline Ready, Credits Screen | browser |
+| `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Settings Screen, Combat HUD, Button Layout, Scope Overlay, Minimap, Game Sound, Debug HUD, Look Probe, Bench Walk, Wake Lock, Update Prompt, Offline Ready, Credits Screen | browser |
 | `tools/map-builder/` | Raw Map Data → packs, Map Report | Node (CI) |
 
 `src/main.ts` wires the modules together; `src/test-hooks.ts` exposes `window.__kgl` for CI.
@@ -270,6 +270,8 @@ reloads the page.
 - **Light and frame.** A sun with a 2048² texel-snapped shadow map over 64 m, a sky fill, and a `PMREMGenerator`
   environment of the golden sky (baked again after Context Resume). `hd/post.ts` draws into a half-float MSAA
   target, blurs what is brighter than white at half and quarter size, adds it back and tone maps with ACES.
+  So the canvas is multisampled only in Classic; if HD 3D fails to load, the page loads once more as Classic.
+  Materials are built behind the loading screen, with `compileAsync` where the GPU links in parallel.
 - **Models.** As the city loads, Street Things and trees that a model replaces are marked with an `anchor`
   attribute (`render/swap.ts`). Within reach of a shared centre the HD material folds them away, and
   `hd/things.ts` draws instanced models on the same spots, lighter `_far` copies past 40 m; Shield Walls are
@@ -284,7 +286,8 @@ reloads the page.
 - **Characters and Weapons.** The chosen Playable Character (`hd/character.ts`) replaces the Player Figure
   and hides the Blob Shadows; choosing another loads it and frees the last one's GPU buffers and textures.
   Only the chosen one is on the GPU.
-  Character models (`models/characters/`) share one Mixamo skeleton of 65 joints and have no clips, so the
+  Character models (`models/characters/`) share one Mixamo skeleton of 65 joints (DeDee's file carries one
+  more, `neutral_bone`, which no vertex uses) and have no clips, so the
   Mixamo Rig (`hd/mixamo.ts`) poses them: two-bone IK for the legs along the way walked and for both hands
   on the Weapon, which rides the right hand, and turns of the spine and head. If a model is missing or broken, the CC0 HD Soldier (`hd/soldier.ts`), posed
   over its own clips, stands in; those files are optional to the HD Pack download.

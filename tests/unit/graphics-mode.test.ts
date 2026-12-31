@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { createHdPack, graphicsMode, HD_ROOT } from '../../src/render/graphics-mode.ts';
+import {
+  askClassicOnce,
+  createHdPack,
+  graphicsMode,
+  HD_ROOT,
+  takeClassicOnce,
+} from '../../src/render/graphics-mode.ts';
 
 const BASE = 'https://kgl.test/';
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -43,6 +49,25 @@ describe('Graphics Mode', () => {
     expect(graphicsMode(new URLSearchParams('hd=1'), 'classic')).toBe('hd');
     expect(graphicsMode(new URLSearchParams('hd'), 'classic')).toBe('hd');
     expect(graphicsMode(new URLSearchParams('hd=0'), 'hd')).toBe('classic');
+  });
+
+  it('draws Classic for one load after HD 3D failed, then tries HD 3D again', () => {
+    const kept = new Map<string, string>();
+    const session = {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    };
+    expect(takeClassicOnce(session)).toBe(false);
+    expect(askClassicOnce(session)).toBe(true);
+    expect(takeClassicOnce(session)).toBe(true);
+    expect(takeClassicOnce(session)).toBe(false);
+    const full = {
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    };
+    expect(askClassicOnce(full)).toBe(false);
   });
 });
 

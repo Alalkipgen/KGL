@@ -214,6 +214,9 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **HDR, bloom and ACES.** The frame is drawn into a half-float target with 4× multisampling; light brighter
   than white is blurred at half and quarter size and added back before ACES tone mapping. Why: sun glints,
   muzzle flashes, tracers and blasts glow without washing out textures; no add-on effect chain. (2026-12-29)
+  The canvas is left unsmoothed in HD 3D, whose frame arrives there already resolved; a failed HD 3D start
+  reloads once into Classic with its smoothing. Why: a second multisampled buffer cost memory and fill for
+  nothing. (2026-12-30)
 - **Sun shadows.** A 2048² `PCFShadowMap` over 64 m, snapped to its texels, with soldiers, the 6 nearest Bots within
   40 m, Street Things, trees and Shadow Casters; other Bots keep a soft round shadow. Why: PCF soft shadows are
   gone from the pinned `three`, and texel snapping stops the shimmer. (2026-12-29)
@@ -232,8 +235,9 @@ line here in the same pull request as the code; replaced lines stay in git histo
   shade. A variant whose model is missing is drawn as a lighter copy (about 1,800 triangles) of the HD
   Soldier with orange helmet and arm bands, its kind tinting the jacket; textured variants keep their own
   colours, so only size tells their kinds apart. Why: the owner's models. (2026-12-30)
-- **Characters.** The Playable Characters ship as supplied; the Bot models are cut to about 7,000 triangles
-  by the HD Pack Builder, keeping all 65 joints, their weights and 1024 px textures, since up to 24 are on
+- **Characters.** The Playable Characters ship as supplied, except that the two vertices of DeDee weighted to
+  an auto-rigger's unposed `neutral_bone` follow their neighbour; the Bot models are cut to about 7,000
+  triangles by the HD Pack Builder, keeping all 65 joints, their weights and 1024 px textures, since up to 24 are on
   screen. The models carry no clips, so the Mixamo Rig poses them in code. Why: a full wave at 60 fps.
   (2026-12-30)
 

@@ -37,17 +37,19 @@ names in [GLOSSARY.md](GLOSSARY.md).
   and sun shadows, sky reflections, Bloom, 1024 px PBR surfaces, HD Grass, 3D vehicles, stalls, cover and
   trees, a model for every Weapon and gunfire that lights the scene, about 33 MB of HD Pack. Classic stays in
   Settings for low-spec phones.
-- The owner's characters are in HD 3D: Character Select for John, Peter and Samuel, and three Bot Variants,
-  posed by the Mixamo Rig.
+- The owner's characters are in HD 3D: Character Select for John, Peter, Samuel and DeDee, and three Bot
+  Variants, posed by the Mixamo Rig.
 - The owner's Weapon Models are in HD 3D. The M4, AK and the SAC riflemen's MA1 show simple
   stand-ins until their files arrive.
 - Town Cover stands all over Tamu in both Graphics Modes, and HD 3D shows the owner's Scene Models for it,
-  the loot, shield, jet, UAV and banana and tropical trees. The HD Pack is about 53 MB.
+  the loot, shield, jet, UAV and banana and tropical trees. The HD Pack is about 57 MB.
 - The start screen is the Home Lobby over the live street, and the shop boards carry Tamu shop names.
 - Free Look turns further per swipe, a new version applies itself on the Home Lobby, the lobby rests while
   unseen, and the app has the Kuki Galhang emblem as its icon.
 - Bots follow the player off the road and hold fire when cover or smoke comes up, a far-off blast no longer
   breaks Game Sound, and a dropped HD Pack model download is tried once more.
+- HD 3D no longer smooths the canvas twice and builds its shaders without stalling the loading screen, the
+  Wake Lock keeps the screen on in play, and a Free Look swipe of about 340 dp goes all the way round.
 - Next: the phone checks below, then tune Difficulty and controls from what they show.
 
 ## Phone checks waiting
@@ -84,7 +86,9 @@ Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro u
 - [ ] HD 3D runs on an iPhone 12 or newer: first-open download, no tab reload, smooth in a full wave
 - [ ] HD Bots in a full wave: do the three looks stand out from walls and ground, and stay smooth?
 - [ ] Home Lobby: nothing clips on the phone held sideways, the figure idles smoothly and the battery holds
-- [ ] Free Look: one swipe looks behind, and it is not too fast
+- [ ] Free Look: a short swipe looks behind, a long one goes all the way round, and it is not too fast
+- [ ] The screen stays on through a long fight without touching it, and dims as usual on Pause
+- [ ] HD 3D edges look as smooth as before, and the first Bots come into view without a stutter
 - [ ] After the next release, the installed app moves to it from the Home Lobby and shows the new icon
 - [ ] Character Select: each character looks right walking, aiming, crouched, prone and falling
 - [ ] iPhone 12: a full wave with the characters does not close the tab (textures about 100 MB on the GPU)

@@ -1,5 +1,6 @@
 import {
   BufferGeometry,
+  Camera,
   Color,
   Float32BufferAttribute,
   Fog,
@@ -29,6 +30,8 @@ const FOG_START = 120;
 const FOG_END = 350;
 const NEAR = 0.2;
 const MAX_ANISOTROPY = 8;
+/** Longest wait for shaders to link: a lost context never reports them ready. */
+const COMPILE_LIMIT_MS = 10_000;
 
 /** What HD 3D takes over: it swaps the materials and ground, adds its lights and changes the sky. */
 export interface SceneParts {
@@ -49,7 +52,7 @@ export interface Upgrade {
   post: {
     render: (paint: () => void) => void;
     /** Runs `compile` as the frame is drawn, so materials are built for those passes. */
-    warm: (compile: () => void) => void;
+    warm: (compile: () => Promise<void>) => Promise<void>;
   };
 }
 
@@ -87,9 +90,46 @@ function surround(): Mesh {
   return new Mesh(geometry, groundMaterial({ color: GROUND_COLOUR }));
 }
 
-/** The Three.js side of the game: the city under fog and sky. Throws without WebGL2. */
-export function createView(canvas: HTMLCanvasElement) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+/**
+ * Builds every material of `scene` ahead of its first frame. `compileAsync` starts the work at once, in the
+ * caller's render target, then waits without blocking while the driver links. Where the GPU cannot link in
+ * parallel it would only warn and block the same, so `compile` does the work before returning, as it does
+ * should `compileAsync` be missing or throw.
+ */
+export function precompile(
+  renderer: Pick<WebGLRenderer, 'compile'> &
+    Partial<Pick<WebGLRenderer, 'compileAsync'>> & { extensions: { has(name: string): boolean } },
+  scene: Object3D,
+  camera: Camera,
+): Promise<void> {
+  let linking: Promise<unknown> | undefined;
+  if (renderer.extensions.has('KHR_parallel_shader_compile')) {
+    try {
+      linking = renderer.compileAsync?.(scene, camera);
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+  if (!linking) {
+    renderer.compile(scene, camera);
+    return Promise.resolve();
+  }
+  return new Promise((done) => {
+    const limit = setTimeout(done, COMPILE_LIMIT_MS);
+    void linking.catch(console.warn).finally(() => {
+      clearTimeout(limit);
+      done();
+    });
+  });
+}
+
+/**
+ * The Three.js side of the game: the city under fog and sky. Throws without WebGL2. `antialias` multisamples
+ * the canvas, for a frame drawn straight onto it, as in Classic; HD 3D smooths its own render target, so a
+ * multisampled canvas would only cost memory and fill there.
+ */
+export function createView(canvas: HTMLCanvasElement, antialias: boolean) {
+  const renderer = new WebGLRenderer({ canvas, antialias, powerPreference: 'high-performance' });
   const scene = new Scene();
   scene.background = new Color(SKY);
   scene.fog = new Fog(SKY, FOG_START, FOG_END);
@@ -200,10 +240,9 @@ export function createView(canvas: HTMLCanvasElement) {
       view.viewModel.resize(camera.aspect);
     },
     /** Compiles every material now, so HD 3D does not stall as the first Bots come into view. */
-    warm() {
-      const compile = () => renderer.compile(scene, camera);
-      if (upgraded) upgraded.post.warm(compile);
-      else compile();
+    warm(): Promise<void> {
+      const compile = () => precompile(renderer, scene, camera);
+      return upgraded ? upgraded.post.warm(compile) : compile();
     },
     /** Three.js's own draw call and triangle counters of the last frame, without a new object. */
     drawn: () => renderer.info.render,
