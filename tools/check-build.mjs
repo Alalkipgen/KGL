@@ -32,6 +32,15 @@ const WEAPON = /\/models\/weapons\//;
 const THROWN = /\/(Frag|Molotov|Smoke)\.glb$/;
 const COPIED = /\/(MA1|Type81|AK|LMG|Sniper|SMG|Frag|Molotov|Smoke)\.glb$/;
 const SMALL_TEXTURE = 256;
+// What the game's GLTFLoader still reads of the glTF extensions (vite.config.ts).
+const GLTF_EXTENSIONS = [
+  'EXT_meshopt_compression',
+  'KHR_meshopt_compression',
+  'KHR_mesh_quantization',
+  'KHR_texture_basisu',
+  'KHR_texture_transform',
+  'KHR_materials_unlit',
+];
 
 const files = readdirSync(DIST, { recursive: true })
   .map((file) => String(file).replaceAll('\\', '/'))
@@ -61,10 +70,13 @@ function dimensions(data) {
   return [data.readUIntLE(24, 3) + 1, data.readUIntLE(27, 3) + 1];
 }
 
+/** The JSON description of a binary glTF. */
+const described = (data) => JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)));
+
 /** The images packed inside a binary glTF. */
 function embedded(data) {
   const length = data.readUInt32LE(12);
-  const { images = [], bufferViews = [] } = JSON.parse(data.toString('utf8', 20, 20 + length));
+  const { images = [], bufferViews = [] } = described(data);
   const binary = 20 + length + 8;
   return images.map(({ bufferView }) => {
     const { byteOffset = 0, byteLength } = bufferViews[bufferView];
@@ -126,6 +138,13 @@ if (existsSync(join(DIST, HD_DIR, 'manifest.json'))) {
 const hdTotal = hdFiles.reduce((sum, file) => sum + size(file), 0);
 if (hdTotal > HD_LIMIT) problems.push('HD Pack is over budget');
 const read = (file) => readFileSync(join(DIST, file));
+for (const file of files.filter((file) => file.endsWith('.glb'))) {
+  for (const extension of described(read(file)).extensionsUsed ?? []) {
+    if (!GLTF_EXTENSIONS.includes(extension)) {
+      problems.push(`${file} needs ${extension}, which the build leaves out of GLTFLoader`);
+    }
+  }
+}
 const sum = (sizes) => sizes.reduce((total, bytes) => total + bytes, 0);
 const models = hdFiles
   .filter((file) => file.endsWith('.glb'))

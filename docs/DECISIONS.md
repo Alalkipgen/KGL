@@ -275,6 +275,10 @@ line here in the same pull request as the code; replaced lines stay in git histo
   re-reading the HD Pack, even frame pacing and the figures made ahead add about 0.8 KB, after dropping the
   unused module preload polyfill and tightening the new code; other minifier settings gain nothing.
   (2026-12-31)
+- **GLTFLoader without unused extensions.** The build leaves out of it the extra material kinds, WebP and
+  AVIF textures, lights and GPU instancing, which no game model uses; `check-build` fails a build whose model
+  needs one. Why: it saves about 3 KB, more than the Free Walk jump and buttons, the health bars and the
+  full-screen button add, within the 318 KB budget and with the same picture. (2026-12-31)
 - **HD Bots.** Each Bot Variant is one instanced draw of its character model, each Bot's bone matrices a row
   of a float texture, posed by the Mixamo Rig; their rifles are one more instanced draw. Bots out of view are
   skipped and far ones posed every second or fourth frame, and they show a little of their colour even in

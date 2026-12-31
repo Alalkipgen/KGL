@@ -24,6 +24,21 @@ const ktx2Trim: Plugin = {
   },
 };
 
+/**
+ * Leaves out of GLTFLoader the extensions no game model uses, about 3 KB gzipped: the extra material kinds,
+ * WebP and AVIF textures, lights and GPU instancing. check-build fails a build whose model needs one.
+ */
+const gltfTrim: Plugin = {
+  name: 'kgl-gltf-trim',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!id.endsWith('/loaders/GLTFLoader.js')) return undefined;
+    const unused =
+      /this\.register\( function \( parser \) \{\s*return new (?:GLTFMaterials\w+|GLTFTexture(?:WebP|AVIF)Extension|GLTFLightsExtension|GLTFMeshGpuInstancing)\( parser \);\s*\} \);/g;
+    return { code: code.replace(unused, ''), map: null };
+  },
+};
+
 export default defineConfig({
   // Shown in the Debug HUD and Credits Screen, so a phone report names the build it ran.
   define: { __APP_COMMIT__: JSON.stringify(process.env.KGL_COMMIT?.slice(0, 7) ?? 'dev') },
@@ -36,6 +51,7 @@ export default defineConfig({
   test: { include: ['tests/unit/**/*.test.ts'] },
   plugins: [
     ktx2Trim,
+    gltfTrim,
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
