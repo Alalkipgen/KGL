@@ -74,6 +74,8 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Road Graph | OSM road junction graph with lengths, classes and clearance-checked edges | World Pack |
 | Spawn Points | Validated player positions and headings on Road Graph nodes | World Pack |
 | South Checkpoint | The highway compound by the welcome sign: boom gate, gantry sign, Watchtowers, bunkers, houses, barbed wire and the flagpole, set down the same way every time | `src/world/tamu-outpost.ts` |
+| Police Station | The Tamu Township Police Station compound across from the hospital: walls and gate with its sign, station house, Lockup, Watchtower, flag and the Extraction Zone | `src/world/tamu-police-compound.ts` |
+| Lockup | The barred cell in the Police Station where DeDee is held; its door swings open with OPEN CELL | `src/world/tamu-police-compound.ts` |
 | WorldQuery | Pure TypeScript API: `moveCircle`, `raycast`, `isBlocked`, `spawns` | `src/world/` |
 | Collision Fuzz | Node test: 10k random moves through `moveCircle`, never inside a ring, never NaN | `check` job |
 
@@ -85,6 +87,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Leaf Atlas | Leaf shapes and painted signs drawn in code at start, cut out by the shader on cards | `src/render/` |
 | Combat View | Bots, the Squad, tracers, blasts, zones and walls, drawn in a few batched draw calls | `src/render/` |
 | Outpost Scenery | The South Checkpoint's boom gate, gantry sign, wire, flag and Capture Ring in one draw call, plus its towers, crates and trees in Classic | `src/render/outpost.ts` |
+| Police Scenery | The Police Station's walls, gate sign, Lockup, cell door, flag and Extraction Zone in one draw call, plus the station house, tower and trees in Classic | `src/render/police.ts` |
 | Viewmodel | The Weapon and hands in front of the eye, drawn in a second pass; first person only | `src/render/` |
 | Character Figure | A low-poly person built in code with round limbs, a face, hair, hands and boots, lit in its own shader; knees bend and free arms swing. Classic's Bots and Player Figure are made of it | `src/render/` |
 | Blob Shadow | A soft round shadow on the ground under each Character Figure, all in one draw call | `src/render/` |
@@ -189,9 +192,12 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 
 | Name | What it does |
 |---|---|
-| Story Missions | Stories fought from the Home Lobby's Mode Tabs, the Outpost first; no 3D cutscenes |
+| Story Missions | Stories fought from the Home Lobby's Mode Tabs: the Outpost and Rescue; no 3D cutscenes |
 | Outpost | The first Story Mission: breach the South Checkpoint, hold the yard against reinforcements, then take the flag, in `src/sim/outpost.ts` |
 | Capture Ring | The 8 m ring round the South Checkpoint's flagpole, held with no enemy inside to take the flag |
+| Rescue | The second Story Mission: breach the Police Station, hold OPEN CELL to free DeDee and escort her to the Extraction Zone, in `src/sim/rescue.ts` |
+| Extraction Zone | The green ring round a pickup by the hospital road, where the Rescue ends once the player and DeDee are both in it |
+| Captive | DeDee on the Rescue tab: her card is held and the last other pick takes over |
 | Radio Text | Mission dialogue shown as timed text lines |
 | Room Code Multiplayer | Optional rooms joined by code, relayed by a Cloudflare Durable Object over WebSockets |
 

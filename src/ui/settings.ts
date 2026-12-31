@@ -32,6 +32,8 @@ export interface Settings {
   graphicsChosen: boolean;
   /** The Playable Character of HD 3D, picked on the start screen. */
   character: CharacterId;
+  /** The last one picked other than DeDee, who takes over while the Rescue story holds her. */
+  spare: CharacterId;
 }
 
 export function loadSettings(): Settings {
@@ -47,6 +49,7 @@ export function loadSettings(): Settings {
     graphics: 'hd' as GraphicsMode,
     graphicsChosen: false,
     character: CHARACTERS[0].id as CharacterId,
+    spare: CHARACTERS[0].id as CharacterId,
   };
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
@@ -63,6 +66,7 @@ export function loadSettings(): Settings {
     settings.graphicsChosen = kept.graphicsChosen === true;
     settings.graphics = settings.graphicsChosen && kept.graphics === 'classic' ? 'classic' : 'hd';
     settings.character = CHARACTERS.find((c) => c.id === kept.character)?.id ?? settings.character;
+    settings.spare = CHARACTERS.find((c) => c.id === kept.spare && c.id !== 'dedee')?.id ?? settings.spare;
   } catch {
     // No storage, or something else under the key: start from the defaults.
   }

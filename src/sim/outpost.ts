@@ -58,8 +58,8 @@ export const OUTPOST_PLANS: Record<Difficulty, Plan> = {
 };
 
 /** The kinds of the garrison and of the reinforcements, by their order: mostly riflemen. */
-const garrisonKind = (i: number, hard: boolean) => (i === 0 ? 2 : i === 7 && hard ? 3 : i % 5 === 3 ? 1 : 0);
-const arrivalKind = (i: number) => (i % 7 === 5 ? 2 : i % 4 === 2 ? 1 : 0);
+export const garrisonKind = (i: number, hard: boolean) => (i === 0 ? 2 : i === 7 && hard ? 3 : i % 5 === 3 ? 1 : 0);
+export const arrivalKind = (i: number) => (i % 7 === 5 ? 2 : i % 4 === 2 ? 1 : 0);
 
 /** The compound's cover, placed among the town's. */
 export const outpostCover = (): Cover[] => PIECES.map(({ kind, x, z, turn }) => ({ kind, x, z, turn }));

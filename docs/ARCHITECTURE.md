@@ -175,9 +175,9 @@ sounds, feed lines and tracers. Friendly blasts never hurt the Squad; Enemy Airs
 
 `combat.start` takes an optional `mission` (`sim/combat.ts` › `Mission`) that plays in place of the waves. It
 brings its own `Level` and steps with a `Field`: put an enemy at a post (`enlist`), send one elsewhere
-(`redirect`), leave a pickup, bring the Squad back (`rejoin`), announce an objective and `win`. Its status
-(phase, objective point, capture progress, contested, seconds) is plain data that the Combat HUD, the Minimap,
-Game Sound and the Outpost Scenery read. A posted enemy walks straight to its post by the post's way-points,
+(`redirect`), leave a pickup, bring the Squad back (`rejoin`) or add to it (`join`), announce an objective,
+`win` or `lose`. Its status (phase, objective point, progress, contested, seconds, and a captive to draw) is
+plain data that the Combat HUD, the Minimap, Game Sound and the story scenery read. A posted enemy walks straight to its post by the post's way-points,
 sees no further than its post until roused and fights about it. A `Level.volley` lets only that many enemies
 fire in one moment; the waves have none.
 
@@ -190,6 +190,16 @@ fire in one moment; the waves have none.
   drums, pickups and houses are Town Cover, so both Graphics Modes draw them as such.
 - **Outpost Scenery** (`render/outpost.ts`): one mesh, with only the moving boom gate, flag and ring re-uploaded.
   In HD 3D the Watchtowers and crates are HD Models; in Classic, or without their files, the mesh draws them.
+- **Rescue** (`sim/rescue.ts`): the player inside the walls turns the objective to the cell; the step's `use`
+  while within 3 m of its door fills OPEN CELL, which opens the door's collision, `join`s DeDee with a way out
+  of the cell and a 15 s bleed-out, and starts the reinforcements. Squadmates walk in the player's steps where
+  a wall parts them (`Mission.trail`). The player and DeDee in the Extraction Zone win.
+- **Police Station** (`world/tamu-police-compound.ts`): the compound's plan in its own coordinates, facing the
+  hospital. It goes into the Collision Rings the same way; the cell door is the first box, so `createDoor`
+  (`world/boxes.ts`) finds it again to open and shut it.
+- **Police Scenery** (`render/police.ts`): one mesh, with only the cell door, flag and Extraction Zone moved.
+  The station house is an HD Model in HD 3D; in Classic, or without its file, the mesh draws it. Both story
+  sceneries are built from `render/soup.ts`.
 
 ## Render Pack (`render-pack.glb`) and Ground Raster
 

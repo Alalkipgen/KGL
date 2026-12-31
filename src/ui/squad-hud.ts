@@ -1,6 +1,7 @@
 /**
  * The Squad in the Combat HUD: a chip for each squadmate with its name, health and DOWN count, a pulsing
- * REVIVE marker over each one DOWN, and the REVIVE button while one is in reach.
+ * REVIVE marker over each one DOWN, urgent over the one a story cannot lose, and the REVIVE button while one
+ * is in reach. By a story's cell door, the same button holds OPEN CELL.
  */
 import { CHARACTERS } from '../render/characters';
 import type { ScreenPoint } from '../render/view';
@@ -31,9 +32,10 @@ export function createSquadHud({ addRevive, project }: SquadHudControls) {
   list.setAttribute('aria-label', strings.squad);
   const markers = Array.from({ length: MAX_SQUAD }, () => {
     const count = el('span');
-    const marker = el('div', { class: 'hud-down' }, el('b', { text: strings.revive.toUpperCase() }), el('i'), count);
+    const title = el('b', { text: strings.revive.toUpperCase() });
+    const marker = el('div', { class: 'hud-down' }, title, el('i'), count);
     marker.hidden = true;
-    return { marker, count };
+    return { marker, title, count };
   });
   const label = el('span');
   const held = el('i');
@@ -66,12 +68,13 @@ export function createSquadHud({ addRevive, project }: SquadHudControls) {
       const said = news[e.type];
       return said && mates[e.value] ? `${nameOf(mates[e.value])} ${said}` : undefined;
     },
-    update(mates: readonly Mate[], revivable: number) {
+    /** `lock` is how far the cell is opened while by its door, 0 to 1, or -1 away from it. */
+    update(mates: readonly Mate[], revivable: number, lock = -1) {
       let shown = false;
       for (let i = 0; i < MAX_SQUAD; i++) {
         const mate = mates[i];
         const { chip, name, state, fill } = chips[i];
-        const { marker, count } = markers[i];
+        const { marker, title, count } = markers[i];
         chip.hidden = !mate.active;
         const down = mate.active && mate.down && !mate.lost;
         marker.hidden = !down;
@@ -84,6 +87,10 @@ export function createSquadHud({ addRevive, project }: SquadHudControls) {
         chip.classList.toggle('lost', mate.lost);
         fill.style.transform = `scaleX(${(mate.down ? 0 : mate.health / MATE_HEALTH).toFixed(2)})`;
         if (!down) continue;
+        // Should this one bleed out, the story is lost.
+        const vital = mate.limit > 0;
+        write(title, vital ? `${strings.revive.toUpperCase()} ${nameOf(mate)}` : strings.revive.toUpperCase());
+        marker.classList.toggle('urgent', vital);
         write(count, `${left}s`);
         project(mate.x, 0.9, mate.z, point);
         marker.style.left = `${clamp(point.x, EDGE.left, EDGE.right).toFixed(1)}%`;
@@ -91,10 +98,11 @@ export function createSquadHud({ addRevive, project }: SquadHudControls) {
       }
       list.hidden = !shown;
       const mate = mates[revivable];
-      button.hidden = !mate;
-      if (!mate) return;
-      write(label, `${strings.holdRevive} · ${nameOf(mate)}`);
-      held.style.transform = `scaleX(${(mate.revive / REVIVE_SECONDS).toFixed(2)})`;
+      button.hidden = !mate && lock < 0;
+      if (button.hidden) return;
+      write(label, mate ? `${strings.holdRevive} · ${nameOf(mate)}` : strings.holdOpenCell);
+      button.setAttribute('aria-label', mate ? `${strings.holdRevive} · ${nameOf(mate)}` : strings.openCell);
+      held.style.transform = `scaleX(${(mate ? mate.revive / REVIVE_SECONDS : lock).toFixed(2)})`;
     },
   };
 }

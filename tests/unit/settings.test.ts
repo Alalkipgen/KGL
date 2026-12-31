@@ -52,6 +52,13 @@ describe('Character setting', () => {
     keep({ character: 'nobody' });
     expect(loadSettings().character).toBe('john');
   });
+
+  it('never keeps DeDee as the one who takes over while she is captive', () => {
+    keep({ character: 'dedee', spare: 'peter' });
+    expect(loadSettings().spare).toBe('peter');
+    keep({ character: 'dedee', spare: 'dedee' });
+    expect(loadSettings().spare).toBe('john');
+  });
 });
 
 describe('aiming settings', () => {

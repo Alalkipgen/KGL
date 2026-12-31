@@ -126,8 +126,9 @@ facing the camera and the low sun, left of centre with room above the head, and 
 Only the edges are shaded. Top left, the title between corner brackets, underlined in amber. Top right, the
 Graphics Mode with Offline Ready, then Settings and Credits. Bottom left, Character Select. Bottom right,
 the Mode Tabs Battle, Outpost and Rescue, then Easy, Normal (chosen at first), Hard or, on Battle only, Free
-Walk, above Play. Rescue's Play says "Coming soon" until it is built. Play puts the camera back behind the
-player.
+Walk, above Play. On the Rescue tab DeDee is captive: her card turns grey under a CAPTIVE badge, and if she
+was chosen the last other pick takes over, with the notice "DeDee is captive — switched to John". Play puts the
+camera back behind the player.
 The Bench Walk keeps its one Tap to Start. The camera stops moving, keeping the last picture, while Settings
 or Credits is open, the page is hidden or the graphics context is lost. The Loading screen shows the emblem.
 
@@ -150,7 +151,8 @@ or Credits is open, the page is hidden or the graphics context is lost. The Load
   whoever hit, and an Enemy Airstrike warning with red rings on the ground.
 - **Squad.** A chip per Squadmate under the wave and score: name, health bar and, while DOWN, the seconds
   left, or OUT once it bled out. A pulsing REVIVE marker with the countdown floats over each DOWN one, kept at
-  the screen's edge when it is out of view. Squadmates show on the Minimap.
+  the screen's edge when it is out of view. Squadmates show on the Minimap. In the Rescue, DeDee's marker is
+  larger and reads REVIVE DeDee. The Offline Ready badge sits under the gear and Pause, clear of the chips.
 
 ## Outpost
 
@@ -167,6 +169,23 @@ of the boom gate behind roadside cover.
   one fewer on Hard.
 - **End.** The flag taken and no enemy within 16 m: OUTPOST CAPTURED with time, kills, revives and
   Difficulty. The player down: Mission Failed.
+
+## Rescue
+
+The second Story Mission, at the Tamu Township Police Station across from Tamu General Hospital. The player
+starts with two Squadmates near the hospital; DeDee waits in the Lockup.
+
+- **The compound.** White walls banded in maroon, a gate of cream pillars under a navy-and-gold sign reading
+  TAMU TOWNSHIP POLICE STATION, the cream station house with its rust roof, the Lockup on the left with its grey
+  block walls, zinc roof, iron bars, swinging door and bench, staff quarters, a Watchtower, sandbags, drums, the
+  Myanmar flag, a breach in the school side and the green Extraction Zone round a pickup by the hospital road.
+- **Phases.** OBJ: BREACH POLICE STATION · RESCUE DeDee, then OBJ: OPEN DeDee’s CELL, holding OPEN CELL (button,
+  E or F) within 3 m of the door for 3 s, then OBJ: ESCORT DeDee TO EXTRACTION PICKUP. The Minimap marks the
+  cell, then the Extraction Zone.
+- **Difficulty.** 12, 14 or 16 guards and 10, 12 or 14 reinforcements, with enemy health and aim at 75 %, 100 %
+  or 125 % of Normal and at most 3, 4 or 5 firing at once.
+- **End.** The player and DeDee in the Extraction Zone: DeDee RESCUED with time, kills, revives, DeDee's health
+  and Difficulty. The player down, or DeDee bleeding out after 15 s DOWN: Mission Failed.
 
 ## Visual style
 

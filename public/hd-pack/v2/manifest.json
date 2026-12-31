@@ -1,11 +1,11 @@
 {
   "version": 2,
-  "bytes": 57703286,
+  "bytes": 58647995,
   "files": [
     {
       "path": "LICENSES.txt",
-      "bytes": 3679,
-      "sha256": "087f0860e1a62e4f137a40ef4811fd2524658afe568d21e80afa663bd1146b9d"
+      "bytes": 3724,
+      "sha256": "ef833ff8b31b0844e35582e1b4f68211645eb9e76cbf12769f05ff95f379ff87"
     },
     {
       "path": "models/air/FighterJet.glb",
@@ -231,6 +231,11 @@
       "path": "models/world/BananaTree.glb",
       "bytes": 332368,
       "sha256": "805acd0979393deb8b40d0a5301712dee7c15b2cb75e4a3dfb071c2274fd263d"
+    },
+    {
+      "path": "models/world/TamuPoliceStation.glb",
+      "bytes": 944664,
+      "sha256": "ff6ea8ef33dc3382baf545371ea70f1380846f0c33693c89c45e0f6bb64c81ef"
     },
     {
       "path": "models/world/TamuShophouse.glb",

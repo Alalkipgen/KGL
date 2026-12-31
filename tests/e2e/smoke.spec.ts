@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { POSES, type PoseName } from '../../src/render/poses';
+import { CELL_DOOR, EXTRACTION, toWorld as station } from '../../src/world/tamu-police-compound';
 import { FLAG, GATE } from '../../src/world/tamu-outpost';
 import { boot, collectErrors, startMode, startPreview } from './helpers';
 
@@ -521,8 +522,9 @@ test('the Home Lobby tabs pick Battle, Outpost or Rescue', async ({ page }) => {
   await expect(button('Play')).toBeEnabled();
 
   await tab('Rescue').tap();
+  await expect(tab('Rescue')).toHaveAttribute('aria-selected', 'true');
   await expect(button('Free Walk')).toBeHidden();
-  await expect(button('Coming soon')).toBeDisabled();
+  await expect(button('Play')).toBeEnabled();
 
   await tab('Battle').tap();
   await expect(button('Free Walk')).toBeVisible();
@@ -592,5 +594,67 @@ test('the Outpost story is breached, held, captured and won', async ({ page }) =
   await expect(page.getByRole('tab', { name: 'Outpost', exact: true })).toHaveAttribute('aria-selected', 'true');
   expect((await battle(page)).status).toBe('off');
   await expect(objective).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('the Rescue story frees DeDee from the lockup and escorts her out', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  // DeDee was last chosen, in HD 3D.
+  await page.addInitScript(() => localStorage.setItem('kgl.settings', JSON.stringify({ character: 'dedee' })));
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
+  // The frame loop is held, so only these sim steps run.
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+  });
+  await page.getByRole('tab', { name: 'Rescue', exact: true }).tap();
+  await startMode(page, 'Easy');
+  await expect(page.getByText('DeDee is captive — switched to John')).toBeVisible();
+  await step(page, 30);
+  const start = await battle(page);
+  expect(start.mission).toEqual({ phase: 'breach', progress: 0 });
+  expect(start.alive).toBe(12);
+  expect(start.squad.map((mate) => mate.id)).toEqual(['peter', 'samuel']);
+  const objective = page.locator('.hud-objective');
+  await expect(objective).toContainText('OBJ: BREACH POLICE STATION · RESCUE DeDee');
+  const within = async () => {
+    const stats = await page.evaluate(() => window.__kgl!.stats());
+    expect(stats.calls).toBeLessThanOrEqual(25);
+    expect(stats.triangles).toBeLessThanOrEqual(200_000);
+  };
+  await within();
+
+  // In the yard, then at the cell door, holding OPEN CELL.
+  await page.evaluate(() => window.__kgl!.defeat());
+  const door = { x: station(-12, -3.4).x, z: station(-12, -3.4).z };
+  expect(apart(door, CELL_DOOR)).toBeLessThan(3);
+  await page.evaluate(([x, z]) => window.__kgl!.warp(x, z, Math.atan2(x - 642.4, z + 196.6)), [door.x, door.z]);
+  await step(page, 2);
+  expect((await battle(page)).mission?.phase).toBe('unlock');
+  await expect(objective).toContainText('OBJ: OPEN DeDee’s CELL');
+  await within();
+  await page.keyboard.down('e');
+  await step(page, 90);
+  await expect(objective).toContainText('OPENING');
+  await step(page, 100);
+  await page.keyboard.up('e');
+  const freed = await battle(page);
+  expect(freed.mission?.phase).toBe('escort');
+  expect(freed.squad.map((mate) => mate.id)).toEqual(['peter', 'samuel', 'dedee']);
+  await expect(objective).toContainText('OBJ: ESCORT DeDee TO EXTRACTION PICKUP');
+
+  // Both in the Extraction Zone wins it.
+  await page.evaluate(([x, z]) => window.__kgl!.warp(x, z), [EXTRACTION.x, EXTRACTION.z]);
+  for (let k = 0; k < 40 && (await battle(page)).status !== 'over'; k++) {
+    await page.evaluate(() => window.__kgl!.defeat());
+    await step(page, 60);
+    expect((await battle(page)).alive).toBeLessThanOrEqual(18);
+  }
+  await step(page, 120);
+  await expect(page.getByRole('heading', { name: 'DeDee RESCUED' })).toBeVisible();
+  const result = page.locator('.result');
+  await expect(result).toContainText('Revives');
+  await expect(result).toContainText('DeDee HP 100');
+  await expect(result).toContainText('Difficulty Easy');
   expect(errors).toEqual([]);
 });

@@ -5,17 +5,7 @@
  * crates and trees are drawn here only where no real model stands in for them, and in Classic the town's
  * cover goes into the same mesh.
  */
-import {
-  BufferAttribute,
-  BufferGeometry,
-  CanvasTexture,
-  Color,
-  DynamicDrawUsage,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  SRGBColorSpace,
-} from 'three';
+import type { BufferGeometry } from 'three';
 import type { MissionStatus } from '../sim/combat';
 import {
   BOOM,
@@ -36,135 +26,32 @@ import {
   TURN,
 } from '../world/tamu-outpost';
 import { CUBE, FACE_LIGHT } from './batch';
+import {
+  atlas,
+  BRICK,
+  cloth,
+  CREAM,
+  DARK,
+  DIRT,
+  flag,
+  GREY,
+  ring,
+  RED,
+  sceneryMesh,
+  SIGN,
+  soup,
+  STEEL,
+  towerStandIn,
+  treeStandIn,
+  type P,
+} from './soup';
 
-const CREAM = 0xe5d6a0;
-const RED = 0x7a2c2c;
-const BRICK = 0x9c5440;
-const GREY = 0xa9adae;
-const DARK = 0x66646a;
-const STEEL = 0x3d4044;
-const DIRT = 0x9a8766;
-
-/** The atlas: the sign along the top, the flag below it, and a white patch for everything untextured. */
-const ATLAS = { width: 1024, height: 256 };
-const SIGN = [0, 0, 1024, 128] as const;
-const BANNER = [0, 128, 192, 128] as const;
-const WHITE = [1000, 232, 16, 16] as const;
-type Area = readonly [number, number, number, number];
-
-/** The flag's cloth: metres, and the squares it waves in. */
-const CLOTH = { width: 2.7, height: 1.8, columns: 12, rows: 6, top: 8 };
-const RING_STEPS = 48;
 /** Radians the boom lifts to when open, and how fast it swings. */
 const LIFTED = 1.4;
 const SWING = 1.6;
 /** The boom lifts as the player comes this close to the gate. */
 const OPENS_AT = 6;
 const RING_COLOURS = { idle: 0xf09c3c, taking: 0x4fa3e0, contested: 0xd0433a, taken: 0x5bbf5b };
-
-type P = [number, number, number];
-
-/** A growing triangle soup with a colour and an atlas spot at each corner. */
-function soup(lit: boolean) {
-  const position: number[] = [];
-  const colour: number[] = [];
-  const uv: number[] = [];
-  const index: number[] = [];
-  const paint = new Color();
-  const spot = (area: Area, s: number, t: number) => [
-    (area[0] + s * area[2]) / ATLAS.width,
-    1 - (area[1] + t * area[3]) / ATLAS.height,
-  ];
-  /** A four-cornered face, `corners` going round; `area` is mapped corner for corner. */
-  function quad(corners: P[], hex: number, light = 1, area?: Area, twoSided = false) {
-    const first = position.length / 3;
-    paint.setHex(hex);
-    const shade = lit ? light : 1;
-    corners.forEach(([x, y, z], k) => {
-      position.push(x, y, z);
-      colour.push(paint.r * shade, paint.g * shade, paint.b * shade);
-      // Corners go bottom left, bottom right, top right, top left.
-      uv.push(...(area ? spot(area, k === 1 || k === 2 ? 1 : 0, k < 2 ? 1 : 0) : spot(WHITE, 0.5, 0.5)));
-    });
-    index.push(first, first + 1, first + 2, first, first + 2, first + 3);
-    if (twoSided) index.push(first, first + 2, first + 1, first, first + 3, first + 2);
-  }
-  /** A still geometry of coloured triangles, such as the cover's. */
-  function append(geometry: BufferGeometry) {
-    const first = position.length / 3;
-    const from = geometry.getAttribute('position');
-    const tint = geometry.getAttribute('color');
-    const [s, t] = spot(WHITE, 0.5, 0.5);
-    for (let i = 0; i < from.count; i++) {
-      position.push(from.getX(i), from.getY(i), from.getZ(i));
-      colour.push(tint.getX(i), tint.getY(i), tint.getZ(i));
-      uv.push(s, t);
-    }
-    const order = geometry.getIndex()!;
-    for (let i = 0; i < order.count; i++) index.push(first + order.getX(i));
-  }
-  /** A box centred at (x, y, z), its half sizes (hx, hy, hz), turned `turn` from +x towards +z. */
-  function box(x: number, y: number, z: number, hx: number, hy: number, hz: number, turn: number, hex: number) {
-    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-    for (let face = 0; face < 6; face++) {
-      const corners = [0, 1, 2, 3].map((k): P => {
-        const [ux, uy, uz] = CUBE[face * 4 + k];
-        const lx = ux * hx;
-        const lz = uz * hz;
-        return [x + lx * cos - lz * sin, y + uy * hy, z + lx * sin + lz * cos];
-      });
-      quad(corners, hex, FACE_LIGHT[face]);
-    }
-  }
-  function geometry() {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
-    geometry.setAttribute('color', new BufferAttribute(new Float32Array(colour), 3));
-    geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
-    geometry.setIndex(index);
-    geometry.computeVertexNormals();
-    return geometry;
-  }
-  return { quad, append, box, geometry, count: () => position.length / 3 };
-}
-
-function atlas(): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = ATLAS.width;
-  canvas.height = ATLAS.height;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#7a2c2c';
-  ctx.fillRect(...SIGN);
-  ctx.strokeStyle = '#e5d6a0';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(8, 8, SIGN[2] - 16, SIGN[3] - 16);
-  ctx.fillStyle = '#f6efd8';
-  ctx.font = 'bold 60px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('TAMU SOUTH CHECKPOINT · STOP', SIGN[2] / 2, SIGN[3] / 2 + 4, SIGN[2] - 48);
-  // The flag of Myanmar: yellow, green and red bands with a white star.
-  const [x, y, w, h] = BANNER;
-  ['#fecb00', '#34b233', '#ea2839'].forEach((band, i) => {
-    ctx.fillStyle = band;
-    ctx.fillRect(x, y + (h * i) / 3, w, h / 3 + 1);
-  });
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  const radius = h * 0.42;
-  for (let k = 0; k < 10; k++) {
-    const angle = (k * Math.PI) / 5 - Math.PI / 2;
-    const reach = k % 2 ? radius * 0.382 : radius;
-    ctx.lineTo(x + w / 2 + Math.cos(angle) * reach, y + h / 2 + radius * 0.08 + Math.sin(angle) * reach);
-  }
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(...WHITE);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
 
 export interface OutpostSceneryOptions {
   hd: boolean;
@@ -235,79 +122,34 @@ export function createOutpostScenery({ hd, towers, crates, trees, cover }: Outpo
     }
   }
 
-  // The flag's stepped plinth and pole.
-  const step = (size: number, y0: number, y1: number, hex: number) =>
-    fixed.box(FLAG.x, (y0 + y1) / 2, FLAG.z, size / 2, (y1 - y0) / 2, size / 2, TURN.south, hex);
-  step(2.2, 0, 0.3, GREY);
-  step(1.4, 0.3, 0.66, CREAM);
-  step(0.14, 0.66, CLOTH.top + 0.1, GREY);
-  step(0.24, CLOTH.top + 0.1, CLOTH.top + 0.32, CREAM);
+  flag(fixed, FLAG.x, FLAG.z, TURN.south);
 
   // The boom's posts.
   block(BOOM.u, BOOM.v, 0, 1.15, 0.6, 0.6, RED);
   block(BOOM.rest, BOOM.v, 0, 0.92, 0.18, 0.18, STEEL);
 
-  if (towers) {
-    for (const tower of TOWERS) {
-      const box = (along: number, across: number, y0: number, y1: number, hex: number) =>
-        fixed.box(tower.x, (y0 + y1) / 2, tower.z, along / 2, (y1 - y0) / 2, across / 2, tower.turn, hex);
-      const [cos, sin] = [Math.cos(tower.turn), Math.sin(tower.turn)];
-      for (const [i, j] of [
-        [-1, -1],
-        [-1, 1],
-        [1, 1],
-        [1, -1],
-      ]) {
-        const [lx, lz] = [(i * TOWER.length) / 2.4, (j * TOWER.width) / 2.4];
-        fixed.box(tower.x + lx * cos - lz * sin, 2.4, tower.z + lx * sin + lz * cos, 0.12, 2.4, 0.12, tower.turn, BRICK);
-      }
-      box(TOWER.length, TOWER.width, 4.8, 5, BRICK);
-      box(TOWER.length * 0.9, TOWER.width * 0.9, 5, 5.9, CREAM);
-      box(TOWER.length, TOWER.width, TOWER.height - 0.35, TOWER.height, RED);
-    }
-  }
+  if (towers) for (const tower of TOWERS) towerStandIn(fixed, tower, TOWER);
   if (crates) {
     const { length, width, top } = CRATE;
     for (const { x, z, turn } of CRATES) fixed.box(x, top / 2, z, length / 2, top / 2, width / 2, turn, 0x6b7a4a);
   }
-  if (trees) {
-    for (const tree of TREES) {
-      const tall = tree.kind === 'shade';
-      const trunk = tall ? 3.6 : 2.2;
-      fixed.box(tree.x, trunk / 2, tree.z, 0.22, trunk / 2, 0.22, 0, 0x6e553d);
-      const [wide, deep, hex] = tall ? [2.6, 1.6, 0x4f7a3a] : [1.2, 0.8, 0x6a9a3f];
-      fixed.box(tree.x, trunk + deep * 0.6, tree.z, wide, deep, wide, 0.4, hex);
-    }
-  }
+  if (trees) for (const tree of TREES) treeStandIn(fixed, tree);
 
   if (cover) fixed.append(cover);
 
   // The moving part, last: the flag's cloth, the boom and the ring, laid out once and then only moved.
   const pole = toWorld(0, 0);
   const east = toWorld(1, 0);
-  // The flag flies east from the pole.
-  const fx = east.x - pole.x;
-  const fz = east.z - pole.z;
-  const { columns, rows } = CLOTH;
   const clothStart = fixed.count();
+  // The flag flies east from the pole.
+  const wave = cloth(fixed, FLAG.x, FLAG.z, east.x - pole.x, east.z - pole.z);
+  const boomStart = fixed.count();
   const flat: P[] = [
     [0, 0, 0],
     [0, 0, 0],
     [0, 0, 0],
     [0, 0, 0],
   ];
-  for (let i = 0; i < columns; i++) {
-    for (let j = 0; j < rows; j++) {
-      const area: Area = [
-        BANNER[0] + (BANNER[2] * i) / columns,
-        BANNER[1] + (BANNER[3] * j) / rows,
-        BANNER[2] / columns,
-        BANNER[3] / rows,
-      ];
-      fixed.quad(flat, 0xffffff, 1, area, true);
-    }
-  }
-  const boomStart = fixed.count();
   /** The boom's stripes: eight boxes, each 24 corners, as `[s, dy, dv]` along, above and across the boom. */
   const boomShape: number[] = [];
   const stripe = BOOM.length / 8;
@@ -321,61 +163,18 @@ export function createOutpostScenery({ hd, towers, crates, trees, cover }: Outpo
       fixed.quad(flat, n % 2 ? 0xf2ede0 : RED, FACE_LIGHT[face]);
     }
   }
-  const ringStart = fixed.count();
-  for (let k = 0; k < RING_STEPS; k++) fixed.quad(flat, 0xffffff);
+  const drawRing = ring(fixed, FLAG.x, FLAG.z, CAPTURE_RADIUS);
 
-  const map = atlas();
-  const material = hd
-    ? new MeshStandardMaterial({ vertexColors: true, map, roughness: 0.85, metalness: 0 })
-    : new MeshBasicMaterial({ vertexColors: true, map });
-  material.polygonOffset = true;
-  material.polygonOffsetFactor = -1;
-  const geometry = fixed.geometry();
-  const position = geometry.getAttribute('position') as BufferAttribute;
-  const colour = geometry.getAttribute('color') as BufferAttribute;
-  const normal = geometry.getAttribute('normal') as BufferAttribute;
-  position.setUsage(DynamicDrawUsage);
-  colour.setUsage(DynamicDrawUsage);
-  // Everything moving faces up or so; lit evenly, it never needs new normals.
-  for (let i = clothStart; i < normal.count; i++) normal.setXYZ(i, 0, 1, 0);
-  const mesh = new Mesh(geometry, material);
+  const sign = atlas('TAMU SOUTH CHECKPOINT · STOP', '#7a2c2c');
+  const { mesh, position, colour, upload } = sceneryMesh(fixed, sign, hd, clothStart);
   // It holds the flag and boom as they move, and the compound is where the story is fought.
   mesh.frustumCulled = false;
-  mesh.matrixAutoUpdate = false;
-  mesh.castShadow = hd;
-  mesh.receiveShadow = hd;
-  /** Uploads the moving end of an attribute only; the ranges are made once. */
-  const moved = { start: clothStart * 3, count: (position.count - clothStart) * 3 };
-  const upload = (attribute: BufferAttribute) => {
-    attribute.updateRanges.length = 0;
-    attribute.updateRanges.push(moved);
-    attribute.needsUpdate = true;
-  };
-
   const at3 = position.array as Float32Array;
-  const ringColour = new Color();
   let lift = LIFTED;
   let drawnLift = -1;
   let ringShown = -1;
   let wind = 0;
   let story = false;
-
-  function wave() {
-    let n = clothStart * 3;
-    for (let i = 0; i < columns; i++) {
-      for (let j = 0; j < rows; j++) {
-        // Bottom left, bottom right, top right, top left, as the soup lays a quad out.
-        for (let k = 0; k < 4; k++) {
-          const s = (i + (k === 1 || k === 2 ? 1 : 0)) / columns;
-          const t = (j + (k < 2 ? 1 : 0)) / rows;
-          const sway = Math.sin(s * 6 - wind * 4.2 + t) * 0.22 * s;
-          at3[n++] = FLAG.x + fx * (0.07 + s * CLOTH.width) - fz * sway;
-          at3[n++] = CLOTH.top - t * CLOTH.height - s * s * 0.12;
-          at3[n++] = FLAG.z + fz * (0.07 + s * CLOTH.width) + fx * sway;
-        }
-      }
-    }
-  }
 
   function swing() {
     const [cos, sin] = [Math.cos(lift), Math.sin(lift)];
@@ -393,56 +192,40 @@ export function createOutpostScenery({ hd, towers, crates, trees, cover }: Outpo
     drawnLift = lift;
   }
 
-  function ring(hex: number) {
-    let n = ringStart * 3;
-    const shown = hex >= 0;
-    ringColour.setHex(shown ? hex : 0);
-    const colours = colour.array as Float32Array;
-    for (let k = 0; k < RING_STEPS; k++) {
-      for (let c = 0; c < 4; c++) {
-        // Round from the far end of the step first, so the face looks up.
-        const angle = ((k + (c === 0 || c === 3 ? 1 : 0)) / RING_STEPS) * Math.PI * 2;
-        const radius = shown ? CAPTURE_RADIUS - (c < 2 ? 0 : 0.3) : 0;
-        const vertex = n / 3;
-        at3[n++] = FLAG.x + Math.cos(angle) * radius;
-        at3[n++] = 0.06;
-        at3[n++] = FLAG.z + Math.sin(angle) * radius;
-        colours[vertex * 3] = ringColour.r;
-        colours[vertex * 3 + 1] = ringColour.g;
-        colours[vertex * 3 + 2] = ringColour.b;
-      }
-    }
+  function paintRing(hex: number) {
+    drawRing(at3, colour.array as Float32Array, hex);
     upload(colour);
     ringShown = hex;
   }
 
-  wave();
+  wave(at3, wind);
   swing();
-  ring(-1);
+  paintRing(-1);
 
   return {
     meshes: [mesh],
     /** One frame: the flag waves, the boom swings and the ring takes the colour of the fight. */
     update(mission: MissionStatus | null, x: number, z: number, seconds: number) {
       wind += seconds;
-      // A story starts with the gate shut.
-      if (mission && !story) lift = 0;
-      story = !!mission;
-      const shut = mission?.phase === 'breach' && Math.hypot(x - GATE.x, z - GATE.z) > OPENS_AT;
+      const here = mission?.story === 'outpost' ? mission : null;
+      // The Outpost story starts with the gate shut.
+      if (here && !story) lift = 0;
+      story = !!here;
+      const shut = here?.phase === 'breach' && Math.hypot(x - GATE.x, z - GATE.z) > OPENS_AT;
       const goal = shut ? 0 : LIFTED;
       lift += Math.sign(goal - lift) * Math.min(Math.abs(goal - lift), SWING * seconds);
       if (lift !== drawnLift) swing();
-      const hex = !mission
+      const hex = !here
         ? -1
-        : mission.progress >= 1
+        : here.progress >= 1
           ? RING_COLOURS.taken
-          : mission.contested
+          : here.contested
             ? RING_COLOURS.contested
-            : mission.holding
+            : here.holding
               ? RING_COLOURS.taking
               : RING_COLOURS.idle;
-      if (hex !== ringShown) ring(hex);
-      wave();
+      if (hex !== ringShown) paintRing(hex);
+      wave(at3, wind);
       upload(position);
     },
   };

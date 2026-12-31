@@ -18,6 +18,14 @@ export function createMinimap() {
   let ground: CanvasImageSource | undefined;
   let groundWidth = 0;
 
+  function ring(x: number, z: number, player: Actor, radius: number, colour: string) {
+    paint.strokeStyle = colour;
+    paint.lineWidth = 1.5;
+    paint.beginPath();
+    paint.arc(SIZE / 2 + (x - player.x) * SCALE, SIZE / 2 + (z - player.z) * SCALE, radius, 0, Math.PI * 2);
+    paint.stroke();
+  }
+
   function dot(x: number, z: number, player: Actor, radius: number, colour: string) {
     const px = SIZE / 2 + (x - player.x) * SCALE;
     const py = SIZE / 2 + (z - player.z) * SCALE;
@@ -45,15 +53,13 @@ export function createMinimap() {
         paint.drawImage(ground, sx, sy, span, span, 0, 0, SIZE, SIZE);
       }
       const { state } = combat;
-      if (combat.mission) {
+      const { mission } = combat;
+      if (mission?.story === 'outpost') {
         // The Capture Ring round the flagpole, red while enemies stand in it.
-        paint.strokeStyle = combat.mission.contested ? '#ff4a32' : '#f09c3c';
-        paint.lineWidth = 1.5;
-        paint.beginPath();
-        const px = SIZE / 2 + (FLAG.x - player.x) * SCALE;
-        const py = SIZE / 2 + (FLAG.z - player.z) * SCALE;
-        paint.arc(px, py, CAPTURE_RADIUS * SCALE, 0, Math.PI * 2);
-        paint.stroke();
+        ring(FLAG.x, FLAG.z, player, CAPTURE_RADIUS * SCALE, mission.contested ? '#ff4a32' : '#f09c3c');
+      } else if (mission) {
+        // DeDee's cell, then the Extraction Zone.
+        ring(mission.x, mission.z, player, 4, mission.phase === 'escort' ? '#5ee06a' : '#f09c3c');
       }
       for (const p of combat.pickups) if (p.active) dot(p.x, p.z, player, 2.5, '#8fe36a');
       for (const mate of combat.squad) {

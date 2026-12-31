@@ -12,6 +12,8 @@ import type { Pose } from './poses';
 /** Draws the Squad of a fight. */
 export interface SquadFigures {
   meshes: Object3D[];
+  /** Draws a captive mate too; where it cannot, the compound's scenery draws her. */
+  drawsCaptive: boolean;
   /** Leaves out the mates `skip` marks, which another view draws. */
   update(mates: readonly Mate[], seconds: number, camera?: Pose, skip?: readonly boolean[]): void;
 }
@@ -47,6 +49,7 @@ export function createSquadFigures(shadows: BlobShadows): SquadFigures {
 
   return {
     meshes: [body.mesh, legs.mesh],
+    drawsCaptive: false,
     update(mates, seconds, _camera, skip) {
       let n = 0;
       for (let i = 0; i < MAX_SQUAD; i++) {

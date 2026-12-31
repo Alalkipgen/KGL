@@ -1,5 +1,5 @@
 /**
- * The owner's gear, air support, cover, vehicle, house, tree and tower models: one static mesh and one
+ * The owner's gear, air support, cover, vehicle, house, station, tree and tower models: one static mesh and one
  * material each, welded and simplified to a phone's triangle budget, turned so the front faces +x, sized in
  * metres and standing on y = 0. Only the colour map is kept, small, as these fill little of the screen; a
  * `pbr` model keeps its normal and metallic-roughness maps too. Models that have no file here are left out of
@@ -60,6 +60,16 @@ export const PROPS: Record<string, Spec> = {
   },
   TropicalTree: { dir: 'world', triangles: 4000, texture: 512, far: 2600, size: { y: 9.5 } },
   Watchtower: { dir: 'props', triangles: 20_806, texture: 1024, pbr: true, etc1s: true, far: 5000, size: { y: 7.2 } },
+  TamuPoliceStation: {
+    dir: 'world',
+    triangles: 20_510,
+    texture: 1024,
+    pbr: true,
+    etc1s: true,
+    turns: 1,
+    far: 6000,
+    size: { z: 17 },
+  },
 };
 
 /** Turns, sizes and stands the mesh: x and z centred on the origin, the lowest point at y = 0. */

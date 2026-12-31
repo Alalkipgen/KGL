@@ -12,7 +12,7 @@ import { createEvents, EVENT } from './events';
 import { ACTION, type Intent } from './intent';
 import { createNav } from './nav';
 import { CROUCH_EYE, EYE_HEIGHT, LEAN, MAX_PITCH, PRONE_EYE, type Actor } from './sim-loop';
-import { createSquad, eyeOf, MAX_SQUAD, standing, type OperatorId } from './squad';
+import { createSquad, eyeOf, MAX_SQUAD, standing, type Mate, type OperatorId } from './squad';
 import {
   AIRSTRIKE,
   ARMOR,
@@ -160,16 +160,22 @@ export interface Point {
 
 /** How a story stands, for the HUD, the minimap and the world to show. */
 export interface MissionStatus {
-  story: 'outpost';
-  phase: 'breach' | 'hold' | 'capture';
+  story: 'outpost' | 'rescue';
+  /** The Outpost goes breach, hold, capture; the Rescue breach, unlock, escort. */
+  phase: 'breach' | 'hold' | 'capture' | 'unlock' | 'escort';
   /** Where the objective is. */
   x: number;
   z: number;
-  /** How much of the flag is taken, 0 to 1, whether enemies in the ring stop it, and whether the player holds. */
+  /**
+   * How much of the flag is taken, or of the cell lock opened, 0 to 1; whether enemies in the ring stop it;
+   * and whether the player stands in the ring, or by the cell door.
+   */
   progress: number;
   contested: boolean;
   holding: boolean;
   seconds: number;
+  /** DeDee as she is held in her cell, until the Rescue frees her. */
+  captive?: Mate | null;
 }
 
 /** What a story may do to the battle it plays in. */
@@ -188,17 +194,27 @@ export interface Field {
   supply(kind: PickupKind, x: number, z: number): void;
   /** Squadmates who bled out come back beside the player. */
   rejoin(player: Actor): void;
+  /** The Squad as it stands. */
+  squad: readonly Mate[];
+  /** Brings `id` into the Squad at a spot of its own, with a way to walk and its own bleed-out. */
+  join(id: OperatorId, player: Actor, own: { at: Point & { yaw: number }; way: readonly Point[]; bleed: number }): boolean;
   announce(objective: number): void;
-  /** The story is won. */
+  /** The story is won, or lost. */
   win(): void;
+  lose(): void;
 }
 
 /** A story fought in place of the waves: its own numbers, its enemies and its way of winning. */
 export interface Mission {
   level: Level;
   status: MissionStatus;
+  /** Squadmates walk in the player's steps where a wall keeps them from the player. */
+  trail?: boolean;
   begin(field: Field): void;
-  step(field: Field, player: Actor, dt: number): void;
+  /** `use` while the player holds the button with no squadmate in reach to revive. */
+  step(field: Field, player: Actor, dt: number, use: boolean): void;
+  /** A squadmate bled out. */
+  bledOut?(field: Field, id: OperatorId): void;
 }
 
 export type ProjectileKind = 'frag' | 'molotov' | 'smoke' | 'rocket' | 'shell';
@@ -1126,8 +1142,8 @@ export function createCombat(
     // Without Aim Assist the crosshair reports a Bot only for Auto Fire, which shoots exactly along it.
     if (!state.aimAssist && !state.autoFire) state.onTarget = false;
     const auto = state.autoFire && state.onTarget && (!weapon.bolt || state.scoped);
-    // Holding REVIVE keeps the hands on the wound.
-    const busy = intent.revive && state.revivable >= 0;
+    // Holding REVIVE keeps the hands on the wound, and holding OPEN CELL on the lock.
+    const busy = intent.revive && (state.revivable >= 0 || !!(mission?.status.captive && mission.status.holding));
     if ((intent.fire || queued.fire || auto) && !busy && !cooldown && !state.reloading && !state.healing)
       fire(player, target);
     consume();
@@ -1256,15 +1272,23 @@ export function createCombat(
       p.life = Infinity;
     },
     rejoin: (player) => squad.rejoin(player),
-    announce: (objective) => events.add(EVENT.objective, objective),
-    win() {
-      if (state.status !== 'fighting') return;
-      state.status = 'over';
-      state.won = true;
-      state.scoped = false;
-      events.add(EVENT.won);
+    get squad() {
+      return squad.mates;
     },
+    join: (id, player, own) => squad.add(id, player, own),
+    announce: (objective) => events.add(EVENT.objective, objective),
+    win: () => end(true),
+    lose: () => end(false),
   };
+
+  /** A story ends. */
+  function end(won: boolean) {
+    if (state.status !== 'fighting') return;
+    state.status = 'over';
+    state.won = won;
+    state.scoped = false;
+    events.add(won ? EVENT.won : EVENT.over, state.wave);
+  }
 
   /**
    * The variant fewest of the Bots in play wear, so the three stay evenly mixed; ties go round in turn. No
@@ -1792,7 +1816,13 @@ export function createCombat(
       restock();
       state.status = 'break';
       state.pause = FIRST_BREAK;
-      if (options) squad.start(difficulty, options.squad, options.around, options.onBledOut);
+      if (options) {
+        const heard = (id: OperatorId) => {
+          options.onBledOut?.(id);
+          mission?.bledOut?.(field, id);
+        };
+        squad.start(difficulty, options.squad, options.around, heard, mission?.trail);
+      }
       if (!mission) return;
       // A story starts at once, as its first wave.
       state.status = 'fighting';
@@ -1863,7 +1893,7 @@ export function createCombat(
       calm += dt;
       if (level.regen && calm > level.calm)
         state.health = Math.min(PLAYER_HEALTH, state.health + level.regen * dt);
-      if (mission) mission.step(field, player, dt);
+      if (mission) mission.step(field, player, dt, intent.revive && state.revivable < 0);
       else waves(player, alive, dt);
     },
   };

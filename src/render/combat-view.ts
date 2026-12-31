@@ -6,6 +6,7 @@ import { createBots, type BotFigures } from './bots';
 import type { BlobShadows } from './figure';
 import { createFx } from './fx';
 import { createSquadFigures, type SquadFigures } from './squad';
+import type { Mate } from '../sim/squad';
 import { createViewModel } from './viewmodel';
 
 export function createCombatView(shadows: BlobShadows) {
@@ -14,6 +15,20 @@ export function createCombatView(shadows: BlobShadows) {
   const fx = createFx();
   const viewModel = createViewModel();
   let zoom = 1;
+  /** The Squad with a captive in its first free place, when she is drawn as a figure. */
+  const cast: Mate[] = [];
+  function troupe(combat: Combat): readonly Mate[] {
+    const captive = combat.mission?.captive;
+    if (!captive || !squad.drawsCaptive) return combat.squad;
+    let placed = false;
+    for (let i = 0; i < combat.squad.length; i++) {
+      cast[i] = combat.squad[i];
+      if (placed || cast[i].active) continue;
+      cast[i] = captive;
+      placed = true;
+    }
+    return cast;
+  }
   let listener: ((event: CombatEvent) => void) | undefined;
   return {
     get meshes() {
@@ -53,7 +68,7 @@ export function createCombatView(shadows: BlobShadows) {
     /** Moves everything on by `seconds` and returns the magnification the camera should have now. */
     update(combat: Combat, seconds: number, eye: Pose, camera: Pose): number {
       bots.update(combat.bots, seconds, camera);
-      squad.update(combat.squad, seconds, camera);
+      squad.update(troupe(combat), seconds, camera);
       fx.update(combat, seconds, camera.x, camera.y, camera.z, camera.yaw);
       viewModel.update(combat.state, seconds, eye.x, eye.z);
       const aimed = magnification(combat.state);

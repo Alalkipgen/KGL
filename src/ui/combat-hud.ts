@@ -40,6 +40,14 @@ export function press(className: string, label: string, act: () => void): HTMLBu
   return button;
 }
 
+/** What a story announces, by the number it gives its objective. */
+const OBJECTIVES: Record<number, string> = {
+  1: strings.breached,
+  2: strings.takeFlag,
+  3: strings.insideStation,
+  4: strings.dedeeFreed,
+};
+
 const rounds = (n: number) => (Number.isFinite(n) ? String(n) : '∞');
 
 const ammoText = (kind: string, ammo: number, reserve: number) =>
@@ -73,8 +81,9 @@ function badge(button: HTMLElement) {
 export function createCombatHud(root: HTMLElement, controls: HudControls) {
   const map = createMinimap();
   const squad = createSquadHud(controls);
-  /** The Squad of the fight drawn last, for the names in the feed. */
+  /** The Squad of the fight drawn last, for the names in the feed, and its story. */
   let mates: Combat['squad'] = [];
+  let tale: string | undefined;
   const aim = el('div', { class: 'hud-aim' }, el('i'), el('i'), el('i'), el('i'));
   const marker = el('div', { class: 'hud-hit' });
   const vignette = el('div', { class: 'hud-hurt' });
@@ -283,19 +292,27 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     announced = seconds;
   }
 
-  /** The objective line under the Squad: what to do, and how the capture goes. */
+  /** The objective line under the Squad: what to do, and how the capture or the cell's lock goes. */
   function story(mission: Combat['mission']) {
     objective.hidden = !mission;
     // The banner makes way for the objective.
     banner.classList.toggle('story', !!mission);
     if (!mission) return;
-    const { phase, progress, contested, holding } = mission;
-    capture.hidden = phase !== 'capture';
+    const { story, phase, progress, contested, holding } = mission;
+    const opening = story === 'rescue' && phase !== 'escort' && progress > 0;
+    capture.hidden = phase !== 'capture' && !opening;
+    const share = Math.floor(progress * 100);
+    if (story === 'rescue') {
+      const goal = phase === 'breach' ? strings.objRescue : phase === 'unlock' ? strings.objUnlock : strings.objEscort;
+      write.goal(opening ? `${goal} · ${strings.openingCell} ${share}%` : goal);
+      capture.classList.remove('contested');
+      if (opening) taken.style.transform = `scaleX(${progress.toFixed(3)})`;
+      return;
+    }
     if (phase !== 'capture') {
       write.goal(phase === 'breach' ? strings.objBreach : strings.objHold);
       return;
     }
-    const share = Math.floor(progress * 100);
     const doing =
       progress >= 1
         ? strings.clearRing
@@ -376,9 +393,9 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
         case EVENT.cleared:
           return announce(`${strings.waveCleared} +${500 * e.value}`, 2.5);
         case EVENT.objective:
-          return announce(e.value === 1 ? strings.breached : strings.takeFlag, 2.5);
+          return announce(OBJECTIVES[e.value], 2.5);
         case EVENT.won:
-          return announce(strings.captured, 3);
+          return announce(tale === 'rescue' ? strings.rescued : strings.captured, 3);
         case EVENT.uav:
           return announce(strings.uavOnline);
         case EVENT.strikeReady:
@@ -411,7 +428,10 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       aim.classList.toggle('on', state.onTarget);
       aim.classList.toggle('blocked', state.blocked);
       mates = combat.squad;
-      squad.update(mates, state.status === 'over' ? -1 : state.revivable);
+      const over = state.status === 'over';
+      const lock = combat.mission?.captive && combat.mission.holding && !over ? combat.mission.progress : -1;
+      tale = combat.mission?.story;
+      squad.update(mates, over ? -1 : state.revivable, lock);
       from.style.opacity = Math.min(1, source.life * 2).toFixed(2);
       if (source.life) {
         // Clockwise from straight ahead.
