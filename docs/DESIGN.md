@@ -76,7 +76,8 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
   Look. In Wave Survival: left
   button fires, right button or Q aims, digits and wheel pick Weapons, R reload, G throw, T next
   throwable, E next Scope, Space jump, C crouch, Z prone, H and J peek left and right, F medkit, V Shield Wall,
-  B Airstrike, X previous Weapon, ` (backquote) holster.
+  B Airstrike, X previous Weapon, ` (backquote) holster. M opens and closes the Tactical Map in any fight; Esc
+  closes it before it would pause.
 
 ## Movement
 
@@ -153,6 +154,19 @@ or Credits is open, the page is hidden or the graphics context is lost. The Load
   left, or OUT once it bled out. A pulsing REVIVE marker with the countdown floats over each DOWN one, kept at
   the screen's edge when it is out of view. Squadmates show on the Minimap. In the Rescue, DeDee's marker is
   larger and reads REVIVE DeDee. The Offline Ready badge sits under the gear and Pause, clear of the chips.
+- **Tactical Map** (fights only). A tap on the Minimap, or M, puts the whole town over the middle of the
+  screen, north up, drawn from the Ground Raster. Pinch or the wheel zooms (up to 2.5 px per metre), a drag
+  pans, + and − step, Center comes back to the player at four times the whole-town view (*tune*). Named places:
+  Tamu Market, Tamu General Hospital, B.E.H.S (1), Police Station and South Checkpoint, moved aside with a
+  leader line where they would overlap. It shows the player's arrow, the Squad in green-cyan (flashing
+  amber-red while DOWN), spotted or UAV-swept Bots, Enemy Airstrike circles, and the objective as a gold-blue
+  diamond with a dashed line to it. A tap drops the Waypoint Pin or moves it; a tap on it takes it away. The
+  pin and the objective show on the Minimap too, as arrows on its rim beyond its 75 m. ×, a tap outside, M or
+  Esc closes it. Its touches stay off the game; the fight goes on underneath, and the player stands still.
+- **Objective Waypoint** (Story Missions). A gold-blue diamond over the next spot with its name and distance:
+  Outpost BREACH CHECKPOINT, CLEAR YARD, CAPTURE FLAG; Rescue RESCUE DeDee, OPEN CELL, EXTRACTION PICKUP.
+  Out of view it becomes an arrow round the middle of the screen pointing the way. It fades over the
+  crosshair and hides through a Scope, within 2.5 m, and with the Tactical Map closing on Pause or the end.
 
 ## Outpost
 
@@ -163,7 +177,8 @@ of the boom gate behind roadside cover.
   with a gap on each flank, two Watchtowers, sandbag bunkers, barriers, drums, pickups, a stilt house and
   shophouses, the Myanmar flag on its pole and the amber Capture Ring.
 - **Phases.** OBJ: BREACH THE SOUTH CHECKPOINT, then OBJ: HOLD THE YARD · CLEAR REINFORCEMENTS, then
-  OBJ: CAPTURE FLAGPOLE with a bar that says CAPTURING or CONTESTED. The Minimap marks the objective.
+  OBJ: CAPTURE FLAGPOLE with a bar that says CAPTURING or CONTESTED. The Minimap, Tactical Map and Objective
+  Waypoint mark the objective.
 - **Difficulty.** Enemy health and aim at 75 %, 100 % or 125 % of Normal; reinforcements in twos every 6 s or
   4.5 s, or in threes every 4 s; fewer drops and yard supplies on harder fights, and one medkit more on Easy,
   one fewer on Hard.
@@ -180,8 +195,8 @@ starts with two Squadmates near the hospital; DeDee waits in the Lockup.
   block walls, zinc roof, iron bars, swinging door and bench, staff quarters, a Watchtower, sandbags, drums, the
   Myanmar flag, a breach in the school side and the green Extraction Zone round a pickup by the hospital road.
 - **Phases.** OBJ: BREACH POLICE STATION · RESCUE DeDee, then OBJ: OPEN DeDee’s CELL, holding OPEN CELL (button,
-  E or F) within 3 m of the door for 3 s, then OBJ: ESCORT DeDee TO EXTRACTION PICKUP. The Minimap marks the
-  cell, then the Extraction Zone.
+  E or F) within 3 m of the door for 3 s, then OBJ: ESCORT DeDee TO EXTRACTION PICKUP. The Minimap, Tactical
+  Map and Objective Waypoint mark the cell, then the Extraction Zone.
 - **Difficulty.** 12, 14 or 16 guards and 10, 12 or 14 reinforcements, with enemy health and aim at 75 %, 100 %
   or 125 % of Normal and at most 3, 4 or 5 firing at once.
 - **End.** The player and DeDee in the Extraction Zone: DeDee RESCUED with time, kills, revives, DeDee's health

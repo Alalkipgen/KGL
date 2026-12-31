@@ -44,6 +44,9 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Mode Tabs | The Home Lobby's Battle, Outpost and Rescue tabs above the modes; the two Story Missions have no Free Walk | `src/ui/screens.ts` |
 | Mission Screen | How a Story Mission went: captured or failed, with time, kills, revives and Difficulty | `src/ui/screens.ts` |
 | Combat HUD | Health and armour, ammo, wave and score, crosshair, hit and damage marks, kill feed, Weapon picker and the action buttons | `src/ui/` |
+| Tactical Map | The whole town's Ground Raster over the fight, opened by tapping the Minimap or with M: pinch, wheel and drag, +, − and Center, landmark names, the Squad, the objective, spotted Bots, Enemy Airstrikes and the Waypoint Pin | `src/ui/tactical-map.ts` |
+| Waypoint Pin | A spot the player taps on the Tactical Map, also shown on the Minimap; a tap on it takes it away | `src/ui/tactical-map.ts` |
+| Objective Waypoint | A Story Mission's next spot marked on screen with its name and distance, or an arrow when it is out of view | `src/ui/waypoint.ts` |
 | Weapon Slots | The two Weapons at the bottom of the Combat HUD: tap the other to switch, the one in use to holster or draw it; a pick from the picker fills the one in use | `src/ui/` |
 | Holster | The Weapon stowed: empty hands, a faster walk; drawn again by its slot, another Weapon, Fire, Scope, Reload or Throw | `src/sim/` |
 | Free Look | The eye button, or Alt with a mouse: held, the drag turns the camera round the player, not the player; it swings back on letting go | `src/sim/`, `src/input/` |
@@ -186,7 +189,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 | Aim Assist | Shots bend onto a Bot close to the crosshair; less on harder Difficulty; can be turned off |
 | Auto Fire | Fires by itself while a Bot is on the crosshair; off until turned on |
 | Combat HUD | See App shell and UI |
-| Minimap | Ground Raster with the player and Bots, placed by the same projection |
+| Minimap | Ground Raster with the player, Squad and Bots, placed by the same projection; the objective and Waypoint Pin beyond its reach show on its rim; tapped, opens the Tactical Map |
 
 ### Expansion Milestone
 

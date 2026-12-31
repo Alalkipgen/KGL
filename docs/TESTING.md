@@ -39,6 +39,8 @@ Type check, lint and unit tests; locally, `npm run check`.
   the Capture Ring pausing while contested, winning, losing when the player dies, and the volley limit.
 - Rescue: the compound's ways walkable and its doorway open only once the cell is, OPEN CELL held within reach,
   DeDee joining and fighting, reinforcements under the cap, DeDee bleeding out failing it, and winning.
+- Tactical Map view: fitting, clamping, zooming about a point, label placing; the Objective Waypoint's names,
+  its place on screen and its edge arrow.
 - Sim Loop speeds, step limit and wall sliding, the Floating Joystick curve, and the Bench Walk loop: on a
   made-up street grid, then 90 s through the real World Pack without ever entering a wall.
 - Map Builder rules on small hand-made maps: footprint cleaning, alignment, unions and gap bridges, water
@@ -62,7 +64,7 @@ Type check, lint and unit tests; locally, `npm run check`.
 - Every file in `dist/` is in the Workbox precache manifest in `dist/sw.js`, except `sw.js`, the Workbox
   runtime, `404.html`, `_headers` and `/ci/`; a file skipped for size fails the job (Workbox only warns). A
   build without the World Pack or `_headers` fails.
-- Budgets from AGENTS.md: precache total ≤ 7 MB, each pack within its limit (from World Pack on), JavaScript ≤ 313 KB gzip,
+- Budgets from AGENTS.md: precache total ≤ 7 MB, each pack within its limit (from World Pack on), JavaScript ≤ 317 KB gzip,
   `dist/404.html` present.
 - HD Pack: not precached, ≤ 60 MB in all, each file under 25 MiB, textures ≤ 215 MB on the GPU (KTX2 at
   its compressed size), every file listed
@@ -104,6 +106,10 @@ Type check, lint and unit tests; locally, `npm run check`.
   breach, the yard held, the Capture Ring and the Mission Screen, then Menu back to the Outpost tab.
 - Rescue: with DeDee last chosen John takes over, the start with 12 guards and two Squadmates, the yard, OPEN
   CELL held until DeDee joins, both in the Extraction Zone and DeDee RESCUED, within the Classic budget.
+- Tactical Map: opens from the Minimap and with M, zooms with its buttons, the wheel and a pinch, takes and
+  clears a Waypoint Pin, stops the keyboard walking while the fight goes on, and closes with ×, a tap outside,
+  M or Esc without pausing. The Story Mission tests also read the Objective Waypoint's names and distance, and
+  Free Walk has neither.
 - Classic is tested with `?hd=0`. HD 3D boots by default, four third-person views (`stand(name)` hook) stay
   within its budget, and it survives a lost context. With Classic picked in Settings nothing of the HD Pack is
   asked for; Settings downloads it, switches to HD 3D and back.

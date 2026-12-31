@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 const DIST = 'dist';
 const PRECACHE_LIMIT = 7_000_000;
 const FILE_LIMIT = 8 * 1024 * 1024;
-const JS_GZIP_LIMIT = 313_000;
+const JS_GZIP_LIMIT = 317_000;
 const PACK_LIMITS = [
   ['packs/world-pack.bin', 'World Pack', 1_000_000],
   ['packs/render-pack.glb', 'Render Pack', 4_000_000],

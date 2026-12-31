@@ -1,43 +1,37 @@
 /**
  * Combat HUD: crosshair and hit marker, health and armor, wave and score, the minimap, banners, the Squad,
- * the round picture buttons, two Weapon slots and the Weapon picker. Text and pictures change only when
- * their values do.
+ * the round picture buttons, two Weapon slots and the Weapon picker, a story's objective waypoint and the
+ * Tactical Map. Text and pictures change only when their values do.
  */
 import { PLAYER_HEALTH, type Combat } from '../sim/combat';
 import { EVENT, type CombatEvent } from '../sim/events';
 import { ACTION } from '../sim/intent';
 import type { Actor } from '../sim/sim-loop';
 import { ARMOR, SIGHTS, THROWS, WEAPON, WEAPONS } from '../sim/weapons';
-import { el } from './dom';
+import { el, press } from './dom';
 import { GUN_ICON, ICON, picture } from './icons';
 import { createLayout } from './layout';
 import { createReticle } from './reticle';
 import { createMinimap } from './minimap';
 import { createSquadHud, type SquadHudControls } from './squad-hud';
 import { strings } from './strings';
+import { createTacticalMap } from './tactical-map';
+import { createWaypoint, objectiveOf, type Objective, type WaypointControls } from './waypoint';
 
-export interface HudControls extends SquadHudControls {
+export interface HudControls extends SquadHudControls, WaypointControls {
   command: (bits: number) => void;
   choose: (weapon: number) => void;
   chooseSight: (sight: number) => void;
   addFire: (button: HTMLElement) => void;
   addFreeLook: (button: HTMLElement) => void;
+  /** The Tactical Map opened or closed: the game's controls wait while it is open. */
+  mapOpened: (open: boolean) => void;
 }
 
 /** What the HUD needs of the Camera Rig. */
 export interface LookState {
   firstPerson: boolean;
   lookingAway: boolean;
-}
-
-/** A button that acts the moment it is touched, even while another finger holds the Floating Joystick. */
-export function press(className: string, label: string, act: () => void): HTMLButtonElement {
-  const button = el('button', { class: className, text: label });
-  button.addEventListener('pointerdown', (event) => {
-    event.preventDefault();
-    act();
-  });
-  return button;
 }
 
 /** What a story announces, by the number it gives its objective. */
@@ -81,6 +75,8 @@ function badge(button: HTMLElement) {
 export function createCombatHud(root: HTMLElement, controls: HudControls) {
   const map = createMinimap();
   const squad = createSquadHud(controls);
+  const waypoint = createWaypoint(controls);
+  const goalSpot: Objective = { x: 0, y: 0, z: 0, label: '' };
   /** The Squad of the fight drawn last, for the names in the feed, and its story. */
   let mates: Combat['squad'] = [];
   let tale: string | undefined;
@@ -204,6 +200,7 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     aim,
     marker,
     from,
+    waypoint.element,
     map.canvas,
     status,
     banner,
@@ -234,6 +231,22 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
   );
   hud.hidden = true;
   root.prepend(hud);
+  // Added after the HUD and the screens, so the map lies over them.
+  const tactical = createTacticalMap(root, controls.mapOpened);
+  map.canvas.setAttribute('role', 'button');
+  map.canvas.setAttribute('aria-label', strings.tacticalMap);
+  // A tap on the corner map opens it, even while another finger holds the Floating Joystick.
+  let tapped: { id: number; x: number; y: number } | null = null;
+  map.canvas.addEventListener('pointerdown', (event) => {
+    tapped = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    event.preventDefault();
+  });
+  map.canvas.addEventListener('pointerup', (event) => {
+    const down = tapped;
+    tapped = null;
+    if (!down || down.id !== event.pointerId) return;
+    if (Math.hypot(event.clientX - down.x, event.clientY - down.y) < 12) tactical.show();
+  });
   const layout = createLayout(hud, {
     map: map.canvas,
     bars,
@@ -337,16 +350,37 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
   }
 
   return {
-    setGround: map.setGround,
+    setGround(image: CanvasImageSource & { width: number }) {
+      map.setGround(image);
+      tactical.setGround(image);
+    },
     show(on: boolean) {
       hud.hidden = !on;
-      if (!on) toggle(false);
+      if (on) return;
+      toggle(false);
+      tactical.close();
+      waypoint.hide();
     },
+    /** Play stops, as on Pause: the Tactical Map closes and the waypoint goes. */
+    still() {
+      tactical.close();
+      waypoint.hide();
+    },
+    get mapOpen() {
+      return tactical.open;
+    },
+    toggleMap() {
+      if (tactical.open) tactical.close();
+      else tactical.show();
+    },
+    closeMap: () => tactical.close(),
     /** Lets the player move and size the buttons, then calls `done`. */
     edit(done: () => void) {
       const hidden = hud.hidden;
       hud.hidden = false;
       toggle(false);
+      tactical.close();
+      waypoint.hide();
       sights.hidden = true;
       // Show every button, with sample labels where no fight has filled them in.
       for (const button of [scoped, sight, strike, freeLook]) button.hidden = false;
@@ -372,6 +406,8 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       active = 0;
       toggle(false);
       sights.hidden = true;
+      tactical.reset();
+      waypoint.hide();
     },
     event(e: CombatEvent) {
       const news = squad.line(e, mates);
@@ -492,10 +528,15 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
           ammo(ammoText(WEAPONS[i].kind, state.ammo[i], state.reserve[i]));
         });
       }
+      const goal = over ? null : objectiveOf(mission, goalSpot);
+      // Through a Scope only the sight shows.
+      if (aiming) waypoint.hide();
+      else waypoint.update(goal, player.x, player.z);
+      tactical.update(combat, player, goal, seconds);
       mapIn -= seconds;
       if (mapIn <= 0) {
         mapIn = 0.1;
-        map.draw(combat, player);
+        map.draw(combat, player, tactical.pin, goal);
       }
     },
   };

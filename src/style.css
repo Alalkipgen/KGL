@@ -1232,6 +1232,9 @@ button.chosen {
   border: 2px solid rgb(255 255 255 / 50%);
   border-radius: 50%;
   opacity: 0.9;
+  /* A tap opens the Tactical Map. */
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 .hud-status,
@@ -1685,4 +1688,162 @@ button.chosen {
 
 .hud-revive span {
   position: relative;
+}
+
+/* A story's objective over its spot, or an arrow at the screen's edge toward it, moved by transform alone. */
+.hud-waypoint {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  color: #ffe2a8;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+
+.hud-waypoint.near {
+  opacity: 0.6;
+}
+
+.hud-wp-mark {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #2f7bff;
+  background: #ffc23c;
+  box-shadow: 0 0 6px rgb(0 0 0 / 70%);
+  transform: rotate(45deg);
+  animation: hud-beat 1.1s ease-in-out infinite;
+}
+
+@keyframes hud-beat {
+  50% {
+    scale: 1.25;
+  }
+}
+
+.hud-waypoint span {
+  position: absolute;
+  top: 14px;
+  left: 0;
+  translate: -50%;
+}
+
+/* Turned round the diamond, its tip pointing the way. */
+.hud-wp-arrow {
+  position: absolute;
+  display: none;
+  top: -22px;
+  left: -22px;
+  width: 44px;
+  height: 44px;
+}
+
+.hud-wp-arrow::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: 13px;
+  border: 9px solid transparent;
+  border-top: 0;
+  border-bottom: 11px solid #ffc23c;
+  filter: drop-shadow(0 0 2px #000);
+}
+
+.hud-waypoint.away .hud-wp-arrow {
+  display: block;
+}
+
+/* Tactical Map: over the fight and the HUD, taking every touch. */
+.map-screen {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 45%);
+}
+
+.map-frame {
+  position: relative;
+  width: min(94vw, 960px);
+  height: min(90dvh, 680px);
+  overflow: hidden;
+  border: 2px solid rgb(255 255 255 / 35%);
+  border-radius: 12px;
+  background: #242923;
+}
+
+.map-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+.map-title,
+.map-hint {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+
+.map-title {
+  top: 10px;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.map-hint {
+  bottom: 8px;
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.map-tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.map-tools button {
+  min-width: 0;
+  width: 52px;
+  min-height: 44px;
+  padding: 0;
+  background: rgb(10 12 14 / 80%);
+  font-size: 24px;
+  line-height: 1;
+}
+
+.map-tools button:last-child {
+  font-size: 12px;
+}
+
+@media (max-height: 430px) {
+  .hud-waypoint {
+    font-size: 11px;
+  }
+
+  .map-tools {
+    top: 6px;
+    right: 6px;
+    gap: 6px;
+  }
+
+  .map-tools button {
+    min-height: 40px;
+  }
 }

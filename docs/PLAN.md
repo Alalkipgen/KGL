@@ -54,8 +54,9 @@ names in [GLOSSARY.md](GLOSSARY.md).
   formation, DOWN and revived by holding REVIVE.
 - The Home Lobby has Mode Tabs, and the Outpost, the first Story Mission, is fought at the South Checkpoint.
 - The Rescue Story Mission frees DeDee from the Police Station's Lockup and escorts her out.
-- Next: the Tactical Map and on-screen objective waypoints, then the phone checks below and Difficulty and
-  controls from what they show.
+- The Tactical Map, from a tap on the Minimap or M, takes a Waypoint Pin, and the Story Missions mark their
+  objective on screen.
+- Next: the phone checks below, then Difficulty and controls from what they show.
 
 ## Phone checks waiting
 
@@ -81,6 +82,8 @@ Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro u
       compound, and HD 3D stays smooth there
 - [ ] Rescue: the gate, the Lockup and the escort play well on each Difficulty, DeDee keeps up, and HD 3D stays
       smooth there
+- [ ] The Tactical Map opens with one tap, pinching, dragging and pinning feel right, its names read well, and
+      the objective waypoint stays readable without covering the aim
 - [ ] Sounds play, and stop when the app is in the background
 - [ ] Trees look right
 - [ ] The player and Bots look like people, and Bots stand out at a distance

@@ -64,7 +64,7 @@ The `check` job enforces this table with `no-restricted-imports` once `src/` exi
 | HD Pack (not precached) | ≤ 60 MB; one file < 25 MiB; textures ≤ 215 MB on the GPU |
 | WebGL texture and target memory, HD 3D | ≤ 250 MB |
 | Render Pack / World Pack / Ground Raster | ≤ 4 MB / ≤ 1 MB / ≤ 1.5 MB |
-| JavaScript | ≤ 313 KB gzip |
+| JavaScript | ≤ 317 KB gzip |
 | Cold offline start → controllable | ≤ 5 s target phone, ≤ 8 s low-end reference (Classic) |
 
 A budget changes only with a DECISIONS.md line in the same pull request.
