@@ -238,6 +238,8 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
   // A tap on the corner map opens it, even while another finger holds the Floating Joystick.
   let tapped: { id: number; x: number; y: number } | null = null;
   map.canvas.addEventListener('pointerdown', (event) => {
+    // A right click aims and a middle click does nothing: neither opens the map.
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
     tapped = { id: event.pointerId, x: event.clientX, y: event.clientY };
     event.preventDefault();
   });
@@ -246,7 +248,6 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     if (tapped?.id === event.pointerId) tapped = null;
   };
   map.canvas.addEventListener('pointercancel', forget);
-  map.canvas.addEventListener('lostpointercapture', forget);
   map.canvas.addEventListener('pointerup', (event) => {
     const down = tapped;
     tapped = null;

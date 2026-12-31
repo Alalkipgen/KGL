@@ -49,6 +49,17 @@ function arsenal(now?: () => number) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('Weapons in hand', () => {
+  it('reads Weapons ahead, so they are there when first held', async () => {
+    const { made, reads, disposed } = arsenal();
+    const ready: unknown[] = [];
+    await made.warm(['M4', 'Pistol'], (gun) => ready.push(gun));
+    expect(ready).toHaveLength(2);
+    expect(made.hold('M4')).toBe(ready[0]);
+    expect(made.hold('Pistol')).toBe(ready[1]);
+    expect(reads).toHaveLength(2);
+    expect(['M4', 'Pistol'].map(disposed)).toEqual([0, 0]);
+  });
+
   it('keeps the last three held on the GPU and frees only the longest unheld', async () => {
     const { hold, disposed } = arsenal();
     const first = await hold(NAMES[0]);

@@ -27,7 +27,12 @@ const ktx2Trim: Plugin = {
 export default defineConfig({
   // Shown in the Debug HUD and Credits Screen, so a phone report names the build it ran.
   define: { __APP_COMMIT__: JSON.stringify(process.env.KGL_COMMIT?.slice(0, 7) ?? 'dev') },
-  build: { target: 'es2022', chunkSizeWarningLimit: 1200 },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 1200,
+    // Every browser that runs the game preloads modules itself; the polyfill is dead weight.
+    modulePreload: { polyfill: false },
+  },
   test: { include: ['tests/unit/**/*.test.ts'] },
   plugins: [
     ktx2Trim,

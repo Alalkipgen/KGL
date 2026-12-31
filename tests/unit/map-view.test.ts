@@ -61,6 +61,11 @@ describe('a map not yet laid out', () => {
     expect(zoomAt({ ...still }, none, 2, 5, 5)).toEqual(still);
     expect(panBy({ ...still }, none, 5, 5)).toEqual(still);
   });
+
+  test('leaves a view with no scale yet as it is, even on a laid-out map', () => {
+    expect(zoomAt({ ...still }, size, 2, 5, 5)).toEqual(still);
+    expect(panBy({ ...still }, size, 5, 5)).toEqual(still);
+  });
 });
 
 describe('landmark names', () => {

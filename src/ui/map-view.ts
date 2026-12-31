@@ -21,7 +21,7 @@ export const MAX_SCALE = 2.5;
 
 export const clamp = (value: number, least: number, most: number) => Math.min(most, Math.max(least, value));
 
-/** A map not yet laid out; moving or zooming it would divide by nothing. */
+/** A map not yet laid out; moving or zooming it, or one with no scale, would divide by nothing. */
 const flat = ({ w, h }: Size) => !(w > 0 && h > 0);
 
 /** The scale at which the whole town shows. */
@@ -54,7 +54,7 @@ export const toWorld = (view: MapView, size: Size, px: number, py: number) => ({
 
 /** Zooms by `factor`, keeping the world point under (px, py) where it is. */
 export function zoomAt(view: MapView, size: Size, factor: number, px: number, py: number): MapView {
-  if (flat(size)) return view;
+  if (flat(size) || !(view.scale > 0)) return view;
   const at = toWorld(view, size, px, py);
   view.scale = clamp(view.scale * factor, fitScale(size), Math.max(MAX_SCALE, fitScale(size)));
   view.x = at.x - (px - size.w / 2) / view.scale;
@@ -64,7 +64,7 @@ export function zoomAt(view: MapView, size: Size, factor: number, px: number, py
 
 /** Drags the map by screen pixels. */
 export function panBy(view: MapView, size: Size, dx: number, dy: number): MapView {
-  if (flat(size)) return view;
+  if (flat(size) || !(view.scale > 0)) return view;
   view.x -= dx / view.scale;
   view.z -= dy / view.scale;
   return clampView(view, size);

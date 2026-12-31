@@ -27,7 +27,8 @@ clear error screen, never a blank canvas.
 pinned CC0 sources (tools/hd-pack/sources.json)
         │  HD Pack Builder — `npm run hd-pack`, run and committed by the `HD Pack` workflow
 public/hd-pack/v2/  manifest.json · models/*.glb · textures/*.ktx2 · foliage.webp · LICENSES.txt   (committed)
-        │  only when HD 3D is picked: fetch four at a time, check SHA-256, keep in the Cache API (`kgl-hd-v2`)
+        │  only when HD 3D is picked: fetch four at a time, check SHA-256, keep in the Cache API (`kgl-hd-v2`);
+        │  later starts read a whole download on demand, without hashing it again
         ▼
 src/render/hd ─► swaps the chunk material, ground and Player Figure of the Classic scene
 ```
@@ -235,6 +236,8 @@ fire in one moment; the waves have none.
   350 m; scene background = fog colour. With player radius 0.4 m the near plane's corners stay ≤ 0.34 m
   from the eye at 4:3 and wider, so walls are never clipped. In third person the Camera Rig keeps the camera
   0.25 m out of walls, checking 0.2 m to each side of it.
+- Beyond 260 m from the player a story compound's flag stands still and it casts no shadow; only a gate, door
+  or ring that changes is uploaded. The mesh stays visible, as in Classic it holds the town's cover.
 - Pixel Cap, Frame Cap and Context Resume as in AGENTS.md › Mobile budgets. On `webglcontextlost` the
   loop stops and Pause shows; after restore Three.js re-uploads from the kept arrays.
 
@@ -296,6 +299,14 @@ the Classic city, then the HD Pack (from the Cache API, else the network, under 
 phone cannot draw float render targets, the game says so and stays Classic. Changing the Graphics Mode
 reloads the page.
 
+The manifest kept with a whole download is taken at once when the same build checked it, and the network's is
+looked at behind; after an app update it is fetched first. While every listed file is in the cache and the
+list is unchanged, nothing is read or hashed up front; a file missing or cut short is fetched again as it is
+read. A newer manifest, or a failed start of HD 3D, makes the next load check every file.
+
+On the Home Lobby's idle frames HD 3D makes the Bots' posing figures ahead and sorts the shadow casters round
+the start points, one of each a frame; the starting Weapons are read and uploaded at startup.
+
 - **Compression.** Models are packed with meshopt and their vertices quantized; textures are KTX2 (UASTC,
   Zstandard), which the GPU keeps compressed, except the Weapons' JPEGs and the foliage atlas. `hd/loader.ts`
   holds the one `GLTFLoader` and `KTX2Loader`, with the Basis transcoder from `public/basis/`, precached, and
@@ -315,7 +326,7 @@ reloads the page.
   attribute (`render/swap.ts`). Within reach of a shared centre the HD material folds them away, and
   `hd/things.ts` draws instanced models on the same spots, lighter `_far` copies past 40 m; Shield Walls are
   the blast shield, or sandbags without it. `hd/grass.ts` places instanced tufts around the camera from the
-  ground mask. Into the sun's shadow map go only the instances that can reach it (`hd/sun.ts` › `reaches`).
+  ground mask, none on the paving of the story compounds. Into the sun's shadow map go only the instances that can reach it (`hd/sun.ts` › `reaches`).
 - **Scene Models** (`hd/models.ts`) are the owner's models in `models/gear/`, `air/`, `props/`, `vehicles/`
   and `world/`: one mesh and one base colour map each, front towards +x and standing on y = 0. `hd/gear.ts`
   draws the loot, fighter jet and UAV; `hd/things.ts` draws the Town Cover, each kind within its own reach

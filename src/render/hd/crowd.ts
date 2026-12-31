@@ -35,6 +35,7 @@ import { EYE_HEIGHT } from '../../sim/sim-loop';
 import { KIND_SIZES, KIND_TINTS, type BotFigures } from '../bots';
 import type { PlayerPose } from '../player';
 import type { Pose } from '../poses';
+import { pitchSpread } from '../view-size';
 import { WEAPONS } from '../../sim/weapons';
 import { botWeapon, type Gun } from './arsenal';
 import { castFirst } from './sun';
@@ -44,8 +45,11 @@ import { createFigure } from './soldier';
 /** Bots further than these update their pose every second or fourth frame. */
 const HALF_RATE = 30;
 const QUARTER_RATE = 70;
-/** A Bot outside this cone from the view direction is not drawn; it is wider than the screen. */
-const CONE = Math.cos((65 * Math.PI) / 180);
+/**
+ * A Bot outside this cone from the view direction is not drawn; it is wider than the screen, by its tangent,
+ * and wider still as the camera looks up or down.
+ */
+const CONE = Math.tan((65 * Math.PI) / 180);
 /** Metres across the round shadow under a Bot. */
 const BLOB = 1;
 /** Bots within this many metres cast real shadows, at most this many of them, the nearest first. */
@@ -53,6 +57,8 @@ const SHADOWED = 40;
 const SHADOW_CASTERS = 6;
 /** Beyond this many metres a variant carries the light stock rifle, which looks the same from there. */
 const FAR_ARMS = 20;
+/** Posing figures made ahead for each Bot Variant: a wave's share, and two to spare. */
+const POOLED = Math.ceil(MAX_BOTS / BOT_VARIANTS.length) + 2;
 /** Metres a character model stands, under the Bots' hit box. */
 const TALL = 1.82;
 /** The height of a Bot's rifle above its feet, for aiming up or down at the player. */
@@ -207,7 +213,10 @@ interface Figure {
   update(pose: PlayerPose, seconds: number): void;
 }
 
-/** One look: its instances, its posing figures and the rows of bone matrices they fill. */
+/**
+ * One look: its instances, its posing figures and the rows of bone matrices they fill. A Bot takes a figure
+ * from `spare`, one made ahead or given back by a Bot that is gone, or has one made.
+ */
 function createLook(
   geometry: BufferGeometry,
   material: (bones: DataTexture) => Material,
@@ -231,15 +240,17 @@ function createLook(
   mesh.castShadow = true;
   mesh.customDepthMaterial = crowdDepthMaterial(texture);
 
+  let made = 0;
   const slot = () => {
-    const made = figure();
+    made++;
+    const posing = figure();
     const bones = names.map((name) => {
-      const found = made.root.getObjectByName(name);
+      const found = posing.root.getObjectByName(name);
       if (!found) throw new Error(`The Bot has no ${name} bone`);
       return found;
     });
     return {
-      made,
+      made: posing,
       bones,
       pose: new Float32Array(stride),
       turn: new Quaternion(),
@@ -256,8 +267,24 @@ function createLook(
     };
   };
   const slots: (ReturnType<typeof slot> | undefined)[] = [];
+  const spare: ReturnType<typeof slot>[] = [];
   const casters = castFirst(mesh);
-  return { mesh, casters, texture, stride, inverses, bind: skin.bindMatrix, slots, slot, count: 0 };
+  return {
+    mesh,
+    casters,
+    texture,
+    stride,
+    inverses,
+    bind: skin.bindMatrix,
+    slots,
+    spare,
+    slot,
+    /** Figures made so far. */
+    get made() {
+      return made;
+    },
+    count: 0,
+  };
 }
 
 type Look = ReturnType<typeof createLook>;
@@ -283,7 +310,7 @@ export function createCrowd(
   bots: { soldier: GLTF; rifle: GLTF },
   variants: Partial<Record<BotVariant, GLTF>> = {},
   arms: ReadonlyMap<string, Gun> = new Map(),
-) {
+): BotFigures & { prewarm(): boolean } {
   const body = skinOf(bots.soldier.scene);
   body.updateMatrixWorld(true);
 
@@ -303,7 +330,7 @@ export function createCrowd(
     .multiply(rifle.matrixWorld);
   const merged = mergeRifle(body.geometry, rifle.geometry, place, wrist);
 
-  let spare: Figure | undefined = first;
+  let unused: Figure | undefined = first;
   const tinted = createLook(
     merged,
     (bones) =>
@@ -315,12 +342,12 @@ export function createCrowd(
       ),
     body,
     () => {
-      const made = spare ?? copy();
-      spare = undefined;
+      const made = unused ?? copy();
+      unused = undefined;
       return made;
     },
   );
-  tinted.slots[0] = tinted.slot();
+  tinted.spare.push(tinted.slot());
   for (let i = 0; i < MAX_BOTS; i++) tinted.mesh.setColorAt(i, KIND_TINTS[0]);
 
   /** The looks of the variants, and the one a Bot is drawn with. */
@@ -343,6 +370,25 @@ export function createCrowd(
   }
   const looks = [tinted, ...textured.values()];
   const lookOf = (bot: Bot) => textured.get(bot.variant) ?? tinted;
+  /** How many figures each look is to have made ahead, for the variants it draws. */
+  const wanted = new Map<Look, number>();
+  for (const variant of BOT_VARIANTS) {
+    const look = textured.get(variant) ?? tinted;
+    wanted.set(look, Math.min(MAX_BOTS, (wanted.get(look) ?? 0) + POOLED));
+  }
+  /** The look each Bot in the list holds a figure of. */
+  const owners = new Array<Look | undefined>(MAX_BOTS);
+
+  /** Gives back the figure Bot `i` held, to pose another. */
+  function release(look: Look, i: number) {
+    const slot = look.slots[i];
+    if (!slot) return;
+    look.slots[i] = undefined;
+    slot.posed = slot.alive = slot.fired = false;
+    slot.pending = 0;
+    slot.holding = undefined;
+    look.spare.push(slot);
+  }
 
   // The variants' rifles, one instanced mesh for all, each placed from its figure's right hand.
   const rifles = instanced(
@@ -422,25 +468,38 @@ export function createCrowd(
     }
   }
 
-  const figures: BotFigures = {
+  return {
+    /** Makes one more figure ahead for the look short of the most; false once each has its share. */
+    prewarm() {
+      let short: Look | undefined;
+      for (const [look, share] of wanted) if (look.made < share && look.made < (short?.made ?? MAX_BOTS)) short = look;
+      short?.spare.push(short.slot());
+      return !!short;
+    },
     meshes: [tinted.mesh, blob, ...looks.slice(1).map((look) => look.mesh), ...(textured.size ? held : [])],
     update(list: readonly Bot[], seconds: number, camera?: Pose) {
       frame++;
       const fx = camera ? -Math.sin(camera.yaw) : 0;
       const fz = camera ? -Math.cos(camera.yaw) : 0;
+      const cone = Math.cos(Math.atan(CONE * pitchSpread(camera?.pitch ?? 0)));
       let near = 0;
       for (let i = 0; i < list.length && i < MAX_BOTS; i++) {
         const bot = list[i];
-        if (!bot.alive && bot.dying < 0) continue;
-        const look = lookOf(bot);
-        const slot = (look.slots[i] ??= look.slot());
+        const look = bot.alive || bot.dying >= 0 ? lookOf(bot) : undefined;
+        const owner = owners[i];
+        if (owner !== look) {
+          if (owner) release(owner, i);
+          owners[i] = look;
+        }
+        if (!look) continue;
+        const slot = (look.slots[i] ??= look.spare.pop() ?? look.slot());
         slot.pending += seconds;
         // A shot between two posings still kicks the rifle at the next one.
         slot.fired ||= bot.flash > 0;
         const dx = camera ? bot.x - camera.x : 0;
         const dz = camera ? bot.z - camera.z : 0;
         const away = Math.hypot(dx, dz);
-        if (away > 4 && dx * fx + dz * fz < away * CONE) continue;
+        if (away > 4 && dx * fx + dz * fz < away * cone) continue;
         let k = near++;
         for (; k > 0 && distances[order[k - 1]] > away; k--) order[k] = order[k - 1];
         order[k] = i;
@@ -502,5 +561,4 @@ export function createCrowd(
       }
     },
   };
-  return figures;
 }

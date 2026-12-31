@@ -3,7 +3,7 @@ import { createEvents, EVENT, type CombatEvent } from '../../src/sim/events.ts';
 import { createAudio } from '../../src/ui/audio.ts';
 
 /** A stand-in for WebAudio that refuses, as browsers do, to ramp exponentially to zero. */
-function webAudio() {
+function webAudio(made: { connected: number; sources: { onended?: () => void }[] } = { connected: 0, sources: [] }) {
   const ramped: number[] = [];
   const param = () => ({
     value: 0,
@@ -13,7 +13,28 @@ function webAudio() {
       ramped.push(value);
     },
   });
-  const node = (extra: object = {}) => ({ connect: (to: unknown) => to, start() {}, stop() {}, ...extra });
+  const node = (extra: object = {}) => {
+    let linked = false;
+    return {
+      connect(to: unknown) {
+        if (!linked) made.connected++;
+        linked = true;
+        return to;
+      },
+      disconnect() {
+        if (linked) made.connected--;
+        linked = false;
+      },
+      start() {},
+      stop() {},
+      ...extra,
+    };
+  };
+  const source = (extra: object = {}) => {
+    const created = node(extra) as { onended?: () => void };
+    made.sources.push(created);
+    return created;
+  };
   class Context {
     state = 'running';
     currentTime = 0;
@@ -22,8 +43,8 @@ function webAudio() {
     createGain = () => node({ gain: param() });
     createStereoPanner = () => node({ pan: param() });
     createBiquadFilter = () => node({ frequency: param() });
-    createOscillator = () => node({ frequency: param() });
-    createBufferSource = () => node();
+    createOscillator = () => source({ frequency: param() });
+    createBufferSource = () => source();
     createBuffer = () => ({ getChannelData: () => new Float32Array(100) });
     resume = async () => {};
     suspend = async () => {};
@@ -50,6 +71,21 @@ describe('Game Sound', () => {
     expect(events.count).toBe(0);
     // The faint part of the sound still plays.
     expect(ramped.length).toBeGreaterThan(0);
+  });
+});
+
+describe('a finished sound', () => {
+  it('lets go of its nodes', () => {
+    const made = { connected: 0, sources: [] as { onended?: () => void }[] };
+    webAudio(made);
+    const audio = createAudio();
+    audio.unlock();
+    // The master into the speakers.
+    const settled = made.connected;
+    audio.event({ type: EVENT.explosion, x: 30, y: 0, z: 30, value: 0 } as CombatEvent, ear);
+    expect(made.connected).toBeGreaterThan(settled);
+    for (const source of made.sources) source.onended!();
+    expect(made.connected).toBe(settled);
   });
 });
 

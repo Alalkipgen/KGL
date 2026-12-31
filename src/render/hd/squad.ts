@@ -13,7 +13,7 @@ import { createBlobShadows } from '../figure';
 import type { PlayerPose } from '../player';
 import type { Pose } from '../poses';
 import type { SquadFigures } from '../squad';
-import { HORIZONTAL_FOV } from '../view-size';
+import { HORIZONTAL_FOV, pitchSpread } from '../view-size';
 import type { Gun } from './arsenal';
 import { release, TALL } from './character';
 import { createMixamoFigure, type MixamoFigure } from './mixamo';
@@ -38,7 +38,7 @@ function inView(mate: Mate, camera: Pose): boolean {
   const sin = Math.sin(camera.yaw);
   const cos = Math.cos(camera.yaw);
   const ahead = -dx * sin - dz * cos;
-  return ahead > -MARGIN && Math.abs(dx * cos - dz * sin) < ahead * SPREAD + MARGIN;
+  return ahead > -MARGIN && Math.abs(dx * cos - dz * sin) < ahead * SPREAD * pitchSpread(camera.pitch) + MARGIN;
 }
 
 export function createHdSquad(
@@ -65,6 +65,8 @@ export function createHdSquad(
   // prettier-ignore
   const pose: PlayerPose = { x: 0, z: 0, yaw: 0, eye: EYE_HEIGHT, lean: 0, weapon: WEAPON.m4, down: false, fore: rifle?.fore };
   const skip = new Array<boolean>(MAX_SQUAD).fill(false);
+  /** Whether the Classic figures stood in for a squadmate last time. */
+  let standing = true;
 
   async function read(id: OperatorId, entry: Entry) {
     const model = await load(id);
@@ -106,10 +108,12 @@ export function createHdSquad(
       for (let k = 0; k < figures.length; k++) figures[k].hide();
       let drawn = 0;
       let armed = 0;
+      let unready = false;
       for (let i = 0; i < MAX_SQUAD; i++) {
         const mate = mates[i];
         const figure = mate?.active ? cache.get(mate.id)?.figure : undefined;
         skip[i] = !!figure;
+        unready ||= !!mate?.active && !figure;
         blobs.set(i, 0, 0, 0);
         if (!figure || (camera && !inView(mate, camera))) continue;
         pose.x = mate.x;
@@ -134,9 +138,11 @@ export function createHdSquad(
       if (rifles) {
         rifles.count = armed;
         rifles.visible = armed > 0;
-        rifles.instanceMatrix.needsUpdate = true;
+        if (armed > 0) rifles.instanceMatrix.needsUpdate = true;
       }
-      stand.update(mates, seconds, camera, skip);
+      // The Classic figures stand in only until a model is read, and once more to clear them away.
+      if (unready || standing) stand.update(mates, seconds, camera, skip);
+      standing = unready;
     },
   };
 }

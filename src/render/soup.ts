@@ -215,6 +215,9 @@ export function cloth(fixed: Soup, x: number, z: number, fx: number, fz: number)
   };
 }
 
+/** Metres from the player beyond which a compound's flag stands still and it casts no shadow. */
+export const FAR_COMPOUND = 260;
+
 /**
  * The soup as one mesh, whose vertices from `moving` on are moved and uploaded again each frame without
  * making garbage. From `flat` on, they also wave or lie flat, so they are lit as facing up.

@@ -66,6 +66,8 @@ describe('the objective waypoint', () => {
     expect(out.y).toBeCloseTo(22);
     expect(placeMark({ x: 50, y: 130, behind: false }, 0, out).arrow).toBeCloseTo(Math.PI);
     expect(out.y).toBe(64);
+    // Off the middle on a wide screen, the arrow keeps the angle seen in pixels.
+    expect(placeMark({ x: 70, y: -30, behind: false }, 0, out, 2).arrow).toBeCloseTo(Math.atan2(40, 80));
     // Behind, the compass still leads.
     expect(placeMark({ x: 50, y: 130, behind: true }, 3, out).arrow).toBe(3);
   });

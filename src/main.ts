@@ -203,7 +203,13 @@ function run(view: View) {
     figure.update(homeFigure, seconds);
     view.render();
   };
-  const homeLoop = createLoop((elapsed) => frameHome(elapsed / 1000));
+  /** HD 3D's next step of getting ready for a game, taken on the Home Lobby's frames. */
+  let warmUp: (() => void) | undefined;
+  // The lobby only idles, so half the Frame Cap spares the battery.
+  const homeLoop = createLoop((elapsed) => {
+    frameHome(elapsed / 1000);
+    warmUp?.();
+  }, 30);
   /** The player is on the Home Lobby itself: not in play or paused, and no menu over it. */
   const onHomeLobby = () => home && !screens.lobbyCovered();
   /**
@@ -250,7 +256,7 @@ function run(view: View) {
     if (!sim) return;
     const mission = combat?.mission ?? null;
     scenery?.update(mission, sim.player.x, sim.player.z, seconds);
-    station?.update(mission, seconds);
+    station?.update(mission, sim.player.x, sim.player.z, seconds);
   };
   /** Who plays now, and takes over next time DeDee is held. */
   const takeCharacter = (id: CharacterId) => {
@@ -546,7 +552,9 @@ function run(view: View) {
       loading(0);
       const files = await hdPack.load(loading);
       const { enterHd } = await import('./render/hd/hd');
-      const hd = await enterHd(view, loaded, files, swaps, combatView, settings.character, cover, LANDMARKS);
+      const starts = [POSES.spawn, START, police.START];
+      const hd = await enterHd(view, loaded, files, swaps, combatView, settings.character, cover, LANDMARKS, starts);
+      warmUp = hd.warm;
       missing = hd.missing;
       figure = hd.figure;
       chooseFigure = (id) => hd.figure.choose(id);
@@ -564,6 +572,8 @@ function run(view: View) {
       graphics = 'hd';
     } catch (error) {
       console.error(error);
+      // In case a kept file is damaged, the next load checks every one.
+      await hdPack.recheck().catch(console.warn);
       // The canvas has no multisampling: load once more as Classic, smoothed, unless the page could not
       // come back, offline and not yet served by the service worker.
       if ((navigator.serviceWorker?.controller || navigator.onLine) && askClassicOnce()) {

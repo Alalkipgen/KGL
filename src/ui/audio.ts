@@ -38,23 +38,32 @@ export function createAudio() {
     return context;
   }
 
-  /** A gain that rises at once and dies away over `seconds`, panned, into the master. */
-  function envelope(level: number, at: number, seconds: number, pan: number): GainNode {
+  /**
+   * A gain that rises at once and dies away over `seconds`, panned, into the master. Its nodes are added to
+   * `nodes`, to be let go once the sound is done.
+   */
+  function envelope(level: number, at: number, seconds: number, pan: number, nodes: AudioNode[]): GainNode {
     const gain = context!.createGain();
     gain.gain.setValueAtTime(0.0001, at);
     gain.gain.exponentialRampToValueAtTime(level, at + 0.005);
     gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+    nodes.push(gain);
     if (pan) {
       const panner = context!.createStereoPanner();
       panner.pan.value = pan;
       gain.connect(panner).connect(master!);
+      nodes.push(panner);
     } else gain.connect(master!);
     return gain;
   }
 
-  function play(source: AudioScheduledSourceNode, at: number, seconds: number) {
+  function play(source: AudioScheduledSourceNode, at: number, seconds: number, nodes: AudioNode[]) {
     voices++;
-    source.onended = () => voices--;
+    source.onended = () => {
+      voices--;
+      source.disconnect();
+      for (const node of nodes) node.disconnect();
+    };
     source.start(at);
     source.stop(at + seconds);
   }
@@ -79,8 +88,9 @@ export function createAudio() {
     filter.type = type;
     filter.frequency.setValueAtTime(frequency, at);
     filter.frequency.exponentialRampToValueAtTime(Math.max(40, sweep), at + seconds);
-    source.connect(filter).connect(envelope(level, at, seconds, pan));
-    play(source, at, seconds);
+    const nodes: AudioNode[] = [filter];
+    source.connect(filter).connect(envelope(level, at, seconds, pan, nodes));
+    play(source, at, seconds, nodes);
   }
 
   function tone(
@@ -98,8 +108,9 @@ export function createAudio() {
     source.type = type;
     source.frequency.setValueAtTime(from, at);
     source.frequency.exponentialRampToValueAtTime(Math.max(20, to), at + seconds);
-    source.connect(envelope(level, at, seconds, pan));
-    play(source, at, seconds);
+    const nodes: AudioNode[] = [];
+    source.connect(envelope(level, at, seconds, pan, nodes));
+    play(source, at, seconds, nodes);
   }
 
   /** The gun's report: heavier weapons are lower, louder and longer. */
