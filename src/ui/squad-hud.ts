@@ -12,7 +12,7 @@ import { strings } from './strings';
 
 /** Where a REVIVE marker may sit, in percent of the screen, so it stays seen when its mate is not. */
 const EDGE = { left: 6, right: 94, top: 18, bottom: 72 };
-/** A mate behind within this many radians of straight back is marked at the bottom. */
+/** A marker for a mate behind within this many radians of straight back slides in from the side. */
 const BACK = 0.3;
 
 export const nameOf = (mate: Mate) => CHARACTERS.find((c) => c.id === mate.id)!.name;
@@ -50,7 +50,7 @@ export function createSquadHud({ addRevive, project, aim }: SquadHudControls) {
 
   /**
    * Puts a marker over `mate`, or at the screen's edge toward it: a mate behind the camera at the side to
-   * turn to, sliding to the bottom as it nears straight back.
+   * turn to, gliding to the bottom middle as it nears straight back.
    */
   function mark(mate: Mate, place: (x: number, y: number) => void) {
     project(mate.x, 0.9, mate.z, point);
@@ -60,8 +60,10 @@ export function createSquadHud({ addRevive, project, aim }: SquadHudControls) {
     const tz = mate.z - look.z;
     // Right of straight ahead is positive, as for the objective's arrow.
     const bearing = Math.atan2(tz * look.dx - tx * look.dz, tx * look.dx + tz * look.dz);
-    if (Math.PI - Math.abs(bearing) < BACK) return place(50, EDGE.bottom);
-    place(bearing < 0 ? EDGE.left : EDGE.right, clamp(50 - Math.cos(bearing) * 32, EDGE.top, EDGE.bottom));
+    const side = bearing < 0 ? EDGE.left : EDGE.right;
+    const away = Math.PI - Math.abs(bearing);
+    const x = away < BACK ? 50 + (side - 50) * (away / BACK) : side;
+    place(x, clamp(50 - Math.cos(bearing) * 32, EDGE.top, EDGE.bottom));
   }
 
   /** Writes text only when it changes, so a quiet frame costs no layout. */
@@ -92,7 +94,7 @@ export function createSquadHud({ addRevive, project, aim }: SquadHudControls) {
     },
     /**
      * `lock` is how far the cell is opened while by its door, 0 to 1, or -1 away from it; `covered` while the
-     * Tactical Map is up, when no marker shows.
+     * Tactical Map is up or once the fight is over, when no marker shows.
      */
     update(mates: readonly Mate[], revivable: number, lock = -1, covered = false) {
       let shown = false;

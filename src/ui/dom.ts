@@ -27,7 +27,8 @@ export function press(className: string, label: string, act: () => void): HTMLBu
 export function placer(node: HTMLElement) {
   let shown = '';
   return (x: number, y: number) => {
-    const [px, py] = [Math.round((x * window.innerWidth) / 100), Math.round((y * window.innerHeight) / 100)];
+    const px = Math.round((x * window.innerWidth) / 100);
+    const py = Math.round((y * window.innerHeight) / 100);
     const at = `translate3d(${px}px, ${py}px, 0)`;
     if (at !== shown) node.style.transform = shown = at;
   };

@@ -33,12 +33,13 @@ Type check, lint and unit tests; locally, `npm run check`.
 - Wave Survival on a made-up road with a seeded random: spawns away from Neutral Sites, ammo, reload and
   kills, Auto Fire, Scopes, Shield Wall, Enemy Airstrikes never near a Neutral Site, Bot paths.
 - Squad: the other three join, follow out of the camera's way and aim, fire on Bots they see and never on the
-  player, draw some Bot fire, go DOWN, are revived by holding REVIVE, bleed out sooner on Hard and rejoin at
-  the next wave. Behind a wall they step out to find an angle and come back when the player moves off; badly
-  hurt, one falls back until it recovers; the one a story cannot lose stays close.
+  player, draw some Bot fire, go DOWN, are revived by holding REVIVE, bleed out sooner on Hard and rejoin at the
+  next wave. Behind a wall they step out to find an angle and come back when the player moves off; badly hurt,
+  one falls back until it recovers, never across a Shield Wall, and going DOWN ends the retreat; an angle is
+  dropped once its Bot is out of range; they look for spots one a step; the one a story cannot lose stays close.
 - Health bar sight: smoke, a Shield Wall or a building hides a Bot.
-- HD Pack loading: an update opened offline keeps the kept manifest's build until online again, and a missing
-  optional model still starts without hashing.
+- HD Pack loading: an update or a pending check opened offline waits until online again, and a missing optional
+  model still starts without hashing.
 - Outpost: the garrison and alive caps of each Difficulty, the breach bringing reinforcements under the cap,
   the Capture Ring pausing while contested, winning, losing when the player dies, and the volley limit.
 - Rescue: the compound's ways walkable and its doorway open only once the cell is, OPEN CELL held within reach,

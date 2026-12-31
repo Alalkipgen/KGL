@@ -257,7 +257,10 @@ export function createHdPack(
       const ended = await Promise.allSettled(Array.from({ length: CONCURRENT }, download));
       const broken = ended.find((result) => result.status === 'rejected');
       if (broken) throw broken.reason;
-      await keep(listed, { build: fresh || !held ? build : held.build });
+      await keep(listed, {
+        build: fresh || !held ? build : held.build,
+        ...(!fresh && held?.recheck ? { recheck: true } : {}),
+      });
       for (const name of OLD_CACHES) await storage?.delete(name);
       return packOf(
         listed.files.filter(({ path }) => read.has(path)),
