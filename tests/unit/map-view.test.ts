@@ -52,6 +52,17 @@ describe('Tactical Map view', () => {
   });
 });
 
+describe('a map not yet laid out', () => {
+  const none = { w: 0, h: 0 };
+  const still = { x: 10, z: -5, scale: 0 };
+
+  test('keeps the view as it is, with nothing made NaN', () => {
+    expect(clampView({ ...still }, none)).toEqual(still);
+    expect(zoomAt({ ...still }, none, 2, 5, 5)).toEqual(still);
+    expect(panBy({ ...still }, none, 5, 5)).toEqual(still);
+  });
+});
+
 describe('landmark names', () => {
   const name = (x: number, y: number) => ({ x, y, w: 90, h: 18 });
 
@@ -81,6 +92,15 @@ describe('landmark names', () => {
     const tools = { x: 580, y: 8, w: 52, h: 200 };
     const [at] = placeLabels([name(540, 100)], size, [tools]);
     expect(at!.x + 90).toBeLessThanOrEqual(tools.x);
+  });
+
+  test('with no clear spot, are still held inside the map', () => {
+    const size = { w: 200, h: 100 };
+    const full = { x: 0, y: 0, ...size };
+    const [at] = placeLabels([name(195, 95)], size, [full]);
+    expect(at).toEqual({ x: 108, y: 80, far: false });
+    const [wide] = placeLabels([{ x: 5, y: 2, w: 300, h: 18 }], size, [full]);
+    expect(wide).toEqual({ x: 2, y: 2, far: false });
   });
 
   test('stay inside the map, and a place off it gets none', () => {

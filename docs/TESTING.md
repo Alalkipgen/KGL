@@ -39,8 +39,8 @@ Type check, lint and unit tests; locally, `npm run check`.
   the Capture Ring pausing while contested, winning, losing when the player dies, and the volley limit.
 - Rescue: the compound's ways walkable and its doorway open only once the cell is, OPEN CELL held within reach,
   DeDee joining and fighting, reinforcements under the cap, DeDee bleeding out failing it, and winning.
-- Tactical Map view: fitting, clamping, zooming about a point, label placing; the Objective Waypoint's names,
-  its place on screen and its edge arrow.
+- Tactical Map view: fitting, clamping, zooming about a point, a map with no size, label placing; the
+  Objective Waypoint's names, its place on screen and its edge arrows, up and down included.
 - Sim Loop speeds, step limit and wall sliding, the Floating Joystick curve, and the Bench Walk loop: on a
   made-up street grid, then 90 s through the real World Pack without ever entering a wall.
 - Map Builder rules on small hand-made maps: footprint cleaning, alignment, unions and gap bridges, water
@@ -107,9 +107,9 @@ Type check, lint and unit tests; locally, `npm run check`.
 - Rescue: with DeDee last chosen John takes over, the start with 12 guards and two Squadmates, the yard, OPEN
   CELL held until DeDee joins, both in the Extraction Zone and DeDee RESCUED, within the Classic budget.
 - Tactical Map: opens from the Minimap and with M, zooms with its buttons, the wheel and a pinch, takes and
-  clears a Waypoint Pin, stops the keyboard walking while the fight goes on, and closes with ×, a tap outside,
-  M or Esc without pausing. The Story Mission tests also read the Objective Waypoint's names and distance, and
-  Free Walk has neither.
+  clears a Waypoint Pin and none with a right click, stops the keyboard walking while the fight goes on live
+  under it, and closes with ×, a tap outside, M or Esc without pausing. The Story Mission tests also read the
+  Objective Waypoint's names and distance, gone while the map is open, and Free Walk has neither.
 - Classic is tested with `?hd=0`. HD 3D boots by default, four third-person views (`stand(name)` hook) stay
   within its budget, and it survives a lost context. With Classic picked in Settings nothing of the HD Pack is
   asked for; Settings downloads it, switches to HD 3D and back.

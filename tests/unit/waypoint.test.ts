@@ -58,4 +58,15 @@ describe('the objective waypoint', () => {
     expect(out.x).toBeCloseTo(50);
     expect(out.y).toBe(64);
   });
+
+  test('points up or down the screen to a spot above or below the view', () => {
+    const out: Mark = { x: 0, y: 0, arrow: null };
+    // Looking at the ground, the spot is over the top edge; looking at the sky, under the bottom one.
+    expect(placeMark({ x: 50, y: -30, behind: false }, 0, out).arrow).toBeCloseTo(0);
+    expect(out.y).toBeCloseTo(22);
+    expect(placeMark({ x: 50, y: 130, behind: false }, 0, out).arrow).toBeCloseTo(Math.PI);
+    expect(out.y).toBe(64);
+    // Behind, the compass still leads.
+    expect(placeMark({ x: 50, y: 130, behind: true }, 3, out).arrow).toBe(3);
+  });
 });

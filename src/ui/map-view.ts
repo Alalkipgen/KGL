@@ -21,6 +21,9 @@ export const MAX_SCALE = 2.5;
 
 export const clamp = (value: number, least: number, most: number) => Math.min(most, Math.max(least, value));
 
+/** A map not yet laid out; moving or zooming it would divide by nothing. */
+const flat = ({ w, h }: Size) => !(w > 0 && h > 0);
+
 /** The scale at which the whole town shows. */
 export const fitScale = ({ w, h }: Size) => Math.min(w, h) / (2 * CORE_HALF);
 
@@ -31,6 +34,7 @@ function onTown(at: number, span: number) {
 }
 
 export function clampView(view: MapView, size: Size): MapView {
+  if (flat(size)) return view;
   const least = fitScale(size);
   view.scale = clamp(view.scale, least, Math.max(MAX_SCALE, least));
   view.x = onTown(view.x, size.w / view.scale);
@@ -50,6 +54,7 @@ export const toWorld = (view: MapView, size: Size, px: number, py: number) => ({
 
 /** Zooms by `factor`, keeping the world point under (px, py) where it is. */
 export function zoomAt(view: MapView, size: Size, factor: number, px: number, py: number): MapView {
+  if (flat(size)) return view;
   const at = toWorld(view, size, px, py);
   view.scale = clamp(view.scale * factor, fitScale(size), Math.max(MAX_SCALE, fitScale(size)));
   view.x = at.x - (px - size.w / 2) / view.scale;
@@ -59,6 +64,7 @@ export function zoomAt(view: MapView, size: Size, factor: number, px: number, py
 
 /** Drags the map by screen pixels. */
 export function panBy(view: MapView, size: Size, dx: number, dy: number): MapView {
+  if (flat(size)) return view;
   view.x -= dx / view.scale;
   view.z -= dy / view.scale;
   return clampView(view, size);
@@ -87,7 +93,8 @@ const overlap = (a: Named, b: Named) =>
 
 /**
  * Places each name clear of the names before it, of every dot and of the boxes in `over`, inside the view. A
- * dot outside the view gets no name. With no clear spot left, a name goes to the right of its dot.
+ * dot outside the view gets no name. With no clear spot left, a name goes to the right of its dot, held inside
+ * the view.
  */
 export function placeLabels(
   names: readonly Named[],
@@ -116,7 +123,11 @@ export function placeLabels(
         return { ...at, far: gap > GAPS[0] };
       }
     }
-    return { x: x + GAPS[0], y: y - h / 2, far: false };
+    return {
+      x: clamp(x + GAPS[0], 2, Math.max(2, size.w - w - 2)),
+      y: clamp(y - h / 2, 2, Math.max(2, size.h - h - 2)),
+      far: false,
+    };
   });
 }
 

@@ -241,6 +241,12 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     tapped = { id: event.pointerId, x: event.clientX, y: event.clientY };
     event.preventDefault();
   });
+  // A finger taken away by the browser is not a tap.
+  const forget = (event: PointerEvent) => {
+    if (tapped?.id === event.pointerId) tapped = null;
+  };
+  map.canvas.addEventListener('pointercancel', forget);
+  map.canvas.addEventListener('lostpointercapture', forget);
   map.canvas.addEventListener('pointerup', (event) => {
     const down = tapped;
     tapped = null;
@@ -529,12 +535,13 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
         });
       }
       const goal = over ? null : objectiveOf(mission, goalSpot);
-      // Through a Scope only the sight shows.
-      if (aiming) waypoint.hide();
-      else waypoint.update(goal, player.x, player.z);
       tactical.update(combat, player, goal, seconds);
-      mapIn -= seconds;
-      if (mapIn <= 0) {
+      // Through a Scope only the sight shows, and the Tactical Map covers the waypoint and the Minimap.
+      if (aiming || tactical.open) waypoint.hide();
+      else waypoint.update(goal, player.x, player.z);
+      // Covered, the Minimap waits, and is drawn on the first frame after.
+      if (tactical.open) mapIn = 0;
+      else if ((mapIn -= seconds) <= 0) {
         mapIn = 0.1;
         map.draw(combat, player, tactical.pin, goal);
       }
