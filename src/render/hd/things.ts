@@ -1,7 +1,8 @@
 /**
  * HD 3D's trees, vehicles, stalls and goods: the real 3D models, instanced where the city has its own, which
  * the city shader hides within the same reach of the same centre, and the cover set down over the town. Each
- * frame only what is in or near the view is drawn, the far ones from lighter models that cast no shadow.
+ * frame only what is in or near the view is drawn, the far ones from lighter models that cast no shadow
+ * unless a layer asks; the shadow map draws only what can fall inside it.
  */
 import {
   Color,
@@ -19,6 +20,7 @@ import {
 } from 'three';
 import { PROP } from '../../world/format';
 import { isPlant, SWAP_MODELS, swapReach, type Swapped } from '../swap';
+import { castFirst } from './sun';
 
 /** Metres the camera moves before the props within reach are listed again. */
 const STEP = 4;
@@ -48,6 +50,8 @@ export interface Layer {
   reach: number;
   farFrom: number;
   casts: boolean;
+  /** The `far` copies cast shadows too, so a model can change to them close by. */
+  farCasts?: boolean;
 }
 
 /** A model that takes the place of the city's for one swapped kind. */
@@ -66,6 +70,8 @@ interface Level {
   shown: Int32Array;
   next: Int32Array;
   count: number;
+  /** For a level that casts: how many of `next`, the first, reach the shadow map. */
+  casters: ReturnType<typeof castFirst> | null;
 }
 
 interface Group {
@@ -80,6 +86,9 @@ interface Group {
   /** Records within reach of the centre. */
   within: Int32Array;
   withinCount: number;
+  /** Each record's middle above the ground and the sphere round it, for the shadow map. */
+  middle: Float32Array;
+  radius: Float32Array;
 }
 
 export function createThings(
@@ -104,7 +113,8 @@ export function createThings(
     mesh.castShadow = casts;
     if (material === materials.foliage && casts) mesh.customDepthMaterial = materials.depth;
     meshes.push(mesh);
-    return { mesh, shown: new Int32Array(size), next: new Int32Array(size), count: 0 };
+    const casters = casts ? castFirst(mesh) : null;
+    return { mesh, shown: new Int32Array(size), next: new Int32Array(size), count: 0, casters };
   };
 
   const byKind = new Map<number, Swapped[]>();
@@ -126,13 +136,18 @@ export function createThings(
     near: BufferGeometry,
     far: BufferGeometry | undefined,
     material: Material,
-    { reach, farFrom, casts }: { reach: number; farFrom: number; casts: boolean },
+    { reach, farFrom, casts, farCasts }: { reach: number; farFrom: number; casts: boolean; farCasts?: boolean },
     set: (i: number) => { x: number; z: number; turn: number; scale: number; paint: Color },
   ) => {
     const capacity = Math.min(CAPACITY, n);
+    near.computeBoundingSphere();
+    const sphere = near.boundingSphere!;
+    const round = sphere.radius + Math.hypot(sphere.center.x, sphere.center.z);
     const made: Group = {
       near: level(near, material, capacity, casts),
-      far: far ? level(far, material, capacity, false) : null,
+      far: far ? level(far, material, capacity, casts && !!farCasts) : null,
+      middle: new Float32Array(n),
+      radius: new Float32Array(n),
       reach,
       farFrom,
       x: new Float32Array(n),
@@ -150,6 +165,8 @@ export function createThings(
       place.compose(at.set(record.x, 0, record.z), turn, size.setScalar(record.scale));
       place.toArray(made.matrices, i * 16);
       record.paint.toArray(made.colours, i * 3);
+      made.middle[i] = sphere.center.y * record.scale;
+      made.radius[i] = round * record.scale;
     }
     groups.push(made);
   };
@@ -217,10 +234,16 @@ export function createThings(
     lod.mesh.instanceColor!.needsUpdate = true;
   }
 
+  /** Fills a level with what was chosen for it, casting only when any of that reaches the shadow map. */
+  function draw(group: Group, lod: Level) {
+    fill(group, lod, lod.count);
+    if (lod.casters) lod.mesh.castShadow = lod.casters.count > 0;
+  }
+
   return {
     centre,
     meshes,
-    follow(camera: PerspectiveCamera) {
+    follow(camera: PerspectiveCamera, shadowed: (x: number, y: number, z: number, radius: number) => boolean) {
       const { x, z } = camera.position;
       if ((x - listed.x) ** 2 + (z - listed.y) ** 2 > STEP * STEP) list(x, z);
       camera.getWorldDirection(forward);
@@ -233,7 +256,9 @@ export function createThings(
       for (const group of groups) {
         const { near, far } = group;
         near.count = 0;
+        if (near.casters) near.casters.count = 0;
         if (far) far.count = 0;
+        if (far?.casters) far.casters.count = 0;
         for (let k = 0; k < group.withinCount; k++) {
           const i = group.within[k];
           const dx = group.x[i] - x;
@@ -241,10 +266,17 @@ export function createThings(
           const away = Math.hypot(dx, dz);
           if (away > KEEP && dx * fx + dz * fz < away * cone) continue;
           const lod = far && away > group.farFrom ? far : near;
-          if (lod.count < lod.next.length) lod.next[lod.count++] = i;
+          if (lod.count >= lod.next.length) continue;
+          lod.next[lod.count++] = i;
+          // Those the shadow map can hold go first, where its pass draws from.
+          const { casters } = lod;
+          if (casters && shadowed(group.x[i], group.middle[i], group.z[i], group.radius[i])) {
+            lod.next[lod.count - 1] = lod.next[casters.count];
+            lod.next[casters.count++] = i;
+          }
         }
-        fill(group, near, near.count);
-        if (far) fill(group, far, far.count);
+        draw(group, near);
+        if (far) draw(group, far);
       }
     },
   };

@@ -6,7 +6,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { NodeIO, type Document, type Primitive } from '@gltf-transform/core';
 import sharp from 'sharp';
 import { BOTS, CHARACTER_DIR, characters, PLAYABLE } from './characters.ts';
@@ -329,7 +329,7 @@ function licences() {
     'weapon and throwable models supplied by the game owner, made with Tripo3D. Not CC0.',
     '',
     `${Object.keys(sources.props).map((path) => modelPath(path)).join(', ')}:`,
-    'gear, air support, cover, vehicle, house and tree models supplied by the game owner, made with Tripo3D.',
+    'gear, air support, cover, vehicle, house, tree and tower models supplied by the game owner, made with Tripo3D.',
     'Not CC0.',
     '',
     'Everything else is Creative Commons Zero (CC0 1.0): no rights reserved.',
@@ -354,7 +354,10 @@ async function compressModels() {
     .map((file) => String(file).replaceAll('\\', '/'))
     .filter((file) => file.endsWith('.glb'));
   await Promise.all(
-    models.map((file) => compress(join(OUT, 'models', file), { ktx2: KTX2.includes(file.split('/')[0]) })),
+    models.map((file) => {
+      const [folder, name] = [file.split('/')[0], basename(file, '.glb')];
+      return compress(join(OUT, 'models', file), { ktx2: KTX2.includes(folder), etc1s: PROPS[name]?.etc1s });
+    }),
   );
 }
 

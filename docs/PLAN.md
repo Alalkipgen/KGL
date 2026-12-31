@@ -52,7 +52,8 @@ names in [GLOSSARY.md](GLOSSARY.md).
   Wake Lock keeps the screen on in play, and a Free Look swipe of about 340 dp goes all the way round.
 - The Squad fights beside the player in every battle: the three Playable Characters not picked, in loose
   formation, DOWN and revived by holding REVIVE.
-- Next: the phone checks below, then tune Difficulty and controls from what they show.
+- The Home Lobby has Mode Tabs, and the Outpost, the first Story Mission, is fought at the South Checkpoint.
+- Next: the Rescue Story Mission, then the phone checks below and Difficulty and controls from what they show.
 
 ## Phone checks waiting
 
@@ -74,6 +75,8 @@ Collected so they can be done in one sitting, on the owner's Redmi Note 13 Pro u
 - [ ] Trees and poles stop the player cleanly: no getting stuck beside them, and walking past stays easy
 - [ ] 3 and 4 finger grips work with several fingers at once; dragging and resizing buttons on the phone
 - [ ] Easy is relaxed, Normal fair, Hard hard
+- [ ] Outpost: the breach, the yard and the flag play well on each Difficulty, nobody gets stuck in the
+      compound, and HD 3D stays smooth there
 - [ ] Sounds play, and stop when the app is in the background
 - [ ] Trees look right
 - [ ] The player and Bots look like people, and Bots stand out at a distance
@@ -160,10 +163,8 @@ by a new Bench Walk.
 
 ## Expansion Milestone
 
-Later, after Wave Survival ships.
-
-- **Story Missions**: 3–5 data-driven JSON missions with Radio Text; no 3D cutscenes; no target or
-  objective at a Neutral Site.
+- **Story Missions**: fought from the Home Lobby's Mode Tabs: the Outpost, then Rescue. No 3D cutscenes; no
+  target or objective at a Neutral Site. Radio Text and more missions later.
 - **Room Code Multiplayer** (optional): rooms joined by code, one Cloudflare Durable Object per room,
   WebSockets. Not WebRTC peer-to-peer: Myanmar 4G sits behind carrier-grade NAT.
 

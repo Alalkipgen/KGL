@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { POSES, type PoseName } from '../../src/render/poses';
+import { FLAG, GATE } from '../../src/world/tamu-outpost';
 import { boot, collectErrors, startMode, startPreview } from './helpers';
 
 let server: Awaited<ReturnType<typeof startPreview>>;
@@ -500,5 +501,96 @@ test('buttons move where the player drags them, take finger grips, and stay ther
   await boot(page, `${server.url}/?e2e=1&hd=0`);
   await startMode(page, 'Easy');
   await expect(page.getByRole('button', { name: 'Left fire' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the Home Lobby tabs pick Battle, Outpost or Rescue', async ({ page }) => {
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+  await expect(tab('Battle')).toHaveAttribute('aria-selected', 'true');
+  await button('Free Walk').tap();
+
+  // Stories are fought, so Free Walk gives way to Normal.
+  await tab('Outpost').tap();
+  await expect(tab('Outpost')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab('Battle')).toHaveAttribute('aria-selected', 'false');
+  await expect(button('Free Walk')).toBeHidden();
+  await expect(button('Normal')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('Play')).toBeEnabled();
+
+  await tab('Rescue').tap();
+  await expect(button('Free Walk')).toBeHidden();
+  await expect(button('Coming soon')).toBeDisabled();
+
+  await tab('Battle').tap();
+  await expect(button('Free Walk')).toBeVisible();
+  await expect(button('Play')).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('the Outpost story is breached, held, captured and won', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
+  // The frame loop is held, so only these sim steps run.
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+  });
+  await page.getByRole('tab', { name: 'Outpost', exact: true }).tap();
+  await startMode(page, 'Easy');
+  await step(page, 30);
+  const start = await battle(page);
+  expect(start.mission).toEqual({ phase: 'breach', progress: 0 });
+  expect(start.alive).toBe(14);
+  expect(start.squad).toHaveLength(3);
+  const objective = page.locator('.hud-objective');
+  await expect(objective).toContainText('OBJ: BREACH THE SOUTH CHECKPOINT');
+  const player = await page.evaluate(() => window.__kgl!.player());
+  expect(player.blocked).toBe(false);
+  // About 45 m South of the boom gate.
+  expect(apart(player, GATE)).toBeGreaterThan(35);
+  expect(apart(player, GATE)).toBeLessThan(55);
+  const stats = await page.evaluate(() => window.__kgl!.stats());
+  expect(stats.calls).toBeLessThanOrEqual(25);
+  expect(stats.triangles).toBeLessThanOrEqual(200_000);
+
+  // Every enemy falls as it comes, until the flag can be taken.
+  const fight = async (phase: string) => {
+    for (let k = 0; k < 60; k++) {
+      await page.evaluate(() => window.__kgl!.defeat());
+      await step(page, 90);
+      const now = await battle(page);
+      expect(now.alive).toBeLessThanOrEqual(18);
+      if (now.mission?.phase === phase) return;
+    }
+    throw new Error(`The story never came to ${phase}`);
+  };
+  await page.evaluate(() => window.__kgl!.defeat());
+  await step(page, 1);
+  await expect(objective).toContainText('OBJ: HOLD THE YARD');
+  await fight('capture');
+  await expect(objective).toContainText('OBJ: CAPTURE FLAGPOLE');
+  await page.evaluate(([x, z]) => window.__kgl!.warp(x, z), [FLAG.x + 2, FLAG.z]);
+  await step(page, 60);
+  await expect(objective).toContainText('CAPTURING');
+  for (let k = 0; k < 20 && (await battle(page)).status !== 'over'; k++) {
+    await page.evaluate(() => window.__kgl!.defeat());
+    await step(page, 120);
+  }
+  expect((await battle(page)).mission).toEqual({ phase: 'capture', progress: 1 });
+  // A moment later, the Victory Screen.
+  await step(page, 120);
+  await expect(page.getByRole('heading', { name: 'OUTPOST CAPTURED' })).toBeVisible();
+  const result = page.locator('.result');
+  await expect(result).toContainText('Time');
+  await expect(result).toContainText('Revives');
+  await expect(result).toContainText('Difficulty Easy');
+
+  await page.getByRole('button', { name: 'Menu', exact: true }).tap();
+  await expect(page.getByRole('tab', { name: 'Outpost', exact: true })).toHaveAttribute('aria-selected', 'true');
+  expect((await battle(page)).status).toBe('off');
+  await expect(objective).toBeHidden();
   expect(errors).toEqual([]);
 });

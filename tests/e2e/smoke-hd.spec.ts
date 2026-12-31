@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import { toWorld } from '../../src/world/tamu-outpost';
 import { boot, collectErrors, startMode, startPreview } from './helpers';
 
 let server: Awaited<ReturnType<typeof startPreview>>;
@@ -17,7 +18,12 @@ const VIEWS = ['spawn', 'busy', 'market', 'alley'] as const;
 const smoothed = (page: Page) =>
   page.evaluate(() => document.querySelector('canvas')!.getContext('webgl2')!.getContextAttributes()!.antialias);
 /** AGENTS.md budgets of one frame in each mode; HD 3D counts its shadow and bloom passes. */
-const BUDGET = { classic: { calls: 25, triangles: 200_000 }, hd: { calls: 60, triangles: 500_000 } };
+const BUDGET = {
+  classic: { calls: 25, triangles: 200_000 },
+  hd: { calls: 60, triangles: 500_000 },
+  /** HD 3D round the South Checkpoint, where the compound, its garrison and the Squad are all in view. */
+  compound: { calls: 85, triangles: 700_000 },
+};
 
 test('HD 3D boots by default and stays within budget', async ({ page }) => {
   test.setTimeout(120_000);
@@ -44,6 +50,38 @@ test('HD 3D boots by default and stays within budget', async ({ page }) => {
   await expect(resume).toBeEnabled();
   const [skyAfter, groundAfter] = await page.evaluate(() => window.__kgl!.probe());
   expect(skyAfter).not.toEqual(groundAfter);
+  expect(errors).toEqual([]);
+});
+
+test('the Outpost story stays within its HD 3D budget round the South Checkpoint', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1`);
+  // The frame loop is held, so only these sim steps run.
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+  });
+  await page.getByRole('tab', { name: 'Outpost', exact: true }).tap();
+  await startMode(page, 'Hard');
+  // The start, the west of the yard looking across it, and the yard's far west corner looking East.
+  const views = [
+    { at: null, yaw: 0 },
+    { at: toWorld(-12, 2), yaw: 0 },
+    { at: toWorld(-20, -6), yaw: -Math.PI / 2 },
+  ];
+  for (const { at, yaw } of views) {
+    if (at) await page.evaluate(([x, z, yaw]) => window.__kgl!.warp(x, z, yaw), [at.x, at.z, yaw] as const);
+    await page.evaluate(() => window.__kgl!.step(12));
+    // A model is read when first drawn, and shows from a later frame.
+    await page.waitForTimeout(500);
+    const stats = await page.evaluate(() => {
+      window.__kgl!.step(1);
+      return window.__kgl!.stats();
+    });
+    expect(stats.calls).toBeLessThanOrEqual(BUDGET.compound.calls);
+    expect(stats.triangles).toBeGreaterThan(1_000);
+    expect(stats.triangles).toBeLessThanOrEqual(BUDGET.compound.triangles);
+  }
   expect(errors).toEqual([]);
 });
 

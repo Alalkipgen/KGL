@@ -3,7 +3,8 @@
  * Tamu houses, set down off the roads by the same seeded draw on every phone and in both Graphics Modes.
  * Each blocks movement and bullets as a box the size of its model.
  */
-import { EDGE_BUILDING, ROAD_CLASSES, ROAD_WIDTHS } from '../world/format.ts';
+import { withBoxes } from '../world/boxes.ts';
+import { ROAD_CLASSES, ROAD_WIDTHS } from '../world/format.ts';
 import type { WorldData } from '../world/world-pack.ts';
 import type { WorldQuery } from '../world/world-query.ts';
 import { NEUTRAL_GAP, seeded } from './combat.ts';
@@ -183,76 +184,11 @@ export function placeCover(world: WorldData, query: Query): Cover[] {
 
 /** `world` with each piece of cover added as a Collision Ring, so it stops movement and bullets. */
 export function withCover(world: WorldData, cover: readonly Cover[]): WorldData {
-  const first = world.next.length;
-  const total = first + cover.length * 4;
-  if (total > 0x10000) throw new Error('Too many Collision Ring edges for 16-bit indices');
-  const grown = <T extends Float32Array | Uint32Array | Uint8Array>(from: T, size: number): T => {
-    const to = new (from.constructor as new (length: number) => T)(size);
-    to.set(from);
-    return to;
-  };
-  const vertices = grown(world.vertices, total * 2);
-  const next = grown(world.next, total);
-  const edgeKind = grown(world.edgeKind, total);
-  const edgeHeight = grown(world.edgeHeight, total);
-  const edgeBuilding = grown(world.edgeBuilding, total);
-  const rings = [...world.rings];
-  cover.forEach(({ kind, x, z, turn }, n) => {
-    const { length, width, top } = COVER[kind];
-    const start = first + n * 4;
-    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-    // Wound as the map's buildings are, so each wall's normal points out.
-    [
-      [-1, -1],
-      [-1, 1],
-      [1, 1],
-      [1, -1],
-    ].forEach(([i, j], k) => {
-      const [u, v] = [(i * length) / 2, (j * width) / 2];
-      vertices[(start + k) * 2] = x + u * cos - v * sin;
-      vertices[(start + k) * 2 + 1] = z + u * sin + v * cos;
-      next[start + k] = start + ((k + 1) % 4);
-      edgeKind[start + k] = EDGE_BUILDING;
-      edgeHeight[start + k] = top;
-    });
-    rings.push({ start, count: 4, hole: false });
-  });
-
-  // Each new edge joins every grid cell its box touches.
-  const { bounds } = world;
-  const { cell, cols, rows, offsets, edges } = world.grid;
-  const at = (v: number, min: number, count: number) =>
-    Math.min(count - 1, Math.max(0, Math.floor((v - min) / cell)));
-  const added = new Map<number, number[]>();
-  for (let e = first; e < total; e++) {
-    const [ax, az, bx, bz] = [...[e, next[e]].flatMap((v) => [vertices[v * 2], vertices[v * 2 + 1]])];
-    for (let r = at(Math.min(az, bz) - 1e-3, bounds.minZ, rows); r <= at(Math.max(az, bz) + 1e-3, bounds.minZ, rows); r++) {
-      for (let c = at(Math.min(ax, bx) - 1e-3, bounds.minX, cols); c <= at(Math.max(ax, bx) + 1e-3, bounds.minX, cols); c++) {
-        const list = added.get(r * cols + c);
-        if (list) list.push(e);
-        else added.set(r * cols + c, [e]);
-      }
-    }
-  }
-  const grownOffsets = new Uint32Array(offsets.length);
-  for (let i = 0; i < cols * rows; i++) {
-    grownOffsets[i + 1] = grownOffsets[i] + offsets[i + 1] - offsets[i] + (added.get(i)?.length ?? 0);
-  }
-  const grownEdges = new Uint16Array(grownOffsets[cols * rows]);
-  for (let i = 0; i < cols * rows; i++) {
-    let k = grownOffsets[i];
-    for (let j = offsets[i]; j < offsets[i + 1]; j++) grownEdges[k++] = edges[j];
-    for (const e of added.get(i) ?? []) grownEdges[k++] = e;
-  }
-
-  return {
-    ...world,
-    vertices,
-    next,
-    edgeKind,
-    edgeHeight,
-    edgeBuilding,
-    rings,
-    grid: { cell, cols, rows, offsets: grownOffsets, edges: grownEdges },
-  };
+  return withBoxes(
+    world,
+    cover.map(({ kind, x, z, turn }) => {
+      const { length, width, top } = COVER[kind];
+      return { x, z, turn, length, width, top };
+    }),
+  );
 }

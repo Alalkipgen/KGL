@@ -95,7 +95,7 @@ export const standing = (mate: Mate) => mate.active && !mate.down && !mate.lost;
 export const eyeOf = (mate: Mate) => (mate.crouched ? CROUCH_EYE : EYE_HEIGHT);
 
 interface SquadDeps {
-  query: Pick<WorldQuery, 'moveCircle' | 'raycast' | 'isBlocked'>;
+  query: Pick<WorldQuery, 'moveCircle' | 'raycast' | 'isBlocked' | 'barred'>;
   nav: ReturnType<typeof createNav>;
   roads: { x: ArrayLike<number>; z: ArrayLike<number> };
   random: () => number;
@@ -132,9 +132,7 @@ export function createSquad(deps: SquadDeps) {
       const dz = (fx * right + fz * ahead) * pull;
       spot.x = player.x + dx;
       spot.z = player.z + dz;
-      const reach = Math.hypot(dx, dz);
-      if (!query.isBlocked(spot.x, spot.z, RADIUS) && !query.raycast(player.x, 0.6, player.z, dx, 0, dz, reach))
-        return spot;
+      if (!query.isBlocked(spot.x, spot.z, RADIUS) && !query.barred(player.x, player.z, spot.x, spot.z)) return spot;
     }
     spot.x = player.x;
     spot.z = player.z;
@@ -225,8 +223,8 @@ export function createSquad(deps: SquadDeps) {
     let mz = 0;
     let speed = 0;
     if (mate.moving) {
-      if (query.raycast(mate.x, 0.6, mate.z, gx - mate.x, 0, gz - mate.z, away)) {
-        // Round a wall by road, towards the player.
+      if (query.barred(mate.x, mate.z, gx, gz)) {
+        // Round a wall or fence by road, towards the player.
         if (mate.node < 0) mate.node = nav.nearest(mate.x, mate.z);
         else if (Math.hypot(roads.x[mate.node] - mate.x, roads.z[mate.node] - mate.z) < 0.9)
           mate.node = nav.closer(mate.node);

@@ -144,6 +144,10 @@ export interface Level {
   /** Seconds between enemy airstrikes, and the first wave that has them. */
   raid: number;
   raidFrom: number;
+  /** Chance that a fallen bot drops a pickup, 0.45 unless a story sets it. */
+  drops?: number;
+  /** In a story, as many as this keep up their fire at once, and the rest wait their turn. */
+  volley?: number;
 }
 
 // prettier-ignore

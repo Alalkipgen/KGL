@@ -308,6 +308,7 @@ button.chosen {
 .lobby-status,
 .lobby button.lobby-icon,
 .lobby .characters button,
+.lobby-tabs,
 .lobby-modes {
   border: 1px solid var(--edge);
   background: var(--glass);
@@ -447,12 +448,38 @@ button.chosen {
   width: clamp(236px, 28vw, 326px);
 }
 
+.lobby-tabs,
 .lobby-modes {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 2px;
   padding: 3px;
   border-radius: 10px;
+}
+
+/* Battle, Outpost and Rescue. */
+.lobby-tabs,
+.lobby-modes.story {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.lobby .lobby-tabs button {
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: rgb(244 235 224 / 74%);
+  font-size: clamp(11px, 1.02vw, 12.5px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.lobby .lobby-tabs button[aria-selected='true'] {
+  border-color: rgb(240 156 60 / 78%);
+  background: rgb(240 156 60 / 22%);
+  color: #fff;
 }
 
 .lobby .lobby-modes button {
@@ -490,6 +517,11 @@ button.chosen {
   line-height: 1;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+
+.lobby button.lobby-go:disabled {
+  filter: grayscale(0.65) brightness(0.8);
+  cursor: default;
 }
 
 .lobby-go .chevron {
@@ -557,16 +589,22 @@ button.chosen {
 
   .lobby-play {
     gap: 6px;
-    width: clamp(218px, 28vw, 270px);
+    width: clamp(236px, 30vw, 274px);
+  }
+
+  .lobby .lobby-tabs button {
+    height: 29px;
+    font-size: 11px;
   }
 
   .lobby .lobby-modes button {
-    height: 30px;
+    height: 31px;
     font-size: 11px;
   }
 
   .lobby button.lobby-go {
-    height: 40px;
+    height: 42px;
+    font-size: 15px;
   }
 }
 
@@ -579,7 +617,7 @@ button.chosen {
   }
 
   .lobby-operators {
-    bottom: calc(var(--y) + 108px);
+    bottom: calc(var(--y) + 154px);
     left: 50%;
     text-align: center;
     transform: translateX(-50%);
@@ -594,6 +632,11 @@ button.chosen {
 .result {
   white-space: pre-line;
   font-size: 18px;
+}
+
+.screen.won h2 {
+  color: #ffd27a;
+  letter-spacing: 0.06em;
 }
 
 /* The rows scroll where they do not fit a phone's height; sliders still drag sideways. */
@@ -1183,10 +1226,58 @@ button.chosen {
   font-size: 15px;
 }
 
+.hud-objective {
+  position: fixed;
+  top: calc(var(--t) + 64px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: min(70vw, 460px);
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: #ffe2a8;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 80%);
+  pointer-events: none;
+}
+
+.hud-capture {
+  width: 200px;
+  height: 6px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: 4px;
+  background: rgb(0 0 0 / 45%);
+}
+
+.hud-capture i {
+  display: block;
+  height: 100%;
+  background: #f09c3c;
+  transform-origin: left;
+}
+
+.hud-capture.contested i {
+  background: #ff4a32;
+}
+
 .hud-banner {
   top: 22%;
   font-size: 30px;
   font-weight: 700;
+}
+
+.hud-banner.story {
+  top: max(22%, calc(var(--t) + 100px));
+  max-width: min(46vw, 440px);
+  margin: 0 auto;
+  font-size: 20px;
+  white-space: pre-line;
+  text-wrap: balance;
 }
 
 .hud-feed {

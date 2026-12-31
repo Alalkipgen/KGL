@@ -210,9 +210,11 @@ export function createAudio() {
           burst(0.5 * near + 0.05, 1.6, 'bandpass', 900, pan, 0, 500);
           return burst(0.25 * near, 0.5, 'highpass', 3000, pan);
         case EVENT.wave:
+        case EVENT.objective:
           tone(0.25, 0.35, 'sawtooth', 220, 220);
           return tone(0.25, 0.6, 'sawtooth', 330, 330, 0, 0.3);
         case EVENT.cleared:
+        case EVENT.won:
           for (let i = 0; i < 4; i++) tone(0.2, 0.3, 'triangle', [523, 659, 784, 1047][i], 520, 0, i * 0.12);
           return;
         case EVENT.over:

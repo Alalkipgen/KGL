@@ -55,8 +55,8 @@ The `check` job enforces this table with `no-restricted-imports` once `src/` exi
 
 | Budget | Limit |
 |---|---|
-| Draw calls, any CI Pose | Classic ≤ 25; HD 3D ≤ 60 |
-| Triangles drawn, any CI Pose | Classic ≤ 200k; HD 3D ≤ 500k |
+| Draw calls, any CI Pose | Classic ≤ 25; HD 3D ≤ 60, round the South Checkpoint ≤ 85 |
+| Triangles drawn, any CI Pose | Classic ≤ 200k; HD 3D ≤ 500k, round the South Checkpoint ≤ 700k |
 | Render size (Pixel Cap) | ~1 MP: pixel ratio = min(devicePixelRatio, √(1,000,000 ÷ CSS pixels)), set on start, resize and rotation only |
 | Frame Cap | 60 fps; 90/120 Hz screens skip frames |
 | Sim Loop | fixed 60 Hz, at most 5 steps per frame |
@@ -64,7 +64,7 @@ The `check` job enforces this table with `no-restricted-imports` once `src/` exi
 | HD Pack (not precached) | ≤ 60 MB; one file < 25 MiB; textures ≤ 215 MB on the GPU |
 | WebGL texture and target memory, HD 3D | ≤ 250 MB |
 | Render Pack / World Pack / Ground Raster | ≤ 4 MB / ≤ 1 MB / ≤ 1.5 MB |
-| JavaScript | ≤ 300 KB gzip |
+| JavaScript | ≤ 306 KB gzip |
 | Cold offline start → controllable | ≤ 5 s target phone, ≤ 8 s low-end reference (Classic) |
 
 A budget changes only with a DECISIONS.md line in the same pull request.

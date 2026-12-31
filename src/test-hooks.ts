@@ -43,7 +43,13 @@ export interface TestHooks {
     /** The Squad, and how far each is from the player. */
     squad: { id: string; health: number; down: boolean; lost: boolean; away: number }[];
     revives: number;
+    /** The story being fought, or null in the waves. */
+    mission: { phase: string; progress: number } | null;
   };
+  /** Stands the player at (x, z), facing `yaw`; 0 faces North. */
+  warp: (x: number, z: number, yaw?: number) => void;
+  /** Every enemy in the battle falls at once. */
+  defeat: () => void;
   /** Puts the squadmate in place `i` DOWN and stands the player beside it, or leaves the player be. */
   downMate: (i: number, beside: boolean) => void;
 }
@@ -134,7 +140,12 @@ export function installTestHooks(
           .filter((mate) => mate.active)
           .map(({ id, health, down, lost, x: mx, z: mz }) => ({ id, health, down, lost, away: Math.hypot(mx - x, mz - z) })),
         revives: state.revives,
+        mission: combat.mission && { phase: combat.mission.phase, progress: combat.mission.progress },
       };
+    },
+    warp: (x, z, yaw = 0) => walk.stand({ x, y: 0, z, yaw, pitch: 0 }),
+    defeat: () => {
+      for (const bot of walk.combat().bots) bot.alive = false;
     },
     downMate: (i, beside) => {
       const combat = walk.combat();

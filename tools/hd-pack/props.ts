@@ -1,8 +1,9 @@
 /**
- * The owner's gear, air support, cover, vehicle, house and tree models: one static mesh and one material
- * each, welded and simplified to a phone's triangle budget, turned so the front faces +x, sized in metres and
- * standing on y = 0. Only the colour map is kept, small, as these fill little of the screen. Models that have
- * no file here are left out of the pack, and the game draws its stand-ins.
+ * The owner's gear, air support, cover, vehicle, house, tree and tower models: one static mesh and one
+ * material each, welded and simplified to a phone's triangle budget, turned so the front faces +x, sized in
+ * metres and standing on y = 0. Only the colour map is kept, small, as these fill little of the screen; a
+ * `pbr` model keeps its normal and metallic-roughness maps too. Models that have no file here are left out of
+ * the pack, and the game draws its stand-ins.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +16,11 @@ import { joinParts, weld } from './weapons.ts';
 interface Spec {
   dir: 'gear' | 'air' | 'props' | 'vehicles' | 'world';
   triangles: number;
-  texture: 256 | 512;
+  texture: 256 | 512 | 1024;
+  /** Keeps the normal and metallic-roughness maps, for a landmark seen up close. */
+  pbr?: boolean;
+  /** Packs the textures as ETC1S, a much smaller download at full size. */
+  etc1s?: boolean;
   /** Quarter turns anticlockwise, seen from above, that bring the front to +x. */
   turns?: -1 | 0 | 1 | 2;
   /** Metres along x (front to back), y and z after the turn; the axes not given scale with x, else y, z. */
@@ -54,6 +59,7 @@ export const PROPS: Record<string, Spec> = {
     leaf: { r: 105, g: 150, b: 45 },
   },
   TropicalTree: { dir: 'world', triangles: 4000, texture: 512, far: 2600, size: { y: 9.5 } },
+  Watchtower: { dir: 'props', triangles: 20_806, texture: 1024, pbr: true, etc1s: true, far: 5000, size: { y: 7.2 } },
 };
 
 /** Turns, sizes and stands the mesh: x and z centred on the origin, the lowest point at y = 0. */
@@ -145,13 +151,17 @@ async function optimise(name: string, data: Uint8Array): Promise<Uint8Array> {
   stand(primitive, spec);
   if (spec.leaf) smooth(primitive);
   const material = primitive.getMaterial()!;
-  material.setNormalTexture(null).setMetallicRoughnessTexture(null).setOcclusionTexture(null);
-  material.setMetallicFactor(0).setRoughnessFactor(0.85);
+  material.setOcclusionTexture(null);
+  if (!spec.pbr) {
+    material.setNormalTexture(null).setMetallicRoughnessTexture(null);
+    material.setMetallicFactor(0).setRoughnessFactor(0.85);
+  }
+  const maps = [material.getBaseColorTexture(), material.getNormalTexture(), material.getMetallicRoughnessTexture()];
   const node = root.listNodes().find((node) => node.getMesh()?.listPrimitives().includes(primitive))!;
   node.setName(name).getMesh()!.setName(name);
   if (spec.far) await lighten(doc, primitive, `${name}_far`, spec);
   for (const texture of root.listTextures()) {
-    if (texture !== material.getBaseColorTexture()) {
+    if (!maps.includes(texture)) {
       texture.dispose();
       continue;
     }

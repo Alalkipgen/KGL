@@ -28,6 +28,9 @@ export const EVENT = {
   revived: 24,
   bledOut: 25,
   joined: 26,
+  /** A story moves on to its next objective (the value is its number), or is won. */
+  objective: 27,
+  won: 28,
 } as const;
 
 export type EventType = (typeof EVENT)[keyof typeof EVENT];

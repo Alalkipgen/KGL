@@ -85,6 +85,12 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
   const banner = el('div', { class: 'hud-banner' });
   const feed = el('div', { class: 'hud-feed' });
   const warning = el('div', { class: 'hud-warning', text: strings.incoming });
+  // A story's objective, with the flag's progress once it can be taken.
+  const goal = el('span');
+  const taken = el('i');
+  const capture = el('div', { class: 'hud-capture' }, taken);
+  const objective = el('div', { class: 'hud-objective' }, goal, capture);
+  objective.hidden = true;
   const healthFill = el('i');
   const armorFill = el('i');
   const healthText = el('span');
@@ -194,6 +200,7 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
     banner,
     feed,
     warning,
+    objective,
     ...squad.elements,
     bars,
     weapon,
@@ -241,6 +248,7 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
   });
 
   const write = {
+    goal: text(goal),
     status: text(status),
     health: text(healthText),
     sight: text(sightLabel),
@@ -273,6 +281,32 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
   function announce(value: string, seconds = 2) {
     banner.textContent = value;
     announced = seconds;
+  }
+
+  /** The objective line under the Squad: what to do, and how the capture goes. */
+  function story(mission: Combat['mission']) {
+    objective.hidden = !mission;
+    // The banner makes way for the objective.
+    banner.classList.toggle('story', !!mission);
+    if (!mission) return;
+    const { phase, progress, contested, holding } = mission;
+    capture.hidden = phase !== 'capture';
+    if (phase !== 'capture') {
+      write.goal(phase === 'breach' ? strings.objBreach : strings.objHold);
+      return;
+    }
+    const share = Math.floor(progress * 100);
+    const doing =
+      progress >= 1
+        ? strings.clearRing
+        : contested
+          ? strings.contested
+          : holding
+            ? `${strings.capturing} ${share}%`
+            : strings.reachRing;
+    write.goal(`${strings.objCapture} · ${doing}`);
+    capture.classList.toggle('contested', contested && progress < 1);
+    taken.style.transform = `scaleX(${progress.toFixed(3)})`;
   }
 
   function mark(head: boolean) {
@@ -341,6 +375,10 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
           return announce(`${strings.wave} ${e.value}`);
         case EVENT.cleared:
           return announce(`${strings.waveCleared} +${500 * e.value}`, 2.5);
+        case EVENT.objective:
+          return announce(e.value === 1 ? strings.breached : strings.takeFlag, 2.5);
+        case EVENT.won:
+          return announce(strings.captured, 3);
         case EVENT.uav:
           return announce(strings.uavOnline);
         case EVENT.strikeReady:
@@ -381,11 +419,15 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
         from.style.transform = `rotate(${bearing.toFixed(2)}rad)`;
       }
 
+      const mission = combat.mission;
       write.status(
-        state.status === 'break'
-          ? `${strings.wave} ${state.wave + 1} … ${Math.ceil(state.pause)}   ${strings.score} ${state.score}`
-          : `${strings.wave} ${state.wave} · ${combat.botsLeft()} ${strings.left} · ${strings.score} ${state.score}`,
+        mission
+          ? `${strings.enemies} ${combat.botsLeft()} · ${strings.score} ${state.score}`
+          : state.status === 'break'
+            ? `${strings.wave} ${state.wave + 1} … ${Math.ceil(state.pause)}   ${strings.score} ${state.score}`
+            : `${strings.wave} ${state.wave} · ${combat.botsLeft()} ${strings.left} · ${strings.score} ${state.score}`,
       );
+      story(mission);
       healthFill.style.transform = `scaleX(${(state.health / PLAYER_HEALTH).toFixed(2)})`;
       healthFill.classList.toggle('low', state.health < 30);
       armorFill.style.transform = `scaleX(${(state.armor / ARMOR.most).toFixed(2)})`;

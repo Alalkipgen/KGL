@@ -37,6 +37,7 @@ import type { PlayerPose } from '../player';
 import type { Pose } from '../poses';
 import { WEAPONS } from '../../sim/weapons';
 import { botWeapon, type Gun } from './arsenal';
+import { castFirst } from './sun';
 import { createMixamoFigure, skinOf } from './mixamo';
 import { createFigure } from './soldier';
 
@@ -270,19 +271,6 @@ function instanced(geometry: BufferGeometry, material: Material) {
   mesh.count = 0;
   mesh.visible = false;
   return mesh;
-}
-
-/** Has the shadow pass draw only the first `count` instances of `mesh`. */
-function castFirst(mesh: InstancedMesh) {
-  const casters = { count: 0, drawn: 0 };
-  mesh.onBeforeShadow = () => {
-    casters.drawn = mesh.count;
-    mesh.count = casters.count;
-  };
-  mesh.onAfterShadow = () => {
-    mesh.count = casters.drawn;
-  };
-  return casters;
 }
 
 /**
