@@ -43,7 +43,7 @@ src/render/hd ─► swaps the chunk material, ground and Player Figure of the C
 | `src/render/` | WebGLRenderer, camera, fog, Render Pack and Ground Raster loading, Leaf Atlas, Street Things, Street Detail, Combat View, Viewmodel, Player Figure, CI Poses, Pixel Cap, Frame Cap, Context Resume, Graphics Mode and HD Pack loading; `hd/` holds HD 3D, a lazy chunk | browser |
 | `tools/hd-pack/` | Pinned CC0 sources → HD Pack | Node (CI) |
 | `src/input/` | Touch and desktop events → Intent; Floating Joystick, Edge Sprint, Look Drag, Gyro Look, Input Reset | browser |
-| `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Settings Screen, Combat HUD, Button Layout, Scope Overlay, Minimap, Tactical Map, Objective Waypoint, Game Sound, Debug HUD, Look Probe, Bench Walk, Wake Lock, Update Prompt, Offline Ready, Credits Screen | browser |
+| `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Settings Screen, Combat HUD, Button Layout, Scope Overlay, Minimap, Tactical Map, Objective Waypoint, health bars, full screen button, Game Sound, Debug HUD, Look Probe, Bench Walk, Wake Lock, Update Prompt, Offline Ready, Credits Screen | browser |
 | `tools/map-builder/` | Raw Map Data → packs, Map Report | Node (CI) |
 
 `src/main.ts` wires the modules together; `src/test-hooks.ts` exposes `window.__kgl` for CI.

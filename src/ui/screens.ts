@@ -4,6 +4,7 @@ import type { Difficulty } from '../sim/weapons';
 import threeLicense from '../../node_modules/three/LICENSE?raw';
 import workboxLicense from '../../node_modules/workbox-window/LICENSE?raw';
 import { el, press } from './dom';
+import { enterFullscreen } from './fullscreen';
 import { ICON } from './icons';
 import { strings } from './strings';
 
@@ -227,6 +228,23 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   };
   showStatus();
 
+  // Full screen from the lobby, where the browser can; an installed app fills the screen already.
+  const installed = window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)');
+  const fullscreen = icon(
+    'lobby-icon',
+    ICON.fullscreen,
+    strings.fullscreen,
+    () => void (document.fullscreenElement ? document.exitFullscreen() : enterFullscreen()),
+  );
+  const showFullscreen = () => {
+    const on = !!document.fullscreenElement;
+    fullscreen.hidden = !document.fullscreenEnabled || (!on && installed.matches);
+    fullscreen.innerHTML = on ? ICON.exitFullscreen : ICON.fullscreen;
+    fullscreen.setAttribute('aria-label', on ? strings.exitFullscreen : strings.fullscreen);
+  };
+  document.addEventListener('fullscreenchange', showFullscreen);
+  showFullscreen();
+
   const start = actions.bench
     ? screen(
         el('h1', { text: strings.title }),
@@ -240,6 +258,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
           'div',
           { class: 'lobby-corner' },
           pill,
+          fullscreen,
           icon('lobby-icon', ICON.settings, strings.settings, () => open(settingsScreen)),
           icon('lobby-icon', ICON.info, strings.credits, () => open(creditsScreen)),
         ),
@@ -301,13 +320,6 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
   gear.setAttribute('aria-label', strings.settings);
   const offlineReady = el('div', { class: 'offline-ready' });
   pauseButton.hidden = gear.hidden = offlineReady.hidden = true;
-  /** The Home Lobby's status shows Offline Ready itself, so the badge says nothing there. */
-  const badge = () => {
-    const shown = offline && (actions.bench || start.hidden);
-    offlineReady.hidden = !shown;
-    offlineReady.textContent = shown ? strings.offlineReady : '';
-  };
-
   root.append(offlineReady, pauseButton, gear, loading, start, pause, over, settingsScreen, creditsScreen);
 
   /** A short message over the screen, gone after `ms`. */
@@ -340,7 +352,6 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
       loading.hidden = pause.hidden = over.hidden = settingsScreen.hidden = creditsScreen.hidden = true;
       pauseButton.hidden = gear.hidden = true;
       start.hidden = false;
-      badge();
     },
     showMission(mode: Mode, { won, seconds, kills, revives, difficulty, vip }: MissionResult) {
       again = mode;
@@ -376,7 +387,6 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     showPlaying() {
       start.hidden = pause.hidden = over.hidden = settingsScreen.hidden = creditsScreen.hidden = true;
       pauseButton.hidden = gear.hidden = false;
-      badge();
     },
     showPause() {
       pauseButton.hidden = gear.hidden = true;
@@ -397,7 +407,10 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     showOfflineReady() {
       offline = true;
       showStatus();
-      badge();
+      // The Home Lobby's status says so itself, and play stays clear of it: only the Bench has a badge.
+      if (!actions.bench) return;
+      offlineReady.textContent = strings.offlineReady;
+      offlineReady.hidden = false;
     },
   };
 }

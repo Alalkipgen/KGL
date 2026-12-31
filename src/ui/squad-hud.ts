@@ -7,13 +7,13 @@ import { CHARACTERS } from '../render/characters';
 import type { ScreenPoint } from '../render/view';
 import { EVENT, type CombatEvent } from '../sim/events';
 import { MATE_HEALTH, MAX_SQUAD, REVIVE_SECONDS, type Mate } from '../sim/squad';
-import { el } from './dom';
+import { el, placer } from './dom';
 import { strings } from './strings';
 
 /** Where a REVIVE marker may sit, in percent of the screen, so it stays seen when its mate is not. */
 const EDGE = { left: 6, right: 94, top: 18, bottom: 72 };
 
-const nameOf = (mate: Mate) => CHARACTERS.find((c) => c.id === mate.id)!.name;
+export const nameOf = (mate: Mate) => CHARACTERS.find((c) => c.id === mate.id)!.name;
 const clamp = (value: number, least: number, most: number) => Math.min(most, Math.max(least, value));
 
 export interface SquadHudControls {
@@ -35,7 +35,7 @@ export function createSquadHud({ addRevive, project }: SquadHudControls) {
     const title = el('b', { text: strings.revive.toUpperCase() });
     const marker = el('div', { class: 'hud-down' }, title, el('i'), count);
     marker.hidden = true;
-    return { marker, title, count };
+    return { marker, title, count, place: placer(marker) };
   });
   const label = el('span');
   const held = el('i');
@@ -48,6 +48,8 @@ export function createSquadHud({ addRevive, project }: SquadHudControls) {
   const write = (node: HTMLElement, value: string) => {
     if (node.textContent !== value) node.textContent = value;
   };
+  /** The REVIVE button's label as last read out. */
+  let spoken = '';
 
   function hide() {
     list.hidden = button.hidden = true;
@@ -74,10 +76,10 @@ export function createSquadHud({ addRevive, project }: SquadHudControls) {
       for (let i = 0; i < MAX_SQUAD; i++) {
         const mate = mates[i];
         const { chip, name, state, fill } = chips[i];
-        const { marker, title, count } = markers[i];
+        const { marker, title, count, place } = markers[i];
         chip.hidden = !mate.active;
         const down = mate.active && mate.down && !mate.lost;
-        marker.hidden = !down;
+        if (!down) marker.hidden = true;
         if (!mate.active) continue;
         shown = true;
         const left = Math.ceil(mate.bleed);
@@ -93,15 +95,16 @@ export function createSquadHud({ addRevive, project }: SquadHudControls) {
         marker.classList.toggle('urgent', vital);
         write(count, `${left}s`);
         project(mate.x, 0.9, mate.z, point);
-        marker.style.left = `${clamp(point.x, EDGE.left, EDGE.right).toFixed(1)}%`;
-        marker.style.top = `${clamp(point.y, EDGE.top, EDGE.bottom).toFixed(1)}%`;
+        marker.hidden = point.behind;
+        place(clamp(point.x, EDGE.left, EDGE.right), clamp(point.y, EDGE.top, EDGE.bottom));
       }
       list.hidden = !shown;
       const mate = mates[revivable];
       button.hidden = !mate && lock < 0;
       if (button.hidden) return;
-      write(label, mate ? `${strings.holdRevive} · ${nameOf(mate)}` : strings.holdOpenCell);
-      button.setAttribute('aria-label', mate ? `${strings.holdRevive} · ${nameOf(mate)}` : strings.openCell);
+      const says = mate ? `${strings.holdRevive} · ${nameOf(mate)}` : strings.openCell;
+      write(label, mate ? says : strings.holdOpenCell);
+      if (says !== spoken) button.setAttribute('aria-label', (spoken = says));
       held.style.transform = `scaleX(${(mate ? mate.revive / REVIVE_SECONDS : lock).toFixed(2)})`;
     },
   };

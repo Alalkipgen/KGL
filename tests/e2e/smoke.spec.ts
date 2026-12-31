@@ -135,6 +135,58 @@ test('the keyboard walks the player, and Pause drops what is held', async ({ pag
   expect(errors).toEqual([]);
 });
 
+test('a Free Walk shows Jump and Free Look alone, and jumps by button and Space', async ({ page }) => {
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
+  // The frame loop is held, so only these sim steps run.
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+  });
+  await startMode(page, 'Free Walk');
+  const jump = page.getByRole('button', { name: 'Jump', exact: true });
+  const freeLook = page.getByRole('button', { name: 'Free look', exact: true });
+  await expect(jump).toBeVisible();
+  await expect(freeLook).toBeVisible();
+  for (const name of ['Fire', 'Crouch', 'Reload', 'Tactical Map']) {
+    await expect(page.getByRole('button', { name, exact: true })).toBeHidden();
+  }
+  await expect(page.locator('.hud-waypoint')).toBeHidden();
+
+  const eye = async () => (await player(page)).eye;
+  const ground = await eye();
+  await jump.tap();
+  await step(page, 20);
+  expect(await eye()).toBeGreaterThan(ground + 0.7);
+  await step(page, 30);
+  expect(await eye()).toBe(ground);
+  await page.keyboard.press('Space');
+  await step(page, 20);
+  expect(await eye()).toBeGreaterThan(ground + 0.7);
+  await step(page, 30);
+  expect(await eye()).toBe(ground);
+
+  // With First person view there is nothing to look round, so Free Look goes.
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  await page.locator('.setting', { hasText: 'First person view' }).getByRole('button', { name: 'On' }).tap();
+  await page.getByRole('button', { name: 'Back' }).tap();
+  await page.getByRole('button', { name: 'Resume' }).tap();
+  await expect(jump).toBeVisible();
+  await expect(freeLook).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('the Home Lobby goes full screen and back', async ({ page }) => {
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
+  await page.getByRole('button', { name: 'Full screen', exact: true }).tap();
+  const exit = page.getByRole('button', { name: 'Exit full screen' });
+  await expect(exit).toBeVisible();
+  await exit.tap();
+  await expect(page.getByRole('button', { name: 'Full screen', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
 test('one thumb walks while the other looks, and a cancelled touch lets go', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page, `${server.url}/?e2e=1&hd=0`);
@@ -244,6 +296,9 @@ test('the Bench Walk walks its loop and hands over the numbers', async ({ page }
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Easy' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Tap to Start' }).tap();
+  // The Bench Walk draws no buttons over the street.
+  await expect(page.getByRole('button', { name: 'Jump', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Free look', exact: true })).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Bench Walk done' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Pause' })).toBeHidden();
 

@@ -73,6 +73,8 @@ test('Update Prompt: a new version applies itself on the Home Lobby, with one re
 test('Update Prompt: during play and Pause a new version waits', async ({ page }) => {
   const publish = await openWithUpdates(page);
   await startMode(page, 'Free Walk');
+  // Play stays clear of the Offline Ready badge.
+  await expect(page.locator('.offline-ready')).toBeHidden();
   await publish();
   await page.getByRole('button', { name: 'Pause' }).tap();
   const update = page.getByRole('button', { name: 'Update' });

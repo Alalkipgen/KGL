@@ -215,9 +215,18 @@ describe('Wave Survival', () => {
     const { combat, sim, run } = fight();
     combat.start('easy');
     run(0.1, { actions: ACTION.jump });
-    expect(sim.player.eye).toBeGreaterThan(EYE_HEIGHT + 0.25);
-    run(1);
+    expect(sim.player.eye).toBeGreaterThan(EYE_HEIGHT + 0.35);
+    // Up 0.80 m in a third of a second; a press in the air adds nothing.
+    let peak = 0;
+    for (let i = 0; i < 20; i++) {
+      run(STEP, { actions: i === 5 ? ACTION.jump : 0 });
+      peak = Math.max(peak, sim.player.eye);
+    }
+    expect(peak).toBeGreaterThan(EYE_HEIGHT + 0.7);
+    expect(peak).toBeLessThan(EYE_HEIGHT + 0.85);
+    run(0.4);
     expect(sim.player.eye).toBeCloseTo(EYE_HEIGHT, 2);
+    run(1);
     run(1, { actions: ACTION.prone });
     expect(combat.state.prone).toBe(true);
     expect(sim.player.eye).toBeCloseTo(PRONE_EYE, 2);

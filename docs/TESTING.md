@@ -95,6 +95,10 @@ Type check, lint and unit tests; locally, `npm run check`.
 - Walking: keyboard, then two-finger touch through CDP `Input.dispatchTouchEvent` (joystick and look at
   once); the player moves and never enters a ring.
 - Input Reset: a cancelled touch mid-drag stops movement, and Pause drops a held key.
+- Free Walk: only Jump and Free Look show, by button and Space the eye rises 0.7 m and more and lands, and
+  First person view takes Free Look away. The Bench Walk shows neither. Unit tests hold the arc to about
+  0.80 m, with no jump in the air, and keep a press from a frame too short for a sim step.
+- Full screen: the Home Lobby's button goes full screen and back.
 - Settings Screen: a higher touch sensitivity turns the view further for the same drag, and survives a
   reload.
 - Gyro Look: made-up `devicemotion` events turn nothing while it is off and turn the view once it is on
@@ -139,6 +143,8 @@ Type check, lint and unit tests; locally, `npm run check`.
 
 HD 3D, the default, is checked the same way: after the first open has downloaded the HD Pack, a reload with
 the server gone must start in HD 3D.
+
+The Offline Ready badge stays hidden in play.
 
 The same job proves the Update Prompt with a changed `sw.js` in a copy of `dist/`: on the Home Lobby the new
 version applies itself with one reload; during play and Pause nothing reloads until the Update tap or the
