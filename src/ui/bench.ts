@@ -45,7 +45,6 @@ export function createBench(root: HTMLElement, seconds: number, source: BenchSou
   let triangles = 0;
   let losses = 0;
   let refresh = 0;
-  let wake: { release: () => Promise<void> } | undefined;
 
   const label = el('p', { class: 'bench-count' });
   const fill = el('div');
@@ -121,13 +120,9 @@ export function createBench(root: HTMLElement, seconds: number, source: BenchSou
   }
 
   return {
-    /** Starts the countdown, or carries on after Pause. Call inside a tap: the Wake Lock needs one. */
+    /** Starts the countdown, or carries on after Pause. */
     start() {
       overlay.hidden = false;
-      navigator.wakeLock?.request('screen').then(
-        (lock) => (wake = lock),
-        () => {},
-      );
     },
     /** Counts one frame and says what the game does next. */
     frame(elapsedMs: number): BenchPhase {
@@ -152,7 +147,6 @@ export function createBench(root: HTMLElement, seconds: number, source: BenchSou
       losses++;
     },
     finish() {
-      void wake?.release();
       overlay.hidden = true;
       showResult();
     },

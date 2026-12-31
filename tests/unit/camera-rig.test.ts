@@ -136,6 +136,17 @@ describe('Free Look', () => {
     expect(rig.freeYaw).toBeCloseTo(-Math.PI * 0.9);
   });
 
+  it('orbits a whole circle without stopping, and swings back the short way on release', () => {
+    const rig = rigIn();
+    for (let k = 0; k < 36; k++) rig.frame(eye(), standing, 1 / 60, look(Math.PI / 18));
+    expect(rig.freeYaw).toBeCloseTo(0);
+    // Past behind, the short way home carries on round.
+    rig.frame(eye(), standing, 0, look(Math.PI * 1.25));
+    rig.frame(eye(), standing, 1 / 60);
+    expect(rig.freeYaw).toBeLessThan(0);
+    expect(rig.freeYaw).toBeGreaterThan(-Math.PI * 0.75);
+  });
+
   it('tips no further than its limit, or than the player already looks', () => {
     const rig = rigIn();
     expect(rig.frame(eye(), standing, 0, look(0, 3)).pitch).toBeCloseTo(FREE_PITCH);

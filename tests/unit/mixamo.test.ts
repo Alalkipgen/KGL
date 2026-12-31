@@ -1,4 +1,4 @@
-import { BufferGeometry, MeshStandardMaterial, Vector3, type Object3D } from 'three';
+import { Box3, BufferGeometry, MeshStandardMaterial, Vector3, type Object3D } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createMixamoFigure, skinOf } from '../../src/render/hd/mixamo.ts';
@@ -19,12 +19,12 @@ const pose = (over: Partial<PlayerPose> = {}): PlayerPose => ({
   ...over,
 });
 
-describe('Mixamo Rig', () => {
+describe.each(['John', 'DeDee'])('Mixamo Rig with %s', (character) => {
   let model: GLTF;
   let weapons: Map<string, BufferGeometry>;
 
   beforeAll(async () => {
-    model = await characterModel('John');
+    model = await characterModel(character);
     const guns = await packModel('weapons.glb');
     weapons = new Map();
     guns.scene.traverse((object) => {
@@ -68,6 +68,13 @@ describe('Mixamo Rig', () => {
     expect(high).toBeLessThan(1.85);
     // In the A-pose the hands hang by the thighs.
     for (const side of ['Left', 'Right']) expect(where(made, `${side}Hand`).y).toBeGreaterThan(1.05);
+  });
+
+  it('is sized to 1.8 m with its feet on the ground', () => {
+    const made = figure();
+    const box = new Box3().setFromObject(made.root, true);
+    expect(box.min.y).toBeCloseTo(0, 2);
+    expect(box.max.y).toBeCloseTo(1.8, 2);
   });
 
   it('breathes while standing still', () => {

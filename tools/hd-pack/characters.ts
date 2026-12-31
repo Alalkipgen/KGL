@@ -1,18 +1,18 @@
 /**
- * The owner's Mixamo-rigged characters. The three playable ones keep every triangle, since only one is on
+ * The owner's Mixamo-rigged characters. The four playable ones keep every triangle, since only one is on
  * screen at a time. The three Bot ones are simplified so a full wave stays cheap to draw: whole vertices are
  * dropped, so the joints and weights that remain are the authored ones. compress.ts then turns every
  * character's textures into KTX2 from these originals.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { NodeIO, type Primitive, type TypedArray } from '@gltf-transform/core';
+import { NodeIO, type Document, type Primitive, type TypedArray } from '@gltf-transform/core';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { hash, OUT, sources } from './sources.ts';
 
 const FROM = 'tools/hd-pack/characters';
 export const CHARACTER_DIR = 'models/characters';
-export const PLAYABLE = ['John', 'Peter', 'Samuel'];
+export const PLAYABLE = ['John', 'Peter', 'Samuel', 'DeDee'];
 export const BOTS = ['BotA', 'BotB', 'BotC'];
 /** Triangles of a Bot's copy. */
 const BOT_TRIANGLES = 7_000;
@@ -74,11 +74,50 @@ export async function simplify(
   primitive.getIndices()!.setArray(index);
 }
 
+/**
+ * A joint outside the Mixamo skeleton, such as an auto-rigger's `neutral_bone`, is never posed, so a vertex
+ * weighted to it would stay behind as a spike. Gives each such vertex the joints and weights of a vertex at
+ * the same place that has none, and returns how many it moved.
+ */
+export function rebindStrays(doc: Document): number {
+  let moved = 0;
+  for (const node of doc.getRoot().listNodes()) {
+    const skin = node.getSkin();
+    if (!skin) continue;
+    const posed = skin.listJoints().map((joint) => joint.getName().startsWith('mixamorig'));
+    for (const primitive of node.getMesh()!.listPrimitives()) {
+      const position = primitive.getAttribute('POSITION')!;
+      const joints = primitive.getAttribute('JOINTS_0')!;
+      const weights = primitive.getAttribute('WEIGHTS_0')!;
+      const stray = (v: number) =>
+        weights.getElement(v, []).some((weight, k) => weight > 0 && !posed[joints.getElement(v, [])[k]]);
+      const at = (v: number) => position.getElement(v, []).join();
+      const strays = Array.from({ length: position.getCount() }, (_, v) => v).filter(stray);
+      if (!strays.length) continue;
+      const sound = new Map<string, number>();
+      for (let v = 0; v < position.getCount(); v++) if (!stray(v)) sound.set(at(v), v);
+      for (const v of strays) {
+        const twin = sound.get(at(v));
+        if (twin === undefined) throw new Error(`Vertex ${v} is weighted only to unposed joints`);
+        joints.setElement(v, joints.getElement(twin, []));
+        weights.setElement(v, weights.getElement(twin, []));
+        moved++;
+      }
+    }
+  }
+  return moved;
+}
+
 export async function characters() {
   mkdirSync(join(OUT, CHARACTER_DIR), { recursive: true });
   const to = (name: string) => join(OUT, CHARACTER_DIR, `${name}.glb`);
-  for (const name of PLAYABLE) writeFileSync(to(name), source(name));
   const io = new NodeIO();
+  for (const name of PLAYABLE) {
+    const data = source(name);
+    const doc = await io.readBinary(data);
+    // Kept byte for byte unless a stray vertex has to move.
+    writeFileSync(to(name), rebindStrays(doc) ? await io.writeBinary(doc) : data);
+  }
   for (const name of BOTS) {
     const doc = await io.readBinary(source(name));
     const [primitive] = doc.getRoot().listMeshes()[0].listPrimitives();

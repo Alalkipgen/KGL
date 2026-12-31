@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadSettings } from '../../src/ui/settings.ts';
+import { loadSettings, save } from '../../src/ui/settings.ts';
 
 const keep = (kept?: object) =>
   vi.stubGlobal('localStorage', { getItem: () => (kept ? JSON.stringify(kept) : null), setItem: () => {} });
@@ -34,6 +34,18 @@ describe('Character setting', () => {
   it('keeps the one picked', () => {
     keep({ character: 'samuel' });
     expect(loadSettings().character).toBe('samuel');
+  });
+
+  it('saves DeDee when picked, and brings her back on the next open', () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+    });
+    const settings = loadSettings();
+    settings.character = 'dedee';
+    save(settings);
+    expect(loadSettings().character).toBe('dedee');
   });
 
   it('ignores a name it does not know', () => {

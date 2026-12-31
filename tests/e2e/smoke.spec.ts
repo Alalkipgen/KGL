@@ -252,6 +252,31 @@ test('the Bench Walk walks its loop and hands over the numbers', async ({ page }
   expect(errors).toEqual([]);
 });
 
+test('the screen is kept awake only while playing', async ({ page }) => {
+  const errors = collectErrors(page);
+  // Headless Chromium refuses a real lock, so this one records each change.
+  await page.addInitScript(() => {
+    const changes: string[] = [];
+    Object.assign(window, { changes });
+    const request = async () => {
+      changes.push('held');
+      const release = async () => void changes.push('released');
+      return Object.assign(new EventTarget(), { released: false, release });
+    };
+    Object.defineProperty(navigator, 'wakeLock', { value: { request } });
+  });
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
+  const changes = () => page.evaluate(() => (window as unknown as { changes: string[] }).changes);
+  expect(await changes()).toEqual([]);
+  await startMode(page, 'Free Walk');
+  await expect.poll(changes).toEqual(['held']);
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await expect.poll(changes).toEqual(['held', 'released']);
+  await page.getByRole('button', { name: 'Resume' }).tap();
+  await expect.poll(changes).toEqual(['held', 'released', 'held']);
+  expect(errors).toEqual([]);
+});
+
 test('Back Guard pauses instead of leaving; Credits Screen opens from Pause', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page, `${server.url}/?e2e=1&hd=0`);

@@ -26,7 +26,7 @@ const HD_FILE_LIMIT = 25 * 1024 * 1024;
 // Safari can be trusted with.
 const HD_TEXTURE_LIMIT = 215_000_000;
 // Of the character models' textures, only the one Playable Character chosen is on the GPU.
-const PLAYABLE = /\/(John|Peter|Samuel)\.glb$/;
+const PLAYABLE = /\/(John|Peter|Samuel|DeDee)\.glb$/;
 // Of the Weapon models, only the last KEPT held keep their full textures on the GPU. The Bots' Weapons and
 // the throwables are copies of SMALL_TEXTURE pixels (src/render/hd/arsenal.ts).
 const KEPT = 3;

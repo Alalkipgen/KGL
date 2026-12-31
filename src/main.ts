@@ -5,7 +5,13 @@ import { createControls } from './input/controls';
 import { CHARACTERS, type CharacterId } from './render/characters';
 import { askMotion } from './input/gyro';
 import { loadCity } from './render/city';
-import { createHdPack, graphicsMode, type GraphicsMode } from './render/graphics-mode';
+import {
+  askClassicOnce,
+  createHdPack,
+  graphicsMode,
+  takeClassicOnce,
+  type GraphicsMode,
+} from './render/graphics-mode';
 import { createCombatView } from './render/combat-view';
 import { coverMesh } from './render/cover-shapes';
 import { createBlobShadows } from './render/figure';
@@ -37,6 +43,7 @@ import { createScreens, showError, type Mode } from './ui/screens';
 import { startServiceWorker } from './ui/service-worker';
 import { keepBest, loadSettings, save, settingsRows } from './ui/settings';
 import { strings } from './ui/strings';
+import { createWakeLock } from './ui/wake-lock';
 import { loadWorldPack } from './world/load';
 import type { WorldData } from './world/world-pack';
 import { createWorldQuery } from './world/world-query';
@@ -52,9 +59,16 @@ const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const root = document.querySelector<HTMLElement>('#ui')!;
 root.append(el('div', { class: 'rotate', text: strings.rotate }));
 
+const params = new URLSearchParams(location.search);
+const settings = loadSettings();
+/** HD 3D failed on the last load, so this one draws Classic. */
+const hdFailed = takeClassicOnce();
+const chosen: GraphicsMode = hdFailed ? 'classic' : graphicsMode(params, settings.graphics);
+
 let view: View | undefined;
 try {
-  view = createView(canvas);
+  // Only Classic draws straight onto the canvas, so only Classic needs it multisampled.
+  view = createView(canvas, chosen === 'classic');
 } catch (error) {
   console.error(error);
   showError(root, strings.noWebgl);
@@ -62,7 +76,6 @@ try {
 if (view) run(view);
 
 function run(view: View) {
-  const params = new URLSearchParams(location.search);
   const poseName = params.get('pose');
   // `?pose=<name>` holds the camera on a CI Pose.
   const held = isPoseName(poseName) ? POSES[poseName] : undefined;
@@ -84,6 +97,7 @@ function run(view: View) {
   let fired = false;
   let graphics: GraphicsMode = 'classic';
   const audio = createAudio();
+  const awake = createWakeLock();
   let rig: CameraRig | undefined;
   // prettier-ignore
   const body = { x: 0, z: 0, yaw: 0, eye: 0, lean: 0, weapon: 0, unarmed: false, down: false, pitch: 0, aim: false, fired: false };
@@ -231,6 +245,7 @@ function run(view: View) {
     if (settings.gyro) void askMotion();
     void enterFullscreen();
     audio.unlock();
+    awake.hold();
     guard.arm();
     leaveHome();
     playing = true;
@@ -244,6 +259,7 @@ function run(view: View) {
     playing = false;
     loop.stop();
     controls.enable(false);
+    awake.drop();
     // Nothing held carries over to the next fight or view.
     clearIntent(intent);
   };
@@ -312,10 +328,8 @@ function run(view: View) {
     addFire: controls.addFire,
     addFreeLook: controls.addFreeLook,
   });
-  const settings = loadSettings();
   const base = import.meta.env.BASE_URL;
   const hdPack = createHdPack(base);
-  const chosen = graphicsMode(params, settings.graphics);
   const applySettings = () => {
     controls.setTouch(settings.touchSensitivity / 100);
     controls.setGyro(settings.gyro ? settings.gyroSensitivity / 100 : 0);
@@ -361,6 +375,7 @@ function run(view: View) {
   });
   // In a browser tab the back gesture first leaves fullscreen without touching history.
   document.addEventListener('fullscreenchange', () => !document.fullscreenElement && pause());
+  window.addEventListener('pagehide', () => awake.drop());
   document.addEventListener('contextmenu', (event) => event.preventDefault());
 
   view.onContextChange(
@@ -444,6 +459,13 @@ function run(view: View) {
       graphics = 'hd';
     } catch (error) {
       console.error(error);
+      // The canvas has no multisampling: load once more as Classic, smoothed, unless the page could not
+      // come back, offline and not yet served by the service worker.
+      if ((navigator.serviceWorker?.controller || navigator.onLine) && askClassicOnce()) {
+        location.reload();
+        // Nothing more is set up on a page about to go.
+        await new Promise(() => {});
+      }
       screens.showNotice(strings.hdFailed);
     }
   };
@@ -460,7 +482,7 @@ function run(view: View) {
       if (graphics === 'classic') view.add(coverMesh(cover));
       view.add(...figure.meshes, shadows.mesh);
       view.addCombat(combatView);
-      if (graphics === 'hd') view.warm();
+      if (graphics === 'hd') await view.warm();
       hud.setGround(city.ground.image as ImageBitmap);
       // Play starts at the Spawn Point beside Tamu Market.
       const away = (s: { x: number; z: number }) => Math.hypot(s.x - POSES.spawn.x, s.z - POSES.spawn.z);
@@ -489,6 +511,7 @@ function run(view: View) {
       }
       screens.showGraphics(graphics);
       screens.showStart();
+      if (hdFailed) screens.showNotice(strings.hdFailed);
       if (!held && !params.has('bench')) showHome();
       installTestHooks(view, loaded, {
         player: sim.player,

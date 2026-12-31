@@ -57,7 +57,10 @@ during the Walk-Test and recorded here when they change. Names follow [GLOSSARY.
   player keeps facing, walking and aiming the same way, so the Floating Joystick still works. It tips ±60°
   (*tune*), walls and the ground pull it in as ever, and the crosshair hides meanwhile. Letting go, firing,
   a Scope or first person swing it back in a fraction of a second. Third person only. A touch drag turns it
-  2.2 times as far as Look Drag, so one swipe looks behind.
+  4.8 times as far as Look Drag sideways (about 1° per dp: 170 dp looks behind, 340 dp goes all the way
+  round) and 2.8 times as far up and down (*tune*).
+- **Wake Lock.** The screen stays on while a walk or fight is played, and may dim again on Pause, the Game
+  Over Screen and the Home Lobby. Where the browser cannot, nothing is said.
 - **Button Layout.** "Customize buttons" in the Settings Screen: drag any button or the Minimap, set size
   (60–180 %) and opacity (20–100 %), hide all but Fire, or start from a 2, 3 or 4 finger grip. The editor
   panel drags out of the way. Kept on the phone.
@@ -211,14 +214,14 @@ The default look: the same town and game as Classic, lit and textured like a hig
 - **Loot and air.** A medkit, plate carrier or ammo crate turns and bobs where a Bot fell; the Shield Wall is
   a blast shield; an airstrike's fighter jet flies nose first; a UAV circles overhead while the UAV streak
   lasts.
-- **Playable Characters.** John (the default), Peter and Samuel, in woodland camouflage and plate carriers,
+- **Playable Characters.** John (the default), Peter, Samuel and DeDee, in woodland camouflage and plate carriers,
   holding the model of the Weapon in both hands: low ready, raised while aiming, kicking on each shot, across
   the chest while sprinting, crouched and prone. Standing, they breathe.
 - **Weapons.** The owner's models in first and third person, aimed down their own sights, the muzzle flash
   and tracers at the end of the barrel. The Mortar stands on the ground ahead of the figure, a little to its right. Heavy Bots carry
   the light machine gun, Marksmen the sniper rifle, Rushers the SMG, and riflemen a rifle by Bot Variant.
   Thrown Frags, Molotovs and Smokes tumble, the Molotov burning and the Smoke trailing.
-- **Character Select.** Three portrait cards at the bottom left of the Home Lobby; the chosen one stands in
+- **Character Select.** Four portrait cards at the bottom left of the Home Lobby; the chosen one stands in
   the lobby at once and is kept for next time.
 - **HD Bots.** Three looks, mixed evenly: brown camouflage with an olive helmet and a bamboo basket; green
   field camouflage with a patrol cap; dark emerald camouflage with a black helmet and mask. They aim when
