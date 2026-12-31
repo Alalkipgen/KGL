@@ -34,7 +34,11 @@ Type check, lint and unit tests; locally, `npm run check`.
   kills, Auto Fire, Scopes, Shield Wall, Enemy Airstrikes never near a Neutral Site, Bot paths.
 - Squad: the other three join, follow out of the camera's way and aim, fire on Bots they see and never on the
   player, draw some Bot fire, go DOWN, are revived by holding REVIVE, bleed out sooner on Hard and rejoin at
-  the next wave.
+  the next wave. Behind a wall they step out to find an angle and come back when the player moves off; badly
+  hurt, one falls back until it recovers; the one a story cannot lose stays close.
+- Health bar sight: smoke, a Shield Wall or a building hides a Bot.
+- HD Pack loading: an update opened offline keeps the kept manifest's build until online again, and a missing
+  optional model still starts without hashing.
 - Outpost: the garrison and alive caps of each Difficulty, the breach bringing reinforcements under the cap,
   the Capture Ring pausing while contested, winning, losing when the player dies, and the volley limit.
 - Rescue: the compound's ways walkable and its doorway open only once the cell is, OPEN CELL held within reach,
@@ -83,7 +87,8 @@ Type check, lint and unit tests; locally, `npm run check`.
 - Wave Survival: a battle starts, Bots arrive within budget, Fire spends ammunition, a Scope is chosen and
   Menu goes back. Button Layout: a button is dragged, a finger grip applied, and both survive a reload.
 - Squad: a battle starts with the other three; holding the Revive button, or E, brings a DOWN Squadmate back,
-  and the next battle after Menu starts with everyone on their feet.
+  and the next battle after Menu starts with everyone on their feet. A DOWN Squadmate behind the camera keeps
+  its REVIVE marker at the screen's edge. The Tactical Map hides the health bars while open.
 - Also: Tap to Start, budgets, the Look Probe line, Pixel Cap on a high-density screen, Back Guard, Esc,
   Credits Screen, the World Pack loading with every Spawn Point free, the error screen when a pack is
   missing, and the Bench Walk down to its result card.

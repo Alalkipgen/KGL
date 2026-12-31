@@ -26,7 +26,9 @@ const ktx2Trim: Plugin = {
 
 /**
  * Leaves out of GLTFLoader the extensions no game model uses, about 3 KB gzipped: the extra material kinds,
- * WebP and AVIF textures, lights and GPU instancing. check-build fails a build whose model needs one.
+ * WebP and AVIF textures, lights and GPU instancing. Unlit materials, which models use, always stay. The
+ * build fails if nothing matches, so a Three.js update cannot quietly bring them all back, and check-build
+ * fails a build whose model needs one left out.
  */
 const gltfTrim: Plugin = {
   name: 'kgl-gltf-trim',
@@ -34,8 +36,11 @@ const gltfTrim: Plugin = {
   transform(code, id) {
     if (!id.endsWith('/loaders/GLTFLoader.js')) return undefined;
     const unused =
-      /this\.register\( function \( parser \) \{\s*return new (?:GLTFMaterials\w+|GLTFTexture(?:WebP|AVIF)Extension|GLTFLightsExtension|GLTFMeshGpuInstancing)\( parser \);\s*\} \);/g;
-    return { code: code.replace(unused, ''), map: null };
+      /this\.register\( function \( parser \) \{\s*return new (?!GLTFMaterialsUnlitExtension\b)(?:GLTFMaterials\w+|GLTFTexture(?:WebP|AVIF)Extension|GLTFLightsExtension|GLTFMeshGpuInstancing)\( parser \);\s*\} \);/g;
+    let trimmed = 0;
+    const slim = code.replace(unused, () => (trimmed++, ''));
+    if (!trimmed) this.error('kgl-gltf-trim matched no extension registration in GLTFLoader.js');
+    return { code: slim, map: null };
   },
 };
 

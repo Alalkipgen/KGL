@@ -268,6 +268,42 @@ describe('HD Pack', () => {
     expect(disk.manifest().build).toBe('second');
   });
 
+  it('keeps the old build on an offline fallback after an update, and looks again once online', async () => {
+    const net = server({ ...files });
+    const disk = storage();
+    await createHdPack(BASE, net.get, disk.caches, 'first').load();
+    net.files['models/a.glb'] = 'soldier two';
+
+    net.state.online = false;
+    const offline = await createHdPack(BASE, net.get, disk.caches, 'second').load();
+    expect(text(await offline.read('models/a.glb'))).toBe('soldier');
+    expect(disk.manifest().build).toBe('first');
+
+    net.state.online = true;
+    const online = await createHdPack(BASE, net.get, disk.caches, 'second').load();
+    expect(text(await online.read('models/a.glb'))).toBe('soldier two');
+    expect(disk.manifest().build).toBe('second');
+  });
+
+  it('starts fast with an optional file missing, and fetches it when first read', async () => {
+    const path = 'models/characters/John.glb';
+    const net = server({ ...files, [path]: 'john' });
+    const disk = storage();
+    const missing = (async (input: string, init?: RequestInit) =>
+      String(input).endsWith(path) ? new Response('', { status: 404 }) : net.get(input, init)) as typeof fetch;
+    await createHdPack(BASE, missing, disk.caches).load();
+    net.asked.length = 0;
+    const hashed = vi.spyOn(crypto.subtle, 'digest');
+    const shares: number[] = [];
+    const loaded = await createHdPack(BASE, net.get, disk.caches).load((share) => shares.push(share));
+    expect(shares).toEqual([1]);
+    expect(hashed).not.toHaveBeenCalled();
+    expect(net.asked).toEqual(['manifest.json']);
+    expect(text(await loaded.read(path))).toBe('john');
+    expect(net.asked).toEqual(['manifest.json', path]);
+    hashed.mockRestore();
+  });
+
   it('checks every kept file again after HD 3D failed on them', async () => {
     const net = server(files);
     const disk = storage();

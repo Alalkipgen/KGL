@@ -425,7 +425,8 @@ export function createMixamoFigure(
       // Squadmates breathe and glance each to their own beat.
       const beat = (p.seed ?? 0) * 2.4;
       const breath = Math.sin(time * 1.7 + beat);
-      glancing = ease(glancing, p.idle ? 1 : 0, seconds || 1, 2);
+      // A frame of no time, say while paused, turns no heads.
+      if (seconds > 0) glancing = ease(glancing, p.idle ? 1 : 0, seconds, 2);
       const standing = 1 - prone;
       /** The knees give way first as the figure goes down. */
       const buckle = Math.sin(Math.PI * clamp(fall / 0.6));

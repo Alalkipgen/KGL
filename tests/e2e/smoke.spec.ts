@@ -528,6 +528,23 @@ test('the Squad comes along, and holding REVIVE brings a DOWN squadmate back', a
   expect(after.squad[1].down).toBe(false);
   expect(after.revives).toBe(2);
 
+  // A DOWN one behind the camera keeps its marker at the screen's edge toward it.
+  await page.evaluate(() => window.__kgl!.downMate(2, false));
+  const mate = (await battle(page)).squad[2];
+  let behind = false;
+  for (let k = 0; k < 8 && !behind; k++) {
+    const [x, z] = [mate.x + Math.cos((k / 4) * Math.PI) * 9, mate.z + Math.sin((k / 4) * Math.PI) * 9];
+    // Facing away from it, turned a little left, so it lies back and to the left.
+    await page.evaluate(([x, z, yaw]) => window.__kgl!.warp(x, z, yaw), [x, z, Math.atan2(mate.x - x, mate.z - z) + 0.7]);
+    behind = !(await player(page)).blocked;
+  }
+  expect(behind).toBe(true);
+  await step(page, 2);
+  const marker = page.locator('.hud-down:visible');
+  await expect(marker).toHaveCount(1);
+  const at = (await marker.boundingBox())!;
+  expect(at.x + at.width / 2).toBeLessThan(page.viewportSize()!.width * 0.15);
+
   // Back through the menu, the next battle starts with everyone on their feet.
   await page.evaluate(() => window.__kgl!.downMate(2, false));
   await page.getByRole('button', { name: 'Pause' }).tap();
@@ -556,6 +573,15 @@ test('the Tactical Map opens from the corner map, zooms, takes a pin and closes 
   const corner = page.getByRole('button', { name: 'Tactical Map' });
   const resume = page.getByRole('button', { name: 'Resume' });
   const zoom = async () => Number(await map.getAttribute('data-zoom'));
+  // The health bars over the Squad go while the map is open.
+  const bars = page.locator('.hud-hp:visible');
+  await expect(bars).not.toHaveCount(0);
+  await corner.tap();
+  await step(page, 1);
+  await expect(bars).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close map' }).tap();
+  await step(page, 1);
+  await expect(bars).not.toHaveCount(0);
   // A right click, which aims, does not open it from the corner map.
   await corner.click({ button: 'right' });
   await expect(map).toBeHidden();

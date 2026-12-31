@@ -142,21 +142,23 @@ export function createHdPack(
 
   /**
    * The kept manifest at once when this build checked it, with the network's looked at behind; else the
-   * network's, falling back to the kept one.
+   * network's, falling back to the kept one. `fresh` tells it came from the network just now.
    */
-  async function manifest(): Promise<HdManifest> {
+  async function newest(): Promise<{ listed: HdManifest; fresh: boolean }> {
     const held = await kept();
     if (held && held.build === build && !held.recheck) {
       void revalidate(held);
-      return held;
+      return { listed: held, fresh: false };
     }
     try {
-      return await latest();
+      return { listed: await latest(), fresh: true };
     } catch (error) {
       if (!held) throw error;
-      return held;
+      return { listed: held, fresh: false };
     }
   }
+
+  const manifest = async (): Promise<HdManifest> => (await newest()).listed;
 
   /** Whether every file `wanted` is in the cache, without reading any. */
   async function cached(wanted: readonly HdFile[]) {
@@ -207,14 +209,16 @@ export function createHdPack(
     /**
      * Every file of the pack, downloading what is missing; the manifest is kept last, so a half download is
      * never taken for a whole one. A whole download that the manifest still describes is not read or hashed
-     * until a file is asked for. `progress` runs from 0 to 1.
+     * until a file is asked for, and a missing optional one is fetched only then. A manifest kept because the
+     * network could not be reached keeps its build, so the next load looks again. `progress` runs from 0 to 1.
      */
     async load(progress?: (share: number) => void): Promise<HdFiles> {
-      const listed = await manifest();
+      const { listed, fresh } = await newest();
       const held = await kept();
-      if (held && !held.recheck && sameFiles(held, listed) && (await cached(listed.files))) {
+      const needed = listed.files.filter(({ path }) => !optional(path));
+      if (held && !held.recheck && sameFiles(held, listed) && (await cached(needed))) {
         for (const { path } of listed.files) verified.add(path);
-        if (held.build !== build) await keep(listed, { build });
+        if (fresh && held.build !== build) await keep(listed, { build });
         progress?.(1);
         return packOf(listed.files, new Map());
       }
@@ -253,7 +257,7 @@ export function createHdPack(
       const ended = await Promise.allSettled(Array.from({ length: CONCURRENT }, download));
       const broken = ended.find((result) => result.status === 'rejected');
       if (broken) throw broken.reason;
-      await keep(listed, { build });
+      await keep(listed, { build: fresh || !held ? build : held.build });
       for (const name of OLD_CACHES) await storage?.delete(name);
       return packOf(
         listed.files.filter(({ path }) => read.has(path)),

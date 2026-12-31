@@ -168,7 +168,7 @@ pull request. `tools/check-labels.py` blocks numbered work labels everywhere exc
 |---|---|
 | Wave Survival | The player and their Squad against waves of Bots |
 | Squad | The three Playable Characters the player did not pick, fighting beside them; no friendly fire |
-| Squadmate | One member of the Squad: it follows loosely off the player's flanks, takes cover and fights on its own |
+| Squadmate | One member of the Squad: it follows loosely off the player's flanks, takes cover, finds angles and falls back when hurt, all on its own |
 | DOWN | A Squadmate at no health, lying where it fell while its bleed-out timer runs |
 | REVIVE | Holding the Revive button, or E or F, for 3 s beside a DOWN Squadmate to put it back on its feet |
 | Difficulty | Easy, Normal or Hard: Bot count, health, damage, aim, reaction, speed, health regrowth and airstrikes |

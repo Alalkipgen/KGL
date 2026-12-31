@@ -1,4 +1,4 @@
-import { Box3, BufferGeometry, MeshStandardMaterial, Vector3, type Object3D } from 'three';
+import { Box3, BufferGeometry, MeshStandardMaterial, Quaternion, Vector3, type Object3D } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createMixamoFigure, skinOf } from '../../src/render/hd/mixamo.ts';
@@ -83,6 +83,23 @@ describe.each(['John', 'DeDee'])('Mixamo Rig with %s', (character) => {
     const before = where(made, 'Spine2');
     play(made, () => pose(), 55);
     expect(where(made, 'Spine2').distanceTo(before)).toBeGreaterThan(0.001);
+  });
+
+  it('turns its head no further on a frame of no time', () => {
+    const made = figure();
+    play(made, () => pose());
+    const head = made.root.getObjectByName('mixamorigHead')!;
+    const facing = () => {
+      made.root.updateMatrixWorld(true);
+      return head.getWorldQuaternion(new Quaternion());
+    };
+    made.update(pose(), 0);
+    const before = facing();
+    made.update(pose({ idle: true }), 0);
+    expect(facing().angleTo(before)).toBeLessThan(1e-3);
+    // Given time, an idle mate does look about.
+    play(made, () => pose({ idle: true }), 30);
+    expect(facing().angleTo(before)).toBeGreaterThan(0.05);
   });
 
   it('strides while walking', () => {
