@@ -875,3 +875,30 @@ describe('Holstered Weapon', () => {
     expect(combat.state.holstered).toBe(false);
   });
 });
+
+describe('what the health bars see', () => {
+  const screens: [string, (combat: ReturnType<typeof fight>['combat']) => unknown][] = [
+    [
+      'smoke',
+      (combat) =>
+        Object.assign(combat.zones[0], { kind: 'smoke', active: true, x: 10, z: 0, radius: 3, life: 9, span: 9 }),
+    ],
+    [
+      'a Shield Wall',
+      (combat) => Object.assign(combat.walls[0], { active: true, ax: 10, az: -2, bx: 10, bz: 2, life: 9, health: 100 }),
+    ],
+  ];
+
+  it.each(screens)('does not look through %s', (_, put) => {
+    const { combat } = fight();
+    const bot = stand(combat, 20);
+    expect(combat.seen(0, EYE_HEIGHT, 0, bot)).toBe(true);
+    put(combat);
+    expect(combat.seen(0, EYE_HEIGHT, 0, bot)).toBe(false);
+  });
+
+  it('does not look through a building', () => {
+    const { combat } = fight(town([], [footprint(box(8, -3, 12, 3))]));
+    expect(combat.seen(0, EYE_HEIGHT, 0, stand(combat, 20))).toBe(false);
+  });
+});

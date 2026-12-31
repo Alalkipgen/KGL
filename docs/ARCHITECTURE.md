@@ -142,6 +142,7 @@ it. Classic draws all of it as one mesh of boxes (`render/cover-shapes.ts`); HD 
 pickups), so a step allocates nothing and runs in Node; a seeded random makes a fight replayable in tests.
 `src/sim/nav.ts` gives every Road Graph node its distance to the player (Dijkstra, every 0.5 s). Sight and
 shots use `WorldQuery.raycast`; smoke and Shield Walls also block them, and a Bot checks again as it fires.
+The health bars ask `combat.seen`, which all three block.
 The frame hands each combat event to the HUD and Game Sound once, and empties the list even when one fails.
 
 Bots are spread over the streets rather than sent at the player:
@@ -167,7 +168,10 @@ alone: shots and movement keep the player's facing.
 The Squad (`sim/squad.ts`) is three places in the same plain data, stepped by Combat, filled by
 `start(difficulty, { squad, around, onBledOut, mission })` or later `addSquadmate`. Each Squadmate holds a formation
 place off the player's flanks, clear of the strip between the camera and the aim, rounds walls by road, takes
-low cover and fires bursts on Bots it sees, never on the player. Bots fight whichever of the player and the
+low cover and fires bursts on Bots it sees, never on the player. With no target and a Bot within 35 m of the
+player it tries a fixed set of spots beside the player, a mate at a time, and walks straight to one with a line
+on it, tethered to the player; under 45 health it hides close to the player until back to 70. The Squadmate a
+story cannot lose (`limit`) never goes looking. Bots fight whichever of the player and the
 Squad is nearer, every third one leaning to the Squad. A Squadmate at no health is DOWN: holding REVIVE within
 2.8 m for 3 s brings it back, and `onBledOut` hears of one that bleeds out. Squad events carry their own
 sounds, feed lines and tracers. Friendly blasts never hurt the Squad; Enemy Airstrikes do.
@@ -300,9 +304,10 @@ phone cannot draw float render targets, the game says so and stays Classic. Chan
 reloads the page.
 
 The manifest kept with a whole download is taken at once when the same build checked it, and the network's is
-looked at behind; after an app update it is fetched first. While every listed file is in the cache and the
-list is unchanged, nothing is read or hashed up front; a file missing or cut short is fetched again as it is
-read. A newer manifest, or a failed start of HD 3D, makes the next load check every file.
+looked at behind; after an app update it is fetched first. Offline, the kept one stands but keeps its old
+build, so the next online start fetches the new list. While every required file is in the cache and the list is
+unchanged, nothing is read or hashed up front; a missing optional model, or a file cut short, is fetched as it
+is read. A newer manifest, or a failed start of HD 3D, makes the next load check every file.
 
 On the Home Lobby's idle frames HD 3D makes the Bots' posing figures ahead and sorts the shadow casters round
 the start points, one of each a frame; the starting Weapons are read and uploaded at startup.

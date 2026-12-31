@@ -4,7 +4,7 @@
  * is in reach. By a story's cell door, the same button holds OPEN CELL.
  */
 import { CHARACTERS } from '../render/characters';
-import type { ScreenPoint } from '../render/view';
+import type { ScreenPoint, View } from '../render/view';
 import { EVENT, type CombatEvent } from '../sim/events';
 import { MATE_HEALTH, MAX_SQUAD, REVIVE_SECONDS, type Mate } from '../sim/squad';
 import { el, placer } from './dom';
@@ -12,6 +12,8 @@ import { strings } from './strings';
 
 /** Where a REVIVE marker may sit, in percent of the screen, so it stays seen when its mate is not. */
 const EDGE = { left: 6, right: 94, top: 18, bottom: 72 };
+/** A mate behind within this many radians of straight back is marked at the bottom. */
+const BACK = 0.3;
 
 export const nameOf = (mate: Mate) => CHARACTERS.find((c) => c.id === mate.id)!.name;
 const clamp = (value: number, least: number, most: number) => Math.min(most, Math.max(least, value));
@@ -19,9 +21,10 @@ const clamp = (value: number, least: number, most: number) => Math.min(most, Mat
 export interface SquadHudControls {
   addRevive: (button: HTMLElement) => void;
   project: (x: number, y: number, z: number, out: ScreenPoint) => ScreenPoint;
+  aim: View['aim'];
 }
 
-export function createSquadHud({ addRevive, project }: SquadHudControls) {
+export function createSquadHud({ addRevive, project, aim }: SquadHudControls) {
   const chips = Array.from({ length: MAX_SQUAD }, () => {
     const name = el('b');
     const state = el('small');
@@ -43,6 +46,23 @@ export function createSquadHud({ addRevive, project }: SquadHudControls) {
   button.hidden = true;
   addRevive(button);
   const point: ScreenPoint = { x: 0, y: 0, behind: false };
+  const look = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 };
+
+  /**
+   * Puts a marker over `mate`, or at the screen's edge toward it: a mate behind the camera at the side to
+   * turn to, sliding to the bottom as it nears straight back.
+   */
+  function mark(mate: Mate, place: (x: number, y: number) => void) {
+    project(mate.x, 0.9, mate.z, point);
+    if (!point.behind) return place(clamp(point.x, EDGE.left, EDGE.right), clamp(point.y, EDGE.top, EDGE.bottom));
+    aim(look);
+    const tx = mate.x - look.x;
+    const tz = mate.z - look.z;
+    // Right of straight ahead is positive, as for the objective's arrow.
+    const bearing = Math.atan2(tz * look.dx - tx * look.dz, tx * look.dx + tz * look.dz);
+    if (Math.PI - Math.abs(bearing) < BACK) return place(50, EDGE.bottom);
+    place(bearing < 0 ? EDGE.left : EDGE.right, clamp(50 - Math.cos(bearing) * 32, EDGE.top, EDGE.bottom));
+  }
 
   /** Writes text only when it changes, so a quiet frame costs no layout. */
   const write = (node: HTMLElement, value: string) => {
@@ -70,8 +90,11 @@ export function createSquadHud({ addRevive, project }: SquadHudControls) {
       const said = news[e.type];
       return said && mates[e.value] ? `${nameOf(mates[e.value])} ${said}` : undefined;
     },
-    /** `lock` is how far the cell is opened while by its door, 0 to 1, or -1 away from it. */
-    update(mates: readonly Mate[], revivable: number, lock = -1) {
+    /**
+     * `lock` is how far the cell is opened while by its door, 0 to 1, or -1 away from it; `covered` while the
+     * Tactical Map is up, when no marker shows.
+     */
+    update(mates: readonly Mate[], revivable: number, lock = -1, covered = false) {
       let shown = false;
       for (let i = 0; i < MAX_SQUAD; i++) {
         const mate = mates[i];
@@ -79,7 +102,7 @@ export function createSquadHud({ addRevive, project }: SquadHudControls) {
         const { marker, title, count, place } = markers[i];
         chip.hidden = !mate.active;
         const down = mate.active && mate.down && !mate.lost;
-        if (!down) marker.hidden = true;
+        marker.hidden = !down || covered;
         if (!mate.active) continue;
         shown = true;
         const left = Math.ceil(mate.bleed);
@@ -94,9 +117,7 @@ export function createSquadHud({ addRevive, project }: SquadHudControls) {
         write(title, vital ? `${strings.revive.toUpperCase()} ${nameOf(mate)}` : strings.revive.toUpperCase());
         marker.classList.toggle('urgent', vital);
         write(count, `${left}s`);
-        project(mate.x, 0.9, mate.z, point);
-        marker.hidden = point.behind;
-        place(clamp(point.x, EDGE.left, EDGE.right), clamp(point.y, EDGE.top, EDGE.bottom));
+        if (!covered) mark(mate, place);
       }
       list.hidden = !shown;
       const mate = mates[revivable];

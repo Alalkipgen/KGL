@@ -614,6 +614,9 @@ export function createCombat(
   const sees = (x: number, y: number, z: number, bot: Bot) =>
     !query.raycast(x, y, z, bot.x - x, CHEST - y, bot.z - z, Math.hypot(bot.x - x, CHEST - y, bot.z - z));
 
+  /** Whether `bot` is in clear sight of (x, y, z): no building or trunk, smoke or Shield Wall between. */
+  const clearly = (x: number, y: number, z: number, bot: Bot) => sees(x, y, z, bot) && !screened(x, z, bot.x, bot.z);
+
   /**
    * The visible Bot nearest the crosshair inside `cone`, or −1. In third person the camera must see it
    * and the gun must have a way past nearby cover.
@@ -1789,8 +1792,8 @@ export function createCombat(
     events,
     botsLeft,
     squad: squad.mates,
-    /** Whether no building hides `bot` from (x, y, z). */
-    seen: sees,
+    /** Whether nothing hides `bot` from (x, y, z): no building, trunk, smoke or Shield Wall. */
+    seen: clearly,
     /** The health `bot` started with. */
     fullHealth: (bot: Bot) => level.health * BOT_KINDS[bot.kind].health,
     /** The story being fought, or null in the waves. */

@@ -1,6 +1,7 @@
 /**
  * Health bars over heads: the Squad's in green with their names, and enemies' in red, never through a wall,
- * for those close by or already hit. Placed by transforms alone, so a frame costs no layout.
+ * smoke or Shield Wall, for those close by or already hit. Placed by transforms alone, so a frame costs no
+ * layout.
  */
 import type { ScreenPoint, View } from '../render/view';
 import { MAX_BOTS, type Combat } from '../sim/combat';
@@ -10,14 +11,16 @@ import { el, placer } from './dom';
 import { nameOf } from './squad-hud';
 
 /** Enemies this close to the player, metres, show their health before they are hit. */
-const CLOSE = 35;
+const CLOSE = 22;
+/** Percent of the screen a bar may sit in, clear of its edges, the status lines and the buttons. */
+const BOUNDS = { left: 4, right: 96, top: 10, bottom: 92 };
 /** Seconds between looks for which enemies are in sight. */
 const LOOK_EVERY = 0.1;
 /** Metres over the ground a bar floats, over one standing and one crouched. */
 const HEAD = 2.05;
 const LOW = 1.6;
 
-/** One pooled bar; `draw` puts it at a projected point, or hides it for one behind or off the screen. */
+/** One pooled bar; `draw` puts it at a projected point, or hides it for one behind or near the edges. */
 function createBar(kind: string) {
   const name = el('b');
   const fill = el('i');
@@ -32,7 +35,7 @@ function createBar(kind: string) {
       if (!node.hidden) node.hidden = true;
     },
     draw({ x, y, behind }: ScreenPoint, share: number) {
-      if (behind || x < 0 || x > 100 || y < 0 || y > 100) return this.hide();
+      if (behind || x < BOUNDS.left || x > BOUNDS.right || y < BOUNDS.top || y > BOUNDS.bottom) return this.hide();
       place(x, y);
       const scale = `scaleX(${Math.max(0, share).toFixed(2)})`;
       if (scale !== scaled) fill.style.transform = scaled = scale;
@@ -44,7 +47,8 @@ function createBar(kind: string) {
 export function createOverheadBars({ project, aim }: { project: View['project']; aim: View['aim'] }) {
   const allies = Array.from({ length: MAX_SQUAD }, () => createBar('ally'));
   const enemies = Array.from({ length: MAX_BOTS }, () => createBar('enemy'));
-  const element = el('div', { class: 'hud-overhead' }, ...[...allies, ...enemies].map((b) => b.node));
+  const bars = [...allies, ...enemies];
+  const element = el('div', { class: 'hud-overhead' }, ...bars.map((b) => b.node));
   /** Which enemies get a bar, decided every LOOK_EVERY. */
   const shown = new Array<boolean>(MAX_BOTS).fill(false);
   const point: ScreenPoint = { x: 0, y: 0, behind: false };
@@ -57,6 +61,8 @@ export function createOverheadBars({ project, aim }: { project: View['project'];
       shown[i] =
         bot.alive &&
         (bot.health < combat.fullHealth(bot) || Math.hypot(bot.x - player.x, bot.z - player.z) <= CLOSE) &&
+        // Behind the camera no bar shows, so nothing is cast for it.
+        (bot.x - eye.x) * eye.dx + (bot.z - eye.z) * eye.dz > 0 &&
         combat.seen(eye.x, eye.y, eye.z, bot);
     });
   }
@@ -64,7 +70,7 @@ export function createOverheadBars({ project, aim }: { project: View['project'];
   return {
     element,
     hide() {
-      for (const bar of [...allies, ...enemies]) bar.hide();
+      for (const bar of bars) bar.hide();
       shown.fill(false);
       lookIn = 0;
     },

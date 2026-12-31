@@ -16,9 +16,9 @@ import type { Point } from '../../src/geo/projection.ts';
 import { buildRoadGraph, markBlocked, roadWays } from '../../tools/map-builder/roads.ts';
 import { box, footprint, osmWay, worldOf } from './support.ts';
 
-/** A straight road 400 m long through the origin, East to West, with nothing in the way. */
-function town() {
-  const { query } = worldOf([footprint(box(-5, 40, 5, 50))]);
+/** A straight road 400 m long through the origin, East to West, with nothing in the way unless `built`. */
+function town(built: ReturnType<typeof footprint>[] = []) {
+  const { query } = worldOf([footprint(box(-5, 40, 5, 50)), ...built]);
   const points: Point[] = [
     [-200, 0],
     [200, 0],
@@ -43,8 +43,9 @@ function fight(
   squad: readonly OperatorId[] = squadFor('john'),
   difficulty: Difficulty = 'easy',
   onBledOut?: (id: OperatorId) => void,
+  built?: Parameters<typeof town>[0],
 ) {
-  const world = town();
+  const world = town(built);
   const combat = createCombat(world, world.query, seeded(1));
   const intent = createIntent();
   const sim = createSim(world.query, { x: 0, z: 0, yaw: -Math.PI / 2 }, (frame, dt) => {
@@ -110,6 +111,76 @@ describe('the Squad', () => {
       expect(away(mate, sim.player)).toBeLessThan(10);
       expect(Math.abs(mate.z - sim.player.z)).toBeGreaterThan(1.2);
     }
+  });
+
+  /**
+   * The player behind a short wall to the East, every squadmate's view cut by it, and a Bot standing round it
+   * 20 m off, holding its fire.
+   */
+  function pinned() {
+    const scene = fight(squadFor('john'), 'easy', undefined, [footprint(box(2, -5, 3, 5))]);
+    const enemy = bot(scene.combat, 20, 0, 1e6);
+    // Keep it standing there, however it is shot.
+    const run = (seconds: number) => {
+      for (let t = 0; t < seconds; t += 0.1) {
+        Object.assign(enemy, { x: 20, z: 0, cooldown: 99, pause: 99 });
+        scene.run(0.1);
+      }
+    };
+    return { ...scene, enemy, run };
+  }
+
+  it('steps a few metres out to find an angle round the wall, and holds it while tethered', () => {
+    const { sim, run, active, enemy, combat } = pinned();
+    run(5);
+    const flankers = active().filter((mate) => mate.flanking > 0);
+    expect(flankers.length).toBeGreaterThanOrEqual(2);
+    for (const mate of flankers) {
+      expect(away(mate, sim.player)).toBeLessThan(10);
+      // Out past the end of the wall, to one side, never across the aim.
+      expect(Math.abs(mate.z - sim.player.z)).toBeGreaterThan(5);
+      expect(mate.target).toBe(0);
+    }
+    expect(away(flankers[0], flankers[1])).toBeGreaterThan(2);
+    expect(enemy.health).toBeLessThan(1e6);
+    // The player moves off; nobody stays out there.
+    sim.player.x = -15;
+    run(0.1);
+    expect(combat.squad.every((mate) => mate.flanking === 0)).toBe(true);
+    run(6);
+    for (const mate of active()) expect(away(mate, sim.player)).toBeLessThan(10);
+  });
+
+  it('falls back toward the player when badly hurt, until it recovers', () => {
+    const { sim, run, active, combat } = pinned();
+    run(5);
+    const mate = active().find((m) => m.flanking > 0)!;
+    const i = combat.squad.indexOf(mate);
+    const out = away(mate, sim.player);
+    combat.damageSquadmate(i, MATE_HEALTH - 40);
+    run(2);
+    expect(mate).toMatchObject({ retreating: true, flanking: 0 });
+    expect(away(mate, sim.player)).toBeLessThan(out - 2);
+    expect(mate.crouched).toBe(true);
+    mate.health = 69;
+    run(0.1);
+    expect(mate.retreating).toBe(true);
+    mate.health = 71;
+    run(0.1);
+    expect(mate.retreating).toBe(false);
+  });
+
+  it('keeps the one a story cannot lose close, never sent looking for an angle', () => {
+    const { sim, run, combat } = pinned();
+    combat.squad[0].limit = 15;
+    let furthest = 0;
+    for (let t = 0; t < 50; t++) {
+      run(0.1);
+      expect(combat.squad[0].flanking).toBe(0);
+      furthest = Math.max(furthest, away(combat.squad[0], sim.player));
+    }
+    expect(furthest).toBeLessThan(5);
+    expect(combat.squad.slice(1).some((mate) => mate.flanking > 0)).toBe(true);
   });
 
   it.each([

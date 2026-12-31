@@ -40,8 +40,8 @@ export interface TestHooks {
     nearest: { turn: number; away: number } | null;
     /** The camera is behind the player. */
     third: boolean;
-    /** The Squad, and how far each is from the player. */
-    squad: { id: string; health: number; down: boolean; lost: boolean; away: number }[];
+    /** The Squad, where each is and how far from the player. */
+    squad: { id: string; health: number; down: boolean; lost: boolean; x: number; z: number; away: number }[];
     revives: number;
     /** The story being fought, or null in the waves. */
     mission: { phase: string; progress: number } | null;
@@ -138,7 +138,15 @@ export function installTestHooks(
         third: state.third,
         squad: combat.squad
           .filter((mate) => mate.active)
-          .map(({ id, health, down, lost, x: mx, z: mz }) => ({ id, health, down, lost, away: Math.hypot(mx - x, mz - z) })),
+          .map(({ id, health, down, lost, x: mx, z: mz }) => ({
+            id,
+            health,
+            down,
+            lost,
+            x: mx,
+            z: mz,
+            away: Math.hypot(mx - x, mz - z),
+          })),
         revives: state.revives,
         mission: combat.mission && { phase: combat.mission.phase, progress: combat.mission.progress },
       };

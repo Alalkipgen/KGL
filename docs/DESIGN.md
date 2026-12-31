@@ -157,11 +157,14 @@ or Credits is open, the page is hidden or the graphics context is lost. The Load
   whoever hit, and an Enemy Airstrike warning with red rings on the ground.
 - **Squad.** A chip per Squadmate under the wave and score: name, health bar and, while DOWN, the seconds
   left, or OUT once it bled out. A pulsing REVIVE marker with the countdown floats over each DOWN one, kept at
-  the screen's edge when it is off to a side or above, and hidden when it is behind the camera. Squadmates show
+  the screen's edge when it is off to a side or above. For one behind the camera it waits at the side to turn
+  to, sliding to the bottom when nearly straight back, and it hides under the Tactical Map. Squadmates show
   on the Minimap. In the Rescue, DeDee's marker is larger and reads REVIVE DeDee. The Offline Ready badge is
   the Bench Walk's alone; play is kept clear of it.
 - **Health bars.** A green bar with its name floats over each Squadmate standing in view, and a red bar over
-  each enemy in sight within 35 m, or farther once hit; never through a wall.
+  each enemy in clear sight within 22 m (*tune*), or farther once hit; never through a wall, trunk, smoke or
+  Shield Wall. Bars keep clear of the screen's edges, and hide under the Tactical Map, through a Scope and
+  once the fight is over.
 - **Tactical Map** (fights only). A tap on the Minimap, or M, puts the whole town over the middle of the
   screen, north up, drawn from the Ground Raster. Pinch or the wheel zooms (up to 2.5 px per metre), a drag
   pans, + and − step, Center comes back to the player at four times the whole-town view (*tune*). Named places:
@@ -177,6 +180,21 @@ or Credits is open, the page is hidden or the graphics context is lost. The Load
   Out of view it becomes an arrow round the middle of the screen pointing the way, up or down for a spot above
   or below the view. It fades over the crosshair and hides through a Scope, within 2.5 m, under the Tactical
   Map, on Pause and at the end.
+
+## Squad
+
+Squadmates need no orders; every number here is *tune*.
+
+- **Formation.** Loose places off the player's flanks, clear of the strip between the camera and the aim, low
+  cover when fighting, and bursts on Bots in sight.
+- **Angles.** With no Bot in sight and one within 35 m of the player, a Squadmate steps 3.5–7.5 m out to a side,
+  past a corner or wall end, for a clear line on it, favouring cover and keeping 2 m from the others. It holds
+  the angle while it has a target, and comes back once the spot is over 10 m from the player, or itself over
+  12 m, or the player aims past it, or a Shield Wall cuts the way.
+- **Low health.** Under 45 it falls back close to the player, out of the nearest Bot's sight where it can,
+  crouches when still and fires only on what it sees from there, until it is back to 70.
+- **Escort.** DeDee in the Rescue never goes looking for angles: she stays in formation and shoots what she
+  sees.
 
 ## Outpost
 

@@ -234,7 +234,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions) {
     'lobby-icon',
     ICON.fullscreen,
     strings.fullscreen,
-    () => void (document.fullscreenElement ? document.exitFullscreen() : enterFullscreen()),
+    // Leaving can be refused, say once the page is already out of full screen.
+    () => void (document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : enterFullscreen()),
   );
   const showFullscreen = () => {
     const on = !!document.fullscreenElement;

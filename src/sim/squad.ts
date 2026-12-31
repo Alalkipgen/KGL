@@ -1,10 +1,12 @@
 /**
  * The Squad: the Playable Characters the player did not pick, fighting beside them in Wave Survival.
  * Squadmates hold a loose formation off the player's flanks, out of the camera's way and the line of fire,
- * take low cover, fire on Bots they see and never on the player. At no health one is DOWN until the player
- * holds REVIVE beside it, or it bleeds out.
+ * take low cover, fire on Bots they see and never on the player. With none in sight and an enemy near, they
+ * step out a few metres to find an angle on it; hurt, they fall back behind cover until they recover. At no
+ * health one is DOWN until the player holds REVIVE beside it, or it bleeds out. The one a story cannot lose
+ * stays close and never goes looking.
  */
-import { distanceToSegment } from '../geo/segments';
+import { distanceToSegment, segmentsCross } from '../geo/segments';
 import type { WorldQuery } from '../world/world-query';
 import type { Bot, Wall } from './combat';
 import { EVENT, type CombatEvents } from './events';
@@ -43,6 +45,32 @@ const REGEN = { after: 5, rate: 6 };
 const LEASH = 45;
 /** The player's last steps, kept for squadmates to follow round walls: how many, and metres apart. */
 const TRAIL = { steps: 40, every: 1.2 };
+/** Within this of the player a Bot is worth finding a line on. */
+const THREAT = 35;
+/**
+ * Spots tried for an angle round cover, metres to either side of the line from the player to the threat and
+ * along it: all within a few metres of the player.
+ */
+const FLANKS = [
+  { side: 3.5, ahead: 0 },
+  { side: 5, ahead: 0 },
+  { side: 4, ahead: 2.5 },
+  { side: 6.5, ahead: 1 },
+  { side: 7.4, ahead: -0.5 },
+  { side: 4.5, ahead: -2.5 },
+  { side: 5.5, ahead: 4 },
+] as const;
+/** A flanker's spot further than `spot` from the player, or itself further than `self`, is given up. */
+const TETHER = { spot: 10, self: 12 };
+/** Metres of extra walk that cover at a spot is worth. */
+const COVER_WORTH = 3;
+/** Metres a spot keeps from the other squadmates. */
+const APART = 2;
+/** Seconds between looks for an angle or a hiding place, and the least an angle is held. */
+const PROBE = 0.9;
+const HOLD = 5;
+/** Health a squadmate falls back at, and what it needs to come forward again. */
+const RETREAT = { at: 45, until: 70 };
 
 export interface Mate {
   id: OperatorId;
@@ -83,6 +111,15 @@ export interface Mate {
   lastZ: number;
   /** Metres walked, for the leg swing. */
   stride: number;
+  /** Hurt, it falls back until recovered. */
+  retreating: boolean;
+  /** Seconds left of an angle it holds at (flankX, flankZ), on the Bot `threat`. */
+  flanking: number;
+  flankX: number;
+  flankZ: number;
+  threat: number;
+  /** Seconds until it looks for an angle or a hiding place again. */
+  probe: number;
   /** Seconds of bleed-out of its own, or 0 for the difficulty's. */
   limit: number;
   /** Points to walk before falling into formation, and the one it heads for. */
@@ -97,7 +134,7 @@ const blank = (id: OperatorId): Mate => ({
   id, active: false, x: 0, z: 0, yaw: 0, health: MATE_HEALTH, down: false, bleed: 0, lost: false, revive: 0,
   crouched: false, target: -1, seen: 0, cooldown: 0, calm: 0, burst: 0, flash: 0, look: 0, moving: false,
   node: -1, covered: false, coverX: 0, coverZ: 0, covering: 0, since: 0, lastX: 0, lastZ: 0, stride: 0,
-  limit: 0, way: [], leg: 0,
+  retreating: false, flanking: 0, flankX: 0, flankZ: 0, threat: -1, probe: 0, limit: 0, way: [], leg: 0,
 });
 
 /** `id` held captive at `at`: a crouched figure that nothing moves or harms. */
@@ -136,6 +173,9 @@ export function createSquad(deps: SquadDeps) {
   let bleedFor = BLEED_SECONDS.normal;
   let bledOut: ((id: OperatorId) => void) | undefined;
   const spot = { x: 0, z: 0 };
+  /** The Bots nearest to being a threat to the player, best first, and how each ranks. */
+  const foes = new Int32Array(3);
+  const foeRanks = new Float64Array(3);
   /** The player's trail, a ring of `crumbs` steps ending before `head`; empty when not `trailing`. */
   const trail = Array.from({ length: TRAIL.steps }, () => ({ x: 0, z: 0 }));
   let head = 0;
@@ -159,12 +199,13 @@ export function createSquad(deps: SquadDeps) {
     }
   }
 
-  /** The formation place `i` in `spot`, pulled in where a wall is in the way. */
-  function slot(i: number, player: Actor) {
+  /** The formation place `i` in `spot`, pulled in where a wall is in the way, or when `tight`. */
+  function slot(i: number, player: Actor, tight = false) {
     const [right, ahead] = SLOTS[i];
     const fx = -Math.sin(formation);
     const fz = -Math.cos(formation);
-    for (const pull of PULLS) {
+    for (let k = tight ? 1 : 0; k < PULLS.length; k++) {
+      const pull = PULLS[k];
       const dx = (-fz * right + fx * ahead) * pull;
       const dz = (fx * right + fz * ahead) * pull;
       spot.x = player.x + dx;
@@ -184,7 +225,7 @@ export function createSquad(deps: SquadDeps) {
     mate.yaw = player.yaw;
     mate.node = -1;
     mate.covered = mate.moving = false;
-    mate.covering = mate.since = 0;
+    mate.covering = mate.since = mate.flanking = 0;
     mate.leg = mate.way.length;
   }
 
@@ -192,6 +233,8 @@ export function createSquad(deps: SquadDeps) {
   function join(i: number, id: OperatorId, player: Actor) {
     Object.assign(mates[i], blank(id));
     mates[i].active = true;
+    // Each looks about at its own moment.
+    mates[i].probe = i * 0.3;
     place(i, player);
   }
 
@@ -206,12 +249,14 @@ export function createSquad(deps: SquadDeps) {
   function pick(mate: Mate) {
     let best = -1;
     let score = Infinity;
+    // Falling back, it looks no further than it can while keeping low.
+    const eye = mate.retreating && !mate.moving ? CROUCH_EYE : 1.55;
     for (let k = 0; k < bots.length; k++) {
       const bot = bots[k];
       if (!bot.alive) continue;
       const away = Math.hypot(bot.x - mate.x, bot.z - mate.z);
       const rank = away - (bot.visible ? 10 : 0) - (k === mate.target ? 4 : 0);
-      if (away > ENGAGE || rank >= score || !sees(mate.x, 1.55, mate.z, bot)) continue;
+      if (away > ENGAGE || rank >= score || !sees(mate.x, eye, mate.z, bot)) continue;
       best = k;
       score = rank;
     }
@@ -230,7 +275,8 @@ export function createSquad(deps: SquadDeps) {
     mate.covered = low(mate.x, mate.z, bot);
     mate.coverX = mate.x;
     mate.coverZ = mate.z;
-    if (mate.covered) return;
+    // At an angle it chose, it stays put.
+    if (mate.covered || mate.flanking > 0) return;
     const at = slot(i, player);
     for (let k = 0; k < 8; k++) {
       const x = mate.x + Math.cos((k / 4) * Math.PI) * 2;
@@ -244,27 +290,187 @@ export function createSquad(deps: SquadDeps) {
     }
   }
 
+  /** The living Bots within reach of the player, those alert or seeing first, into `foes`; how many. */
+  function threats(player: Actor) {
+    let count = 0;
+    for (let k = 0; k < bots.length; k++) {
+      const bot = bots[k];
+      if (!bot.alive) continue;
+      const away = Math.hypot(bot.x - player.x, bot.z - player.z);
+      if (away > THREAT) continue;
+      const rank = away - (bot.visible ? 10 : 0) - (bot.mode === 'alert' ? 5 : 0);
+      let at = count;
+      while (at > 0 && rank < foeRanks[at - 1]) at--;
+      if (at === foes.length) continue;
+      if (count < foes.length) count++;
+      for (let j = count - 1; j > at; j--) {
+        foes[j] = foes[j - 1];
+        foeRanks[j] = foeRanks[j - 1];
+      }
+      foes[at] = k;
+      foeRanks[at] = rank;
+    }
+    return count;
+  }
+
+  /** Whether (x, z) lies in the strip kept clear for the camera and the aim, out to `reach` ahead. */
+  function inStrip(player: Actor, x: number, z: number, reach = CLEAR.ahead) {
+    const fx = -Math.sin(player.yaw);
+    const fz = -Math.cos(player.yaw);
+    const ahead = (x - player.x) * fx + (z - player.z) * fz;
+    const side = (z - player.z) * fx - (x - player.x) * fz;
+    return Math.abs(side) < CLEAR.side && ahead > -CLEAR.behind && ahead < reach;
+  }
+
+  /** Whether walking straight from (ax, az) to (bx, bz) crosses that strip. */
+  function cutsStrip(player: Actor, ax: number, az: number, bx: number, bz: number) {
+    const fx = -Math.sin(player.yaw);
+    const fz = -Math.cos(player.yaw);
+    const from = (az - player.z) * fx - (ax - player.x) * fz;
+    const to = (bz - player.z) * fx - (bx - player.x) * fz;
+    if (from * to >= 0) return false;
+    const t = from / (from - to);
+    const ahead = (ax + (bx - ax) * t - player.x) * fx + (az + (bz - az) * t - player.z) * fz;
+    return ahead > -CLEAR.behind && ahead < CLEAR.ahead;
+  }
+
+  /** Whether an active Shield Wall stands across the way from (ax, az) to (bx, bz), or right at its end. */
+  function walled(ax: number, az: number, bx: number, bz: number) {
+    for (let k = 0; k < walls.length; k++) {
+      const w = walls[k];
+      if (!w.active) continue;
+      if (segmentsCross(ax, az, bx, bz, w.ax, w.az, w.bx, w.bz)) return true;
+      if (distanceToSegment(bx, bz, w.ax, w.az, w.bx, w.bz) < RADIUS + 0.2) return true;
+    }
+    return false;
+  }
+
+  /** Whether `mate` can walk straight to an angle at (x, z), clear of walls, the aim and the others. */
+  function open(mate: Mate, i: number, player: Actor, x: number, z: number) {
+    if (query.isBlocked(x, z, RADIUS) || query.barred(mate.x, mate.z, x, z)) return false;
+    if (inStrip(player, x, z, TETHER.spot) || cutsStrip(player, mate.x, mate.z, x, z)) return false;
+    if (walled(mate.x, mate.z, x, z)) return false;
+    for (let k = 0; k < MAX_SQUAD; k++) {
+      const other = mates[k];
+      if (k === i || !standing(other)) continue;
+      if (Math.hypot(x - other.x, z - other.z) < APART) return false;
+      if (other.flanking > 0 && Math.hypot(x - other.flankX, z - other.flankZ) < APART) return false;
+    }
+    return true;
+  }
+
+  /** Cover at (x, z): low cover, or the edge of a wall to step back behind towards the player. */
+  function sheltered(x: number, z: number, player: Actor, bot: Bot) {
+    if (low(x, z, bot)) return true;
+    const back = Math.hypot(player.x - x, player.z - z) || 1;
+    return !sees(x + (player.x - x) / back, 1.55, z + (player.z - z) / back, bot);
+  }
+
+  /** Looks round the player for a spot with a line on a threat, the nearest and best covered. */
+  function seekAngle(mate: Mate, i: number, player: Actor) {
+    const count = threats(player);
+    if (!count) return;
+    const first = bots[foes[0]];
+    const far = Math.hypot(first.x - player.x, first.z - player.z) || 1;
+    const ux = (first.x - player.x) / far;
+    const uz = (first.z - player.z) / far;
+    let best = Infinity;
+    for (let k = 0; k < FLANKS.length * 2; k++) {
+      const { side, ahead } = FLANKS[k >> 1];
+      const right = k & 1 ? -side : side;
+      const x = player.x + ux * ahead - uz * right;
+      const z = player.z + uz * ahead + ux * right;
+      const walk = Math.hypot(x - mate.x, z - mate.z) + Math.max(0, ahead);
+      if (walk - COVER_WORTH >= best || !open(mate, i, player, x, z)) continue;
+      for (let t = 0; t < count; t++) {
+        const bot = bots[foes[t]];
+        if (Math.hypot(bot.x - x, bot.z - z) > ENGAGE || !sees(x, 1.55, z, bot)) continue;
+        const value = walk - (sheltered(x, z, player, bot) ? COVER_WORTH : 0);
+        if (value < best) {
+          best = value;
+          mate.flankX = x;
+          mate.flankZ = z;
+          mate.threat = foes[t];
+          mate.flanking = HOLD + i * 0.5;
+          mate.covered = false;
+          mate.covering = 0;
+        }
+        break;
+      }
+    }
+  }
+
+  /** A crouching place close to its formation place, out of the nearest threat's sight, if there is one. */
+  function hide(mate: Mate, i: number, player: Actor) {
+    mate.covered = false;
+    if (!threats(player)) return;
+    const bot = bots[foes[0]];
+    const at = slot(i, player, true);
+    const { x: sx, z: sz } = at;
+    for (let k = -1; k < 8; k++) {
+      const x = k < 0 ? sx : sx + Math.cos((k / 4) * Math.PI) * 1.8;
+      const z = k < 0 ? sz : sz + Math.sin((k / 4) * Math.PI) * 1.8;
+      if (query.isBlocked(x, z, RADIUS) || query.barred(player.x, player.z, x, z) || inStrip(player, x, z)) continue;
+      if (inSight(bot, x, CROUCH_EYE, z)) continue;
+      mate.coverX = x;
+      mate.coverZ = z;
+      mate.covered = true;
+      mate.covering = PROBE + 0.5;
+      return;
+    }
+  }
+
+  /** Where it heads beyond its formation place: an angle on a threat, or, hurt, somewhere to hide. */
+  function plan(mate: Mate, i: number, player: Actor, dt: number) {
+    const hurt = mate.health < (mate.retreating ? RETREAT.until : RETREAT.at);
+    if (hurt && !mate.retreating) mate.probe = mate.covering = 0;
+    mate.retreating = hurt;
+    const scripted = mate.leg < mate.way.length;
+    if (mate.retreating || mate.limit || scripted) mate.flanking = 0;
+    if (mate.flanking > 0) {
+      // Held while it gives a target; the player moving off, or aiming past it, calls it back.
+      mate.flanking = mate.target >= 0 ? Math.max(mate.flanking - dt, 1) : mate.flanking - dt;
+      if (
+        Math.hypot(mate.flankX - player.x, mate.flankZ - player.z) > TETHER.spot ||
+        Math.hypot(mate.x - player.x, mate.z - player.z) > TETHER.self ||
+        inStrip(player, mate.flankX, mate.flankZ) ||
+        walled(mate.x, mate.z, mate.flankX, mate.flankZ)
+      )
+        mate.flanking = 0;
+      return;
+    }
+    mate.probe -= dt;
+    if (mate.probe > 0 || scripted) return;
+    mate.probe = PROBE + i * 0.1;
+    if (mate.retreating) hide(mate, i, player);
+    else if (!mate.limit && mate.target < 0) seekAngle(mate, i, player);
+  }
+
   function walk(mate: Mate, i: number, player: Actor, dt: number) {
     const fromPlayer = Math.hypot(mate.x - player.x, mate.z - player.z);
     if (fromPlayer > LEASH) return place(i, player);
-    // A way it was given comes first, out of a cell say.
+    // A way it was given comes first, out of a cell say; then an angle it chose.
     const way = mate.leg < mate.way.length ? mate.way[mate.leg] : undefined;
-    const at = way ?? slot(i, player);
-    let gx = at.x;
-    let gz = at.z;
+    const flanking = mate.flanking > 0;
+    const at = way ?? (flanking ? undefined : slot(i, player, mate.retreating));
+    let gx = at ? at.x : mate.flankX;
+    let gz = at ? at.z : mate.flankZ;
     mate.covering = Math.max(0, mate.covering - dt);
-    if (!way && mate.covering && mate.covered && Math.hypot(mate.coverX - gx, mate.coverZ - gz) < 5) {
+    if (!way && !flanking && mate.covering && mate.covered && Math.hypot(mate.coverX - gx, mate.coverZ - gz) < 5) {
       gx = mate.coverX;
       gz = mate.coverZ;
-    } else mate.covered = false;
+    } else if (!flanking) mate.covered = false;
     const away = Math.hypot(gx - mate.x, gz - mate.z);
     if (way && away < 0.4) return void mate.leg++;
-    mate.moving = !!way || away > (mate.moving ? 0.4 : mate.covered ? 0.3 : 1.6);
+    // An angle is taken right on its spot: short of it, the wall may still be in the way.
+    const slack = flanking ? 0.1 : mate.moving ? 0.4 : mate.retreating ? 0.5 : mate.covered ? 0.3 : 1.6;
+    mate.moving = !!way || away > slack;
     let mx = 0;
     let mz = 0;
     let speed = 0;
     if (mate.moving) {
       if (!way && query.barred(mate.x, mate.z, gx, gz)) {
+        mate.flanking = 0;
         const step = trailing ? crumb(mate) : undefined;
         if (step) {
           mate.node = -1;
@@ -282,7 +488,7 @@ export function createSquad(deps: SquadDeps) {
       const length = Math.hypot(gx - mate.x, gz - mate.z) || 1;
       mx = (gx - mate.x) / length;
       mz = (gz - mate.z) / length;
-      speed = way ? 3 : away > 8 ? 5.8 : away > 3.5 ? 4.2 : 2.6;
+      speed = way ? 3 : away > 8 ? 5.8 : away > 3.5 || flanking || mate.retreating ? 4.2 : 2.6;
     }
     // Out of the strip behind and ahead of the player, so no one stands between the camera and the aim.
     const fx = -Math.sin(player.yaw);
@@ -321,7 +527,10 @@ export function createSquad(deps: SquadDeps) {
     if (Math.hypot(mate.x - mate.lastX, mate.z - mate.lastZ) < 0.6) {
       mate.node = -1;
       mate.covered = false;
-      if (way) mate.leg++;
+      if (flanking) {
+        mate.flanking = 0;
+        mate.probe = 3;
+      } else if (way) mate.leg++;
       else if (fromPlayer > 14 || query.barred(mate.x, mate.z, player.x, player.z)) place(i, player);
     }
     mate.since = 0;
@@ -351,8 +560,11 @@ export function createSquad(deps: SquadDeps) {
     if (!bot?.alive) {
       mate.target = -1;
       mate.seen = mate.burst = 0;
-      mate.crouched = !mate.moving && ducking;
-      if (!mate.moving) mate.yaw = player.yaw;
+      mate.crouched = !mate.moving && (ducking || mate.retreating);
+      if (!mate.moving) {
+        const threat = mate.flanking > 0 ? bots[mate.threat] : undefined;
+        mate.yaw = threat ? Math.atan2(mate.x - threat.x, mate.z - threat.z) : player.yaw;
+      }
       return;
     }
     const dx = bot.x - mate.x;
@@ -360,14 +572,16 @@ export function createSquad(deps: SquadDeps) {
     const away = Math.hypot(dx, dz) || 1e-6;
     mate.yaw = Math.atan2(-dx, -dz);
     mate.seen += dt;
-    if (!mate.burst && !mate.covering && !mate.moving) takeCover(mate, i, player, bot);
-    mate.crouched = !mate.moving && !mate.burst && (mate.covered || ducking);
+    // Falling back, it stays down and fires only on what it sees from there.
+    const hunkered = mate.retreating && !mate.moving;
+    if (!mate.burst && !mate.covering && !mate.moving && !mate.retreating) takeCover(mate, i, player, bot);
+    mate.crouched = hunkered || (!mate.moving && !mate.burst && (mate.covered || ducking));
     if (mate.seen < SHOT.react || mate.cooldown) return;
-    if (!sees(mate.x, EYE_HEIGHT - 0.1, mate.z, bot)) {
+    if (!sees(mate.x, hunkered ? CROUCH_EYE : EYE_HEIGHT - 0.1, mate.z, bot)) {
       mate.target = -1;
       return;
     }
-    mate.crouched = false;
+    mate.crouched = hunkered;
     if (!mate.burst) mate.burst = SHOT.burst;
     mate.burst--;
     mate.cooldown = mate.burst ? SHOT.gap : SHOT.rest + random();
@@ -449,7 +663,7 @@ export function createSquad(deps: SquadDeps) {
       if (mate.health > 0) return;
       mate.down = true;
       mate.bleed = mate.limit || bleedFor;
-      mate.revive = 0;
+      mate.revive = mate.flanking = 0;
       mate.target = -1;
       mate.crouched = mate.moving = false;
       events.add(EVENT.down, i, mate.x, 1, mate.z);
@@ -519,7 +733,13 @@ export function createSquad(deps: SquadDeps) {
         if (mate.look <= 0) {
           mate.look = 0.25;
           mate.target = pick(mate);
+          // An angle with nothing left to see from it is given up.
+          if (mate.flanking > 0 && mate.target < 0) {
+            const threat = bots[mate.threat];
+            if (!threat?.alive || !sees(mate.flankX, 1.55, mate.flankZ, threat)) mate.flanking = 0;
+          }
         }
+        plan(mate, i, player, dt);
         walk(mate, i, player, dt);
         engage(mate, i, player, dt);
       }

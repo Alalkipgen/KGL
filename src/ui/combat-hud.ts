@@ -373,6 +373,7 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       toggle(false);
       tactical.close();
       waypoint.hide();
+      overhead.hide();
     },
     get mapOpen() {
       return tactical.open;
@@ -482,8 +483,10 @@ export function createCombatHud(root: HTMLElement, controls: HudControls) {
       const over = state.status === 'over';
       const lock = combat.mission?.captive && combat.mission.holding && !over ? combat.mission.progress : -1;
       tale = combat.mission?.story;
-      squad.update(mates, over ? -1 : state.revivable, lock);
-      overhead.update(combat, player, seconds);
+      squad.update(mates, over ? -1 : state.revivable, lock, tactical.open);
+      // No bars over the Tactical Map, through a Scope or once the fight is over.
+      if (over || tactical.open || aiming) overhead.hide();
+      else overhead.update(combat, player, seconds);
       from.style.opacity = Math.min(1, source.life * 2).toFixed(2);
       if (source.life) {
         // Clockwise from straight ahead.
