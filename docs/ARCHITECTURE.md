@@ -42,7 +42,7 @@ src/render/hd ─► swaps the chunk material, ground and Player Figure of the C
 | `src/render/` | WebGLRenderer, camera, fog, Render Pack and Ground Raster loading, Leaf Atlas, Street Things, Street Detail, Combat View, Viewmodel, Player Figure, CI Poses, Pixel Cap, Frame Cap, Context Resume, Graphics Mode and HD Pack loading; `hd/` holds HD 3D, a lazy chunk | browser |
 | `tools/hd-pack/` | Pinned CC0 sources → HD Pack | Node (CI) |
 | `src/input/` | Touch and desktop events → Intent; Floating Joystick, Edge Sprint, Look Drag, Gyro Look, Input Reset | browser |
-| `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Settings Screen, Combat HUD, Button Layout, Scope Overlay, Minimap, Game Sound, Debug HUD, Look Probe, Bench Walk, Wake Lock, Update Prompt, Offline Ready, Credits Screen | browser |
+| `src/ui/` | DOM overlays: Tap to Start, Back Guard, Pause, Settings Screen, Combat HUD, Button Layout, Scope Overlay, Minimap, Tactical Map, Objective Waypoint, Game Sound, Debug HUD, Look Probe, Bench Walk, Wake Lock, Update Prompt, Offline Ready, Credits Screen | browser |
 | `tools/map-builder/` | Raw Map Data → packs, Map Report | Node (CI) |
 
 `src/main.ts` wires the modules together; `src/test-hooks.ts` exposes `window.__kgl` for CI.
@@ -177,8 +177,9 @@ sounds, feed lines and tracers. Friendly blasts never hurt the Squad; Enemy Airs
 brings its own `Level` and steps with a `Field`: put an enemy at a post (`enlist`), send one elsewhere
 (`redirect`), leave a pickup, bring the Squad back (`rejoin`) or add to it (`join`), announce an objective,
 `win` or `lose`. Its status (phase, objective point, progress, contested, seconds, and a captive to draw) is
-plain data that the Combat HUD, the Minimap, Game Sound and the story scenery read. A posted enemy walks straight to its post by the post's way-points,
-sees no further than its post until roused and fights about it. A `Level.volley` lets only that many enemies
+plain data that the Combat HUD, the Minimap, the Tactical Map, the Objective Waypoint, Game Sound and the story
+scenery read. A posted enemy walks straight to its post by the post's way-points, sees no further than its post
+until roused and fights about it. A `Level.volley` lets only that many enemies
 fire in one moment; the waves have none.
 
 - **Outpost** (`sim/outpost.ts`): the breach starts once the player is past the boom gate or the garrison is

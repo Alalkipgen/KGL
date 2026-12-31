@@ -1,13 +1,48 @@
-/** The corner map: the Ground Raster around the player, north up, with what Wave Survival shows on it. */
+/**
+ * The corner map: the Ground Raster around the player, north up, with what Wave Survival shows on it. The
+ * story's objective and the Waypoint Pin beyond its reach show as arrows on its rim. A tap opens the
+ * Tactical Map.
+ */
 import { CORE_HALF } from '../geo/areas';
-import type { Combat } from '../sim/combat';
+import type { Bot, Combat } from '../sim/combat';
 import type { Actor } from '../sim/sim-loop';
 import { CAPTURE_RADIUS, FLAG } from '../world/tamu-outpost';
+import { held } from './map-view';
+import type { Pin } from './tactical-map';
+import type { Objective } from './waypoint';
 
 /** CSS pixels across, and metres from the player to the edge. */
 const SIZE = 112;
 const REACH = 75;
 const SCALE = SIZE / (2 * REACH);
+/** How far from the middle an arrow to something beyond the edge sits. */
+const RIM = SIZE / 2 - 8;
+
+/** Enemies the player knows of: seen or firing, all during a UAV sweep, and when only a few are left. */
+export function eachSpotted(combat: Combat, show: (bot: Bot) => void) {
+  const all = combat.state.uav > 0 || combat.botsLeft() <= 3;
+  for (const bot of combat.bots) if (bot.alive && (all || bot.visible || bot.flash > 0)) show(bot);
+}
+
+/** The player's arrow at (x, y), turned to the heading: yaw 0 is north, positive turns west. */
+export function heading(paint: CanvasRenderingContext2D, x: number, y: number, yaw: number, size: number) {
+  paint.save();
+  paint.translate(x, y);
+  paint.rotate(-yaw);
+  paint.scale(size, size);
+  paint.fillStyle = '#fff';
+  paint.strokeStyle = '#000';
+  paint.lineWidth = 1;
+  paint.beginPath();
+  paint.moveTo(0, -7);
+  paint.lineTo(5, 5);
+  paint.lineTo(0, 2);
+  paint.lineTo(-5, 5);
+  paint.closePath();
+  paint.fill();
+  paint.stroke();
+  paint.restore();
+}
 
 export function createMinimap() {
   const canvas = document.createElement('canvas');
@@ -36,13 +71,41 @@ export function createMinimap() {
     paint.fill();
   }
 
+  /** A mark for a spot, or an arrow on the rim toward it when it is out of reach. */
+  function mark(x: number, z: number, player: Actor, colour: string, edge: string) {
+    const dx = (x - player.x) * SCALE;
+    const dy = (z - player.z) * SCALE;
+    const at = held(dx, dy, Math.hypot(x - player.x, z - player.z) > REACH ? RIM : Infinity);
+    paint.save();
+    paint.translate(SIZE / 2 + at.x, SIZE / 2 + at.y);
+    paint.fillStyle = colour;
+    paint.strokeStyle = edge;
+    paint.lineWidth = 1.5;
+    paint.beginPath();
+    if (at.out) {
+      paint.rotate(Math.atan2(dx, -dy));
+      paint.moveTo(0, -7);
+      paint.lineTo(5.5, 4);
+      paint.lineTo(-5.5, 4);
+    } else {
+      paint.moveTo(0, -5.5);
+      paint.lineTo(5.5, 0);
+      paint.lineTo(0, 5.5);
+      paint.lineTo(-5.5, 0);
+    }
+    paint.closePath();
+    paint.fill();
+    paint.stroke();
+    paint.restore();
+  }
+
   return {
     canvas,
     setGround(image: CanvasImageSource & { width: number }) {
       ground = image;
       groundWidth = image.width;
     },
-    draw(combat: Combat, player: Actor) {
+    draw(combat: Combat, player: Actor, pin: Pin | null, objective: Objective | null) {
       paint.fillStyle = '#6f7766';
       paint.fillRect(0, 0, SIZE, SIZE);
       if (ground) {
@@ -66,11 +129,7 @@ export function createMinimap() {
         if (!mate.active || mate.lost) continue;
         dot(mate.x, mate.z, player, mate.down ? 4 : 3, mate.down ? '#ffb020' : '#58b8ff');
       }
-      // Bots show while they are seen or firing, during a UAV sweep, and when only a few are left.
-      const all = state.uav > 0 || combat.botsLeft() <= 3;
-      for (const bot of combat.bots) {
-        if (bot.alive && (all || bot.visible || bot.flash > 0)) dot(bot.x, bot.z, player, 3, '#ff4a32');
-      }
+      eachSpotted(combat, (bot) => dot(bot.x, bot.z, player, 3, '#ff4a32'));
       if (state.raid.warning > 0) {
         paint.strokeStyle = '#ff3020';
         paint.lineWidth = 2;
@@ -80,22 +139,9 @@ export function createMinimap() {
         paint.arc(px, py, 12 * SCALE, 0, Math.PI * 2);
         paint.stroke();
       }
-      // The player's arrow, turned to the heading: yaw 0 is north, positive turns west.
-      paint.save();
-      paint.translate(SIZE / 2, SIZE / 2);
-      paint.rotate(-player.yaw);
-      paint.fillStyle = '#fff';
-      paint.strokeStyle = '#000';
-      paint.lineWidth = 1;
-      paint.beginPath();
-      paint.moveTo(0, -7);
-      paint.lineTo(5, 5);
-      paint.lineTo(0, 2);
-      paint.lineTo(-5, 5);
-      paint.closePath();
-      paint.fill();
-      paint.stroke();
-      paint.restore();
+      if (pin) mark(pin.x, pin.z, player, '#ff4fd8', '#fff');
+      if (objective) mark(objective.x, objective.z, player, '#ffc23c', '#2f7bff');
+      heading(paint, SIZE / 2, SIZE / 2, player.yaw, 1);
     },
   };
 }

@@ -12,3 +12,13 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   node.append(...children);
   return node;
 }
+
+/** A button that acts the moment it is touched, even while another finger holds the Floating Joystick. */
+export function press(className: string, label: string, act: () => void): HTMLButtonElement {
+  const button = el('button', { class: className, text: label });
+  button.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    act();
+  });
+  return button;
+}

@@ -3,8 +3,7 @@ import type { GraphicsMode } from '../render/graphics-mode';
 import type { Difficulty } from '../sim/weapons';
 import threeLicense from '../../node_modules/three/LICENSE?raw';
 import workboxLicense from '../../node_modules/workbox-window/LICENSE?raw';
-import { press } from './combat-hud';
-import { el } from './dom';
+import { el, press } from './dom';
 import { ICON } from './icons';
 import { strings } from './strings';
 

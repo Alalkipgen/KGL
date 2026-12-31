@@ -322,6 +322,7 @@ function run(view: View) {
   const stop = () => {
     playing = false;
     loop.stop();
+    hud.still();
     controls.enable(false);
     awake.drop();
     // Nothing held carries over to the next fight or view.
@@ -419,6 +420,12 @@ function run(view: View) {
     addFreeLook: controls.addFreeLook,
     addRevive: controls.addRevive,
     project: view.project,
+    aim: view.aim,
+    // The fight goes on under the map, with the player standing still.
+    mapOpened: (open) => {
+      if (open) controls.enable(false);
+      else if (playing && combat?.state.status !== 'over') controls.enable(true);
+    },
   });
   const base = import.meta.env.BASE_URL;
   const hdPack = createHdPack(base);
@@ -460,7 +467,13 @@ function run(view: View) {
     }),
   });
 
-  document.addEventListener('keydown', (event) => event.key === 'Escape' && pause());
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      // Esc closes the Tactical Map first.
+      if (hud.mapOpen) hud.closeMap();
+      else pause();
+    } else if (event.code === 'KeyM' && !event.repeat && playing && mode !== 'walk') hud.toggleMap();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause();
     lobbyChanged();

@@ -116,6 +116,10 @@ test('the keyboard walks the player, and Pause drops what is held', async ({ pag
   const walked = await player(page);
   expect(apart(start, walked)).toBeGreaterThan(5);
   expect(walked.blocked).toBe(false);
+  // No corner map, Tactical Map or waypoint in a Free Walk.
+  await page.keyboard.press('KeyM');
+  await expect(page.getByRole('dialog', { name: 'Tactical Map' })).toBeHidden();
+  await expect(page.locator('.hud-waypoint')).toHaveJSProperty('hidden', true);
 
   await page.getByRole('button', { name: 'Pause' }).tap();
   const paused = await player(page);
@@ -476,6 +480,90 @@ test('the Squad comes along, and holding REVIVE brings a DOWN squadmate back', a
   expect(errors).toEqual([]);
 });
 
+test('the Tactical Map opens from the corner map, zooms, takes a pin and closes without pausing', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
+  // The frame loop is held, so only these sim steps run.
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+  });
+  await startMode(page, 'Easy');
+  await step(page, 30);
+  const map = page.getByRole('dialog', { name: 'Tactical Map' });
+  const corner = page.getByRole('button', { name: 'Tactical Map' });
+  const resume = page.getByRole('button', { name: 'Resume' });
+  const zoom = async () => Number(await map.getAttribute('data-zoom'));
+  await corner.tap();
+  await expect(map).toBeVisible();
+  await expect(map).toHaveAttribute('data-zoom', '1.00');
+
+  // The keyboard cannot walk the player behind the map, and the fight is not paused.
+  const before = await player(page);
+  await page.keyboard.down('KeyW');
+  await step(page, 60);
+  await page.keyboard.up('KeyW');
+  expect(await player(page)).toEqual(before);
+  await expect(resume).toBeHidden();
+
+  // A tap drops the pin in the middle of town, and a tap on it takes it away.
+  const box = (await page.locator('.map-canvas').boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.touchscreen.tap(x, y);
+  const [px, pz] = (await map.getAttribute('data-pin'))!.split(',').map(Number);
+  expect(Math.hypot(px, pz)).toBeLessThan(10);
+  await page.touchscreen.tap(x, y);
+  await expect(map).toHaveAttribute('data-pin', '');
+  await page.touchscreen.tap(x + 60, y - 40);
+  const pin = (await map.getAttribute('data-pin'))!;
+  expect(pin).not.toBe('');
+
+  // The + button, the wheel and two fingers zoom; one finger drags without moving the pin.
+  await page.getByRole('button', { name: 'Zoom in' }).tap();
+  expect(await zoom()).toBeCloseTo(1.6, 1);
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(0, -300);
+  await expect.poll(zoom).toBeGreaterThan(2);
+  const wheeled = await zoom();
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  await touch('touchStart', [x - 40, y], [x + 40, y]);
+  await touch('touchMove', [x - 80, y], [x + 80, y]);
+  await touch('touchEnd');
+  await expect.poll(zoom).toBeGreaterThan(wheeled * 1.5);
+  await touch('touchStart', [x, y]);
+  await touch('touchMove', [x + 90, y + 30]);
+  await touch('touchEnd');
+  await expect(map).toHaveAttribute('data-pin', pin);
+  await page.getByRole('button', { name: 'Center' }).tap();
+  expect(await zoom()).toBeGreaterThanOrEqual(4);
+  await page.getByRole('button', { name: 'Zoom out' }).tap();
+
+  // Closed by ×, by a tap outside, and by M or Esc, never pausing.
+  await page.getByRole('button', { name: 'Close map' }).tap();
+  await expect(map).toBeHidden();
+  await corner.tap();
+  await page.touchscreen.tap(8, 200);
+  await expect(map).toBeHidden();
+  await page.keyboard.press('KeyM');
+  await expect(map).toBeVisible();
+  await page.keyboard.press('KeyM');
+  await expect(map).toBeHidden();
+  await page.keyboard.press('KeyM');
+  await page.keyboard.press('Escape');
+  await expect(map).toBeHidden();
+  await expect(resume).toBeHidden();
+
+  // Pausing, as the Android back gesture does, closes it too.
+  await page.keyboard.press('KeyM');
+  await page.evaluate(() => history.back());
+  await expect(resume).toBeVisible();
+  await expect(map).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('buttons move where the player drags them, take finger grips, and stay there', async ({ page }) => {
   const errors = collectErrors(page);
   await boot(page, `${server.url}/?e2e=1&hd=0`);
@@ -549,8 +637,18 @@ test('the Outpost story is breached, held, captured and won', async ({ page }) =
   expect(start.squad).toHaveLength(3);
   const objective = page.locator('.hud-objective');
   await expect(objective).toContainText('OBJ: BREACH THE SOUTH CHECKPOINT');
+  // The mark itself has no size, so ask whether it is hidden rather than whether it shows.
+  const waypoint = page.locator('.hud-waypoint');
+  await expect(waypoint).toHaveText(/^BREACH CHECKPOINT · \d+m$/);
+  await expect(waypoint).toHaveJSProperty('hidden', false);
+  await expect(waypoint).not.toHaveClass(/away/);
   const player = await page.evaluate(() => window.__kgl!.player());
   expect(player.blocked).toBe(false);
+  // Turned away from the gate, an arrow at the edge points back to it.
+  await page.evaluate(([x, z, yaw]) => window.__kgl!.warp(x, z, yaw), [player.x, player.z, player.yaw + Math.PI]);
+  await step(page, 1);
+  await expect(waypoint).toHaveClass(/away/);
+  await page.evaluate(([x, z, yaw]) => window.__kgl!.warp(x, z, yaw), [player.x, player.z, player.yaw]);
   // About 45 m South of the boom gate.
   expect(apart(player, GATE)).toBeGreaterThan(35);
   expect(apart(player, GATE)).toBeLessThan(55);
@@ -572,8 +670,10 @@ test('the Outpost story is breached, held, captured and won', async ({ page }) =
   await page.evaluate(() => window.__kgl!.defeat());
   await step(page, 1);
   await expect(objective).toContainText('OBJ: HOLD THE YARD');
+  await expect(waypoint).toContainText('CLEAR YARD · ');
   await fight('capture');
   await expect(objective).toContainText('OBJ: CAPTURE FLAGPOLE');
+  await expect(waypoint).toContainText('CAPTURE FLAG · ');
   await page.evaluate(([x, z]) => window.__kgl!.warp(x, z), [FLAG.x + 2, FLAG.z]);
   await step(page, 60);
   await expect(objective).toContainText('CAPTURING');
@@ -585,6 +685,7 @@ test('the Outpost story is breached, held, captured and won', async ({ page }) =
   // A moment later, the Victory Screen.
   await step(page, 120);
   await expect(page.getByRole('heading', { name: 'OUTPOST CAPTURED' })).toBeVisible();
+  await expect(waypoint).toHaveJSProperty('hidden', true);
   const result = page.locator('.result');
   await expect(result).toContainText('Time');
   await expect(result).toContainText('Revives');
@@ -617,6 +718,8 @@ test('the Rescue story frees DeDee from the lockup and escorts her out', async (
   expect(start.squad.map((mate) => mate.id)).toEqual(['peter', 'samuel']);
   const objective = page.locator('.hud-objective');
   await expect(objective).toContainText('OBJ: BREACH POLICE STATION · RESCUE DeDee');
+  const waypoint = page.locator('.hud-waypoint');
+  await expect(waypoint).toContainText('RESCUE DeDee · ');
   const within = async () => {
     const stats = await page.evaluate(() => window.__kgl!.stats());
     expect(stats.calls).toBeLessThanOrEqual(25);
@@ -626,6 +729,10 @@ test('the Rescue story frees DeDee from the lockup and escorts her out', async (
 
   // In the yard, then at the cell door, holding OPEN CELL.
   await page.evaluate(() => window.__kgl!.defeat());
+  const yard = station(-6, 4);
+  await page.evaluate(([x, z]) => window.__kgl!.warp(x, z), [yard.x, yard.z]);
+  await step(page, 2);
+  await expect(waypoint).toContainText('OPEN CELL · ');
   const door = { x: station(-12, -3.4).x, z: station(-12, -3.4).z };
   expect(apart(door, CELL_DOOR)).toBeLessThan(3);
   await page.evaluate(([x, z]) => window.__kgl!.warp(x, z, Math.atan2(x - 642.4, z + 196.6)), [door.x, door.z]);
@@ -642,6 +749,12 @@ test('the Rescue story frees DeDee from the lockup and escorts her out', async (
   expect(freed.mission?.phase).toBe('escort');
   expect(freed.squad.map((mate) => mate.id)).toEqual(['peter', 'samuel', 'dedee']);
   await expect(objective).toContainText('OBJ: ESCORT DeDee TO EXTRACTION PICKUP');
+  await expect(waypoint).toContainText('EXTRACTION PICKUP · ');
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await expect(waypoint).toHaveJSProperty('hidden', true);
+  await page.getByRole('button', { name: 'Resume' }).tap();
+  await step(page, 1);
+  await expect(waypoint).toHaveJSProperty('hidden', false);
 
   // Both in the Extraction Zone wins it.
   await page.evaluate(([x, z]) => window.__kgl!.warp(x, z), [EXTRACTION.x, EXTRACTION.z]);

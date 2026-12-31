@@ -265,8 +265,8 @@ line here in the same pull request as the code; replaced lines stay in git histo
   maps, shadows and render size were not to be lowered. (2026-12-31)
 - **Models outside the shadow map.** The instanced HD Models draw into the sun's shadow map only those that
   can reach it. Why: fewer draw calls and triangles with the same shadows. (2026-12-31)
-- **JavaScript budget.** 313 KB gzip: the Rescue, the Police Station and their HUD add about 7 KB to the
-  305.5 KB with the Outpost; no minifier choice made it smaller. (2026-12-31)
+- **JavaScript budget.** 317 KB gzip: the Tactical Map and the objective waypoint add about 4 KB to the
+  312.1 KB with the Rescue; merging their repeated code did not make it smaller. (2026-12-31)
 - **HD Bots.** Each Bot Variant is one instanced draw of its character model, each Bot's bone matrices a row
   of a float texture, posed by the Mixamo Rig; their rifles are one more instanced draw. Bots out of view are
   skipped and far ones posed every second or fourth frame, and they show a little of their colour even in
@@ -299,6 +299,13 @@ line here in the same pull request as the code; replaced lines stay in git histo
 - **Gyro Look is optional** and off until picked. It reads `devicemotion` rotation rates, which Android
   Chrome delivers over HTTPS without asking. Why: fine aiming without lifting a thumb; a player who does
   not want the view to move with the phone sees no change. (2026-12-28)
+- **The Tactical Map is a 2D canvas over the fight,** drawn from the Ground Raster already loaded, so it
+  adds no download. The fight goes on underneath with the player standing still, as in phone shooters; it
+  is offered only in fights. Why: pausing would let a player stop a fight by looking at the map.
+  (2026-12-31)
+- **The objective waypoint is one DOM node** moved with a transform and written only when it changes;
+  objectives out of view show as an arrow on a ring round the middle of the screen, clear of the buttons at
+  the sides. Why: no draw calls and no layout work on a quiet frame. (2026-12-31)
 
 ## PWA and hosting
 
