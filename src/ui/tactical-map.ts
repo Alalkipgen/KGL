@@ -49,6 +49,7 @@ const STEP = 1.6;
 const NEAR = 4;
 /** Seconds between drawings while the fight goes on under the map. */
 const EVERY = 1 / 30;
+const NAME_FONT = '600 12px system-ui, sans-serif';
 
 /** A button on the map, also worked by the keyboard. */
 function tool(text: string, label: string, act: () => void) {
@@ -69,6 +70,10 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
   const scene: Partial<MapScene> = {};
   let pin: Pin | null = null;
   let due = 0;
+  /** A drag or the wheel moved the view; the next frame draws it, however many events came. */
+  let dirty = false;
+  /** Each landmark name's box, measured on the first drawing. */
+  let widths: number[] | undefined;
 
   const title = el('b', { class: 'map-title', text: strings.tacticalMap });
   const hint = el('p', { class: 'map-hint', text: strings.mapHint });
@@ -104,6 +109,8 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
   };
 
   canvas.addEventListener('pointerdown', (event) => {
+    // Right and middle clicks neither pin nor drag.
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
     event.preventDefault();
     canvas.setPointerCapture(event.pointerId);
     const point = at(event);
@@ -117,8 +124,10 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
     if (tap?.id === event.pointerId && Math.hypot(now.x - tap.x, now.y - tap.y) > TAP) tap = null;
     // A finger that may still tap has not dragged yet.
     if (tap && fingers.size === 1) return;
+    fingers.set(event.pointerId, now);
+    if (fingers.size > 2) return;
     if (fingers.size === 1) panBy(view, size, now.x - was.x, now.y - was.y);
-    else if (fingers.size === 2) {
+    else {
       let other = was;
       for (const [id, point] of fingers) if (id !== event.pointerId) other = point;
       const before = Math.hypot(was.x - other.x, was.y - other.y);
@@ -126,8 +135,7 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
       panBy(view, size, (now.x - was.x) / 2, (now.y - was.y) / 2);
       if (before && after) zoomAt(view, size, after / before, (now.x + other.x) / 2, (now.y + other.y) / 2);
     }
-    fingers.set(event.pointerId, now);
-    draw();
+    moved();
   });
   const lift = (event: PointerEvent) => {
     if (!fingers.delete(event.pointerId)) return;
@@ -144,7 +152,7 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
       const { x, y } = at(event);
       // Lines, as some browsers report them, are far longer steps than pixels.
       zoomAt(view, size, Math.exp(-event.deltaY * (event.deltaMode ? 0.05 : 0.0015)), x, y);
-      draw();
+      moved();
     },
     { passive: false },
   );
@@ -167,6 +175,7 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
   function measure() {
     size.w = canvas.clientWidth;
     size.h = canvas.clientHeight;
+    if (!size.w || !size.h) return;
     ratio = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(size.w * ratio);
     canvas.height = Math.round(size.h * ratio);
@@ -177,6 +186,12 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
       h: node.offsetHeight,
     }));
     clampView(view, size);
+  }
+
+  /** After a drag or the wheel: the zoom is readable at once and the next frame draws. */
+  function moved() {
+    noteZoom();
+    dirty = true;
   }
 
   function zoom(factor: number) {
@@ -226,6 +241,7 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
     const z = Math.max(from.z, -CORE_HALF);
     const w = Math.min(to.x, CORE_HALF) - x;
     const h = Math.min(to.z, CORE_HALF) - z;
+    if (w <= 0 || h <= 0) return;
     const corner = toScreen(view, size, x, z);
     // prettier-ignore
     paint.drawImage(ground, (x + CORE_HALF) * metre, (z + CORE_HALF) * metre, w * metre, h * metre,
@@ -233,14 +249,11 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
   }
 
   function drawNames() {
-    paint.font = '600 12px system-ui, sans-serif';
+    paint.font = NAME_FONT;
     paint.textBaseline = 'middle';
     paint.textAlign = 'left';
-    const names = LANDMARKS.map(({ x, z, name }) => ({
-      ...toScreen(view, size, x, z),
-      w: Math.ceil(paint.measureText(name).width) + 10,
-      h: 18,
-    }));
+    const wide = (widths ??= LANDMARKS.map(({ name }) => Math.ceil(paint.measureText(name).width) + 10));
+    const names = LANDMARKS.map(({ x, z }, i) => ({ ...toScreen(view, size, x, z), w: wide[i], h: 18 }));
     const placed = placeLabels(names, size, over);
     placed.forEach((spot, i) => {
       if (!spot) return;
@@ -255,7 +268,9 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
       }
       paint.fillStyle = 'rgb(12 15 18 / 78%)';
       paint.beginPath();
-      paint.roundRect(spot.x, spot.y, w, h, 4);
+      // Older iOS Safari and Android WebViews have no roundRect.
+      if (typeof paint.roundRect === 'function') paint.roundRect(spot.x, spot.y, w, h, 4);
+      else paint.rect(spot.x, spot.y, w, h);
       paint.fill();
       paint.fillStyle = '#f2f2ee';
       paint.fillText(LANDMARKS[i].name, spot.x + 5, spot.y + h / 2 + 0.5);
@@ -278,7 +293,9 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
 
   function draw() {
     const { combat, player, objective } = scene;
-    if (sheet.hidden || !combat || !player) return;
+    if (sheet.hidden || !size.w || !size.h || !combat || !player) return;
+    dirty = false;
+    due = EVERY;
     const now = performance.now();
     paint.setTransform(ratio, 0, 0, ratio, 0, 0);
     drawGround();
@@ -337,7 +354,7 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
       paint.stroke();
     }
     heading(paint, me.x, me.y, player.yaw, 1.4);
-    note('zoom', (view.scale / fitScale(size)).toFixed(2));
+    noteZoom();
     note('pin', pin ? `${Math.round(pin.x)},${Math.round(pin.z)}` : '');
   }
 
@@ -345,6 +362,8 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
   function note(key: string, value: string) {
     if (sheet.dataset[key] !== value) sheet.dataset[key] = value;
   }
+
+  const noteZoom = () => note('zoom', (view.scale / fitScale(size)).toFixed(2));
 
   function close() {
     if (sheet.hidden) return;
@@ -375,7 +394,6 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
       measure();
       fingers.clear();
       tap = outside = null;
-      due = 0;
       draw();
       changed(true);
     },
@@ -387,8 +405,8 @@ export function createTacticalMap(host: HTMLElement, changed: (open: boolean) =>
       scene.objective = objective;
       if (sheet.hidden) return;
       if (combat.state.status === 'over') return close();
-      if ((due -= seconds) > 0) return;
-      due = EVERY;
+      // A moved view draws on this frame; the fight alone at most every EVERY.
+      if ((due -= seconds) > 0 && !dirty) return;
       draw();
     },
     /** A new fight: no pin and nothing open. */

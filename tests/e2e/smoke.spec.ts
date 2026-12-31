@@ -515,6 +515,9 @@ test('the Tactical Map opens from the corner map, zooms, takes a pin and closes 
   expect(Math.hypot(px, pz)).toBeLessThan(10);
   await page.touchscreen.tap(x, y);
   await expect(map).toHaveAttribute('data-pin', '');
+  // A right click drops nothing.
+  await page.mouse.click(x, y, { button: 'right' });
+  await expect(map).toHaveAttribute('data-pin', '');
   await page.touchscreen.tap(x + 60, y - 40);
   const pin = (await map.getAttribute('data-pin'))!;
   expect(pin).not.toBe('');
@@ -561,6 +564,23 @@ test('the Tactical Map opens from the corner map, zooms, takes a pin and closes 
   await page.evaluate(() => history.back());
   await expect(resume).toBeVisible();
   await expect(map).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('the fight goes on live under the Tactical Map', async ({ page }) => {
+  const errors = collectErrors(page);
+  await boot(page, `${server.url}/?e2e=1&hd=0`);
+  await startMode(page, 'Easy');
+  // Past the opening break, so Bots are out and walking.
+  await step(page, 240);
+  await expect.poll(async () => (await battle(page)).alive, { timeout: 30_000 }).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Tactical Map' }).tap();
+  await expect(page.getByRole('dialog', { name: 'Tactical Map' })).toBeVisible();
+  // With the map open the frame loop keeps running: the nearest Bot walks on.
+  const where = async () => JSON.stringify((await battle(page)).nearest);
+  const before = await where();
+  await expect.poll(where, { timeout: 30_000 }).not.toBe(before);
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeHidden();
   expect(errors).toEqual([]);
 });
 
@@ -649,6 +669,13 @@ test('the Outpost story is breached, held, captured and won', async ({ page }) =
   await step(page, 1);
   await expect(waypoint).toHaveClass(/away/);
   await page.evaluate(([x, z, yaw]) => window.__kgl!.warp(x, z, yaw), [player.x, player.z, player.yaw]);
+  // Under the Tactical Map the waypoint goes, and it is back once the map is closed.
+  await page.keyboard.press('KeyM');
+  await step(page, 1);
+  await expect(waypoint).toHaveJSProperty('hidden', true);
+  await page.keyboard.press('KeyM');
+  await step(page, 1);
+  await expect(waypoint).toHaveJSProperty('hidden', false);
   // About 45 m South of the boom gate.
   expect(apart(player, GATE)).toBeGreaterThan(35);
   expect(apart(player, GATE)).toBeLessThan(55);

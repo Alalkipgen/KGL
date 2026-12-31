@@ -52,7 +52,10 @@ export interface Mark {
   arrow: number | null;
 }
 
-/** Where to draw a waypoint seen at `screen`, `bearing` radians clockwise from straight ahead. */
+/**
+ * Where to draw a waypoint seen at `screen`, `bearing` radians clockwise from straight ahead. A spot above or
+ * below the view gets an arrow toward it on screen.
+ */
 export function placeMark(screen: ScreenPoint, bearing: number, out: Mark): Mark {
   const seen =
     !screen.behind &&
@@ -60,9 +63,14 @@ export function placeMark(screen: ScreenPoint, bearing: number, out: Mark): Mark
     screen.x <= SEEN.right &&
     screen.y >= SEEN.top &&
     screen.y <= SEEN.bottom;
-  out.x = clamp(seen ? screen.x : 50 + Math.sin(bearing) * RING, EDGE.left, EDGE.right);
-  out.y = clamp(seen ? screen.y : 50 - Math.cos(bearing) * RING, EDGE.top, EDGE.bottom);
-  out.arrow = seen ? null : bearing;
+  // Above or below the view, the way to it is up or down the screen, not round the compass.
+  const way =
+    !screen.behind && (screen.y < SEEN.top || screen.y > SEEN.bottom)
+      ? Math.atan2(screen.x - 50, -(screen.y - 50))
+      : bearing;
+  out.x = clamp(seen ? screen.x : 50 + Math.sin(way) * RING, EDGE.left, EDGE.right);
+  out.y = clamp(seen ? screen.y : 50 - Math.cos(way) * RING, EDGE.top, EDGE.bottom);
+  out.arrow = seen ? null : way;
   return out;
 }
 

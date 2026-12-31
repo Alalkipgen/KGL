@@ -55,7 +55,7 @@ names in [GLOSSARY.md](GLOSSARY.md).
 - The Home Lobby has Mode Tabs, and the Outpost, the first Story Mission, is fought at the South Checkpoint.
 - The Rescue Story Mission frees DeDee from the Police Station's Lockup and escorts her out.
 - The Tactical Map, from a tap on the Minimap or M, takes a Waypoint Pin, and the Story Missions mark their
-  objective on screen.
+  objective on screen. Dragging it redraws once a frame, and right clicks and cancelled taps do nothing.
 - Next: the phone checks below, then Difficulty and controls from what they show.
 
 ## Phone checks waiting

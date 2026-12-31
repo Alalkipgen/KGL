@@ -162,11 +162,13 @@ or Credits is open, the page is hidden or the graphics context is lost. The Load
   amber-red while DOWN), spotted or UAV-swept Bots, Enemy Airstrike circles, and the objective as a gold-blue
   diamond with a dashed line to it. A tap drops the Waypoint Pin or moves it; a tap on it takes it away. The
   pin and the objective show on the Minimap too, as arrows on its rim beyond its 75 m. ×, a tap outside, M or
-  Esc closes it. Its touches stay off the game; the fight goes on underneath, and the player stands still.
+  Esc closes it. Its touches stay off the game and only the main mouse button drags or pins; the fight goes on
+  underneath, and the player stands still. A drag or the wheel redraws it at most once a frame.
 - **Objective Waypoint** (Story Missions). A gold-blue diamond over the next spot with its name and distance:
   Outpost BREACH CHECKPOINT, CLEAR YARD, CAPTURE FLAG; Rescue RESCUE DeDee, OPEN CELL, EXTRACTION PICKUP.
-  Out of view it becomes an arrow round the middle of the screen pointing the way. It fades over the
-  crosshair and hides through a Scope, within 2.5 m, and with the Tactical Map closing on Pause or the end.
+  Out of view it becomes an arrow round the middle of the screen pointing the way, up or down for a spot above
+  or below the view. It fades over the crosshair and hides through a Scope, within 2.5 m, under the Tactical
+  Map, on Pause and at the end.
 
 ## Outpost
 
