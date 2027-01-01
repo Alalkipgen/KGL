@@ -196,7 +196,6 @@ by a new Bench Walk.
 - The hospital compound: OpenStreetMap building outlines and Microsoft footprints show different layouts;
   which one is right.
 - Which low-end reference phone the Walk-Test uses.
-- The code licence (the packs are ODbL either way).
 - Whether Wave Survival needs a last wave; today waves go on.
 - The production domain (the Pages project is `kuki-galhang` for now).
 
