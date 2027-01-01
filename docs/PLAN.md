@@ -62,6 +62,8 @@ names in [GLOSSARY.md](GLOSSARY.md).
 - Squadmates with nothing to shoot move round the player for an angle on enemies behind cover, and fall back
   when badly hurt; DeDee keeps out of it. Health bars stay hidden behind Smoke, Shield Walls and screens, and
   a DOWN mate's REVIVE marker stays at the screen edge.
+- The README introduces the game, with HD 3D screenshots of the Home Lobby, an Outpost fight and the Tactical
+  Map in `docs/screenshots/`.
 - Next: the phone checks below, then Difficulty and controls from what they show.
 
 ## Phone checks waiting
